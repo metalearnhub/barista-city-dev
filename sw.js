@@ -1,6 +1,6 @@
 // Barista City offline support. Bump VERSION on every release.
 const PREFIX = 'bc-dev-';
-const VERSION = PREFIX + 'v44';
+const VERSION = PREFIX + 'v45';
 const FILES = [
   './', 'index.html', 'style.css', 'data.js', 'audio.js', 'game.js', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png',

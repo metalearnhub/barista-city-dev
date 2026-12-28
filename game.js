@@ -18,6 +18,17 @@ try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(fre
 S.settings = Object.assign(fresh().settings, S.settings || {});
 S.stats = Object.assign(fresh().stats, S.stats || {});
 if (!S.settings.mode) S.settings.mode = S.settings.coach === false ? 'pro' : 'easy';
+// One-time fill for saves made before the Brag stats existed: only what the old save proves, marked as "at least".
+if (!S.stats.backfill && S.stats.served > 0 && S.stats.bestStreak === undefined) {
+  const st = S.stats, est = {}, qs = S.quests || [];
+  const sq = qs.find(q => q && q.kind === 'shot'); if (sq && sq.prog > 0) { st.perfectShots = Math.max(st.perfectShots || 0, sq.prog); est.shots = 1; }
+  if (st.five > 0) { const f = Math.ceil(st.five / (st.served - st.five + 1)); if (f > 0) { st.bestStreak = f; est.streak = f; } }
+  const later = qs.filter(q => q && (q.kind === 'art' || q.kind === 'plant' || q.kind === 'milk' || (q.kind === 'coins' && q.need > 70) || (q.kind === 'drink' && q.need > 2))).length;
+  if (later) { st.quests = Math.max(st.quests || 0, later); est.quests = 1; }
+  if (st.shifts > st.walkouts) { st.cleanShifts = Math.max(st.cleanShifts || 0, st.shifts - st.walkouts); est.clean = 1; }
+  st.est = est; st.backfill = new Date().toISOString().slice(0, 10);
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+}
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 const tier = id => S.gear[id] || 0;
 const mode = () => G.tutorial ? 'easy' : (S.settings.mode || 'easy');
@@ -2389,6 +2400,8 @@ function bragStats() {
     combo: st.bestCombo || 0, shots: st.perfectShots || 0, quests: st.quests || 0, shifts: st.shifts || 0, menu: Object.keys(st.drinks || {}).length,
     fav: fav && DRINK[fav[0]] ? DRINK[fav[0]].name : null, art: Object.fromEntries(BRAG_ARTS.map(k => [k, ab[k] ? Math.round(ab[k].s * 100) : 0])), artSp: ab };
 }
+// "+" marks a number filled from an old save: the real count is at least this.
+function bragAtLeast(v, k) { const e = (S.stats.est || {})[k]; if (!e) return v || 0; if (k === 'streak' && v > e) return v; return (v || 0) + '+'; }
 function bragBadges(b) {
   const L = [];
   if (b.lvl >= 21) L.push('Coffee legend'); else if (b.lvl >= 18) L.push('Master barista');
@@ -2450,14 +2463,14 @@ function bragCard(b, story) {
   x.fillStyle = '#2aa392'; bragRR(x, 70, y - (story ? 44 : 38), rw, story ? 64 : 54, 32); x.fill(); x.fillStyle = '#fff'; x.fillText(rk, 94, y + (story ? 6 : 4));
   x.fillStyle = '#ffc44d'; x.font = F(800, story ? 46 : 38); x.fillText('★ ' + b.rep.toFixed(1), 70 + rw + 24, y + (story ? 6 : 4));
   // stats grid
-  const stats = [[b.served, 'drinks served'], [b.five, 'five-star drinks'], [b.streak, 'best 5★ streak'], [b.combo ? '×' + b.combo : '–', 'best combo'], [b.shots, 'perfect shots'], [b.quests, 'quests done']];
+  const stats = [[b.served, 'drinks served'], [b.five, 'five-star drinks'], [bragAtLeast(b.streak, 'streak'), 'best 5★ streak'], [b.combo ? '×' + b.combo : '–', 'best combo'], [bragAtLeast(b.shots, 'shots'), 'perfect shots'], [bragAtLeast(b.quests, 'quests'), 'quests done']];
   y += story ? 90 : 52; const cols = 3, gw = (W - 140 - 2 * 24) / cols, gh = story ? 170 : 112;
   stats.forEach(([v, l], i) => { const gx = 70 + (i % cols) * (gw + 24), gy = y + Math.floor(i / cols) * (gh + 22);
     x.fillStyle = 'rgba(255,246,230,0.07)'; bragRR(x, gx, gy, gw, gh, 26); x.fill(); x.strokeStyle = 'rgba(242,194,138,0.25)'; x.lineWidth = 2; x.stroke();
     x.fillStyle = '#fff6e6'; x.font = F(800, story ? 72 : 50); x.fillText(String(v), gx + 26, gy + (story ? 92 : 62)); x.fillStyle = '#c9b39a'; x.font = B(700, story ? 28 : 24); x.fillText(l, gx + 26, gy + gh - (story ? 30 : 22)); });
   y += 2 * gh + 22 + (story ? 80 : 40);
   // latte art
-  x.fillStyle = '#f2c28a'; x.font = B(800, story ? 32 : 26); x.fillText('BEST LATTE ART', 70, y); y += story ? 40 : 20;
+  x.fillStyle = '#f2c28a'; x.font = B(800, story ? 32 : 26); x.fillText(BRAG_ARTS.some(k => b.art[k]) || !S.stats.bestArt ? 'BEST LATTE ART' : `BEST LATTE ART · BEST POUR ${Math.round(S.stats.bestArt * 100)}%`, 70, y); y += story ? 40 : 20;
   const R = story ? 106 : 64, cw = (W - 140) / 3;
   BRAG_ARTS.forEach((k, i) => { const cx = 70 + cw * i + cw / 2 + R * 0.12, cy = y + R * 1.35; bragCup(x, cx, cy, R, k, b);
     x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, story ? 42 : 32); x.font = F(800, story ? 42 : 30); x.fillText(b.art[k] ? `${LATTE_ART[k].name} ${b.art[k]}%` : LATTE_ART[k].name, cx - R * 0.12, cy + R * 1.28 + (story ? 58 : 38)); x.textAlign = 'left'; });
@@ -2492,7 +2505,7 @@ function openBrag(fmt) {
     <div class="pair"><button class="big" id="bragShare">Share</button><button class="big warm" id="bragSave">Save image</button></div>
     <button class="big ghost bragGo" id="bragCopy">Copy challenge link</button><p class="note" id="bragTxt"></p>
     ${ch ? `<h3>Your challenge from ${bragEsc(ch.name)}</h3><p class="note">${vs.won >= vs.total ? 'You beat every stat. Brag about it!' : `You beat ${vs.won} of ${vs.total} stats so far.`}</p>${vs.html}<button class="ghost wide bragGo" id="bragDrop">Drop this challenge</button>` : ''}
-    <h3>Badges</h3><div class="bragBadges">${bragBadges(b).map(t => `<span>${bragEsc(t)}</span>`).join('')}</div>`, false);
+    ${BRAG_ARTS.some(k => b.art[k]) ? '' : '<p class="note">Your old save kept your best pour score but not which art it was. Pour a heart, tulip and rosetta in Practice latte art to put your best ones on the card.</p>'}${(S.stats.est && Object.keys(S.stats.est).length) ? '<p class="note">A + means at least: those numbers come from what your older save kept, and they keep counting up from here.</p>' : ''}<h3>Badges</h3><div class="bragBadges">${bragBadges(b).map(t => `<span>${bragEsc(t)}</span>`).join('')}</div>`, false);
   const draw = () => { const c = bragCard(bragStats(), story); try { $('bragImg').src = c.toDataURL('image/png'); } catch (e) {} return c; };
   let cv = draw(); const lg = bragLogoImg(); if (lg && !lg.complete) lg.onload = () => { if ($('bragImg')) cv = draw(); };
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if ($('bragImg')) cv = draw(); });
