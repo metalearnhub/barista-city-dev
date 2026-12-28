@@ -2378,7 +2378,7 @@ function openAbout(tab) {
     };
   }
 }
-{ const b = $('aboutMenu'); if (b) b.onclick = () => { $('drawer').hidden = true; openAbout(); }; }
+{ const b = $('aboutMenu'); if (b) { b.textContent = 'About · Rate it · ' + BC_VERSION; } if (b) b.onclick = () => { $('drawer').hidden = true; openAbout(); }; }
 Object.assign(window.__bc, { openAbout, bcSend, BC_VERSION });
 // ---------------- Brag: a shareable achievement card and friend challenges ----------------
 const BRAG_ARTS = ['heart', 'tulip', 'rosetta'];
