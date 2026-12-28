@@ -25,8 +25,8 @@ const rr = (X, Y, w, h, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w
 
   // ---- phone demo (tilted), behind the barista
   const bar = await loadImage(path.join(DEV, 'landing/get/img/bar.jpg'));
-  x.save(); x.translate(1032, 312); x.rotate(0.08);
-  const PW = 282, PH = 560;
+  x.save(); x.translate(1070, 296); x.rotate(0.06);
+  const PW = 240, PH = 480;
   x.shadowColor = 'rgba(0,0,0,0.55)'; x.shadowBlur = 40; x.shadowOffsetY = 18;
   rr(-PW / 2, -PH / 2, PW, PH, 44); x.fillStyle = '#121212'; x.fill(); x.shadowColor = 'transparent';
   rr(-PW / 2 + 2, -PH / 2 + 2, PW - 4, PH - 4, 42); x.strokeStyle = '#3a3a3a'; x.lineWidth = 2; x.stroke();
@@ -41,17 +41,17 @@ const rr = (X, Y, w, h, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w
   x.save(); rr(-iw / 2, -PH / 2 + 12, iw, PH - 24, 34); x.clip(); const sh2 = x.createLinearGradient(-PW / 2, -PH / 2, PW / 2, PH / 4); sh2.addColorStop(0, 'rgba(255,255,255,0.16)'); sh2.addColorStop(0.35, 'rgba(255,255,255,0)'); x.fillStyle = sh2; x.fillRect(-PW / 2, -PH / 2, PW, PH); x.restore();
   x.restore();
 
-  // ---- barista character (original, the game's own barista look: teal cap and apron)
-  const bsvg = await loadImage(Buffer.from(fs.readFileSync(path.join(__dirname, 'barista.svg'), 'utf8')));
-  x.drawImage(bsvg, 0, 0, W, H);
-
+  // ---- barista character (original; teal cap and apron like the game's barista)
+  const bimg = await loadImage(path.join(__dirname, 'barista.png'));
+  const BS = 0.56, BX = 596, BY = 54;
+  x.save(); x.shadowColor = 'rgba(0,0,0,0.45)'; x.shadowBlur = 30; x.shadowOffsetX = 8; x.drawImage(bimg, BX, BY, 768 * BS, 1024 * BS); x.restore();
   // ---- counter
   const ct = x.createLinearGradient(0, 520, 0, 630); ct.addColorStop(0, '#8a5a36'); ct.addColorStop(0.12, '#6e4428'); ct.addColorStop(1, '#3a2213');
   x.fillStyle = ct; x.beginPath(); x.moveTo(560, 532); x.lineTo(W, 520); x.lineTo(W, H); x.lineTo(540, H); x.closePath(); x.fill();
   x.fillStyle = 'rgba(255,220,170,0.35)'; x.fillRect(560, 528, W - 560, 3);
 
   // ---- cup on the counter, art seen at an angle
-  const cx = 742, cy = 466, R = 96, ry = 0.5;
+  const cx = 722, cy = 468, R = 84, ry = 0.5;
   x.fillStyle = 'rgba(0,0,0,0.35)'; x.beginPath(); x.ellipse(cx + 6, 560, 120, 18, 0, 0, 7); x.fill();
   // saucer
   x.fillStyle = '#efe6d6'; x.beginPath(); x.ellipse(cx, 548, 128, 24, 0, 0, 7); x.fill(); x.fillStyle = '#d9ccb6'; x.beginPath(); x.ellipse(cx, 548, 90, 14, 0, 0, 7); x.fill();
@@ -67,31 +67,11 @@ const rr = (X, Y, w, h, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w
   artPaint(x, { w: 0, h: 0, R: R - 9, cx: 0, cy: 0 }, { kind: 'rosetta', cx: 0.04, cy: 0, size: 0.5, leaves: 12, pull: true, rot: Math.PI / 2 }, 1);
   x.restore();
 
-  { const hg = x.createLinearGradient(630, 480, 660, 520); hg.addColorStop(0, '#f0c4a0'); hg.addColorStop(1, '#d9a07a'); x.fillStyle = hg; x.beginPath(); x.ellipse(642, 500, 19, 16, 0.3, 0, 7); x.fill();
-    x.strokeStyle = 'rgba(160,100,70,0.5)'; x.lineWidth = 2; x.beginPath(); x.moveTo(648, 490); x.lineTo(656, 500); x.moveTo(642, 496); x.lineTo(652, 508); x.stroke(); }
-  // ---- pitcher pouring (copper, invented brand), held by the barista's right hand
-  x.save(); x.translate(842, 372); x.rotate(-0.62);
-  // milk stream
-  x.restore();
-  x.strokeStyle = '#fdf8ee'; x.lineWidth = 7; x.lineCap = 'round'; x.beginPath(); x.moveTo(800, 392); x.quadraticCurveTo(770, 420, 760, 462); x.stroke();
-  x.save(); x.translate(842, 372); x.rotate(-0.62);
-  const pg = x.createLinearGradient(-50, 0, 50, 0); pg.addColorStop(0, '#8e4a2a'); pg.addColorStop(0.3, '#e7a074'); pg.addColorStop(0.55, '#c87a4c'); pg.addColorStop(1, '#7a3c1f');
-  x.fillStyle = pg; x.beginPath(); x.moveTo(-42, -52); x.lineTo(42, -52); x.lineTo(52, 58); x.quadraticCurveTo(0, 70, -52, 58); x.closePath(); x.fill();
-  x.beginPath(); x.moveTo(-42, -52); x.lineTo(-70, -66); x.lineTo(-38, -40); x.fill();   // spout
-  x.fillStyle = '#f6c9a3'; x.beginPath(); x.ellipse(0, -52, 42, 7, 0, 0, 7); x.fill();
-  x.strokeStyle = '#a8603a'; x.lineWidth = 11; x.beginPath(); x.moveTo(44, -30); x.quadraticCurveTo(84, -20, 50, 36); x.stroke();
-  x.fillStyle = 'rgba(255,255,255,0.35)'; x.fillRect(-28, -40, 8, 86);
-  x.restore();
-  // the barista's hand on the pitcher handle
-  const hg = x.createLinearGradient(890, 320, 930, 360); hg.addColorStop(0, '#f0c4a0'); hg.addColorStop(1, '#d9a07a'); x.fillStyle = hg;
-  x.beginPath(); x.ellipse(906, 338, 20, 17, -0.5, 0, 7); x.fill();
-  x.strokeStyle = 'rgba(160,100,70,0.5)'; x.lineWidth = 2; x.beginPath(); x.moveTo(896, 330); x.lineTo(914, 324); x.moveTo(898, 340); x.lineTo(918, 334); x.stroke();
-
   // ---- "PERFECT" pop near the cup
-  x.save(); x.translate(588, 352); x.rotate(-0.12);
+  x.save(); x.translate(1010, 560); x.rotate(-0.06);
   rr(-74, -24, 148, 48, 24); x.fillStyle = '#ffc44d'; x.shadowColor = 'rgba(0,0,0,0.4)'; x.shadowBlur = 12; x.fill(); x.shadowColor = 'transparent';
   x.fillStyle = '#3b1d0c'; x.font = F(800, 30); x.textAlign = 'center'; x.fillText('PERFECT!', 0, 11); x.restore();
-  x.save(); x.translate(584, 398); x.rotate(-0.12); x.fillStyle = '#fff6e6'; x.font = F(800, 24); x.textAlign = 'center'; x.fillText('★★★★★', 0, 0); x.restore();
+  x.save(); x.translate(1010, 606); x.rotate(-0.06); x.fillStyle = '#fff6e6'; x.font = F(800, 24); x.textAlign = 'center'; x.fillText('★★★★★', 0, 0); x.restore();
 
   // ---- left: logo + hook
   const icon = await loadImage(path.join(DEV, 'icons/icon-512.png'));
