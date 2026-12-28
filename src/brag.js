@@ -12,6 +12,7 @@ function bragAtLeast(v, k) { const e = (S.stats.est || {})[k]; if (!e) return v 
 function bragBadges(b) {
   const L = [];
   if (b.lvl >= 21) L.push('Coffee legend'); else if (b.lvl >= 18) L.push('Master barista');
+  { const jb = typeof jnBadge === 'function' ? jnBadge() : ''; if (jb) L.push(jb); }
   if (BRAG_ARTS.every(k => b.art[k] >= 80)) L.push('Latte artist');
   if (b.art.rosetta >= 95) L.push('Rosetta pro'); if (b.art.heart >= 100) L.push('Perfect heart');
   if (b.streak >= 10) L.push(`${b.streak} five-stars in a row`); else if (b.streak >= 5) L.push('Five-star streak');

@@ -14,21 +14,20 @@ function modePicker() {
 }
 function bindModePicker(reopen) { document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { S.settings.mode = b.dataset.mode; save(); reopen(); applyHint(); }); }
 function openHome() {
-  fillQuests();
-  const pct = Math.min(100, ((S.lvl - 1) + S.xp / xpNeed(S.lvl)) / (GOAL_LEVEL - 1) * 100);
+  fillQuests(); if (!S.jn) jnInit();
   const goalDone = S.lvl >= GOAL_LEVEL && S.rep >= 4.5;
   const running = G.running && !G.practice && !G.tutorial;
-  openSheet(`<div class="hero"><div><h2>Barista City</h2><p>Level ${S.lvl} · <b>${rankName(S.lvl)}</b></p>
-      <p class="note">${goalDone ? 'You did it: Master barista with a 5-star café. Keep going for Coffee legend.' : `Goal: reach Master barista (level ${GOAL_LEVEL}) with a café rating of 4.5+ stars.`}</p>
-      <div class="goalbar"><i style="width:${pct}%"></i></div></div>${heroCup()}</div>
-    <div class="res"><div><b>${S.coins}</b><span>coins</span></div><div><b>${S.rep.toFixed(1)}</b><span>café rating</span></div><div><b>${S.stats.served}</b><span>drinks served</span></div></div>
+  openSheet(`<div class="jnStreet">${JN_STREET}<span class="jnWho"><b>${S.lvl}</b>${rankName(S.lvl)}</span></div>
+    ${S.tutDone ? jnBoard() : ''}
     ${running ? '<button class="big" id="resumeBtn">Back to the bar</button>' : `<button class="big" id="openBtn">${S.tutDone ? 'Open the café' : 'Start the tutorial'}</button>`}
+    <div class="res"><div><b>${S.coins}</b><span>coins</span></div><div><b>${S.rep.toFixed(1)}</b><span>café rating</span></div><div><b>${S.stats.served}</b><span>drinks served</span></div></div>
+    <p class="note">${goalDone ? 'You did it: Master barista with a 5-star café. Keep going for Coffee legend.' : `Goal: reach Master barista (level ${GOAL_LEVEL}) with a café rating of 4.5+ stars.`}</p>
+    <h3>Daily quests</h3><div class="list">${S.quests.map(questCard).join('')}</div>
     <h3>Difficulty</h3>${modePicker()}
-    <h3>Quests</h3><div class="list">${S.quests.map(questCard).join('')}</div>
     <div class="pair" style="margin-top:14px"><button class="big warm" id="recBtn">Recipe book</button><button class="big warm" id="shopBtn">Upgrades</button></div>`, false);
   if ($('openBtn')) $('openBtn').onclick = startShift;
   if ($('resumeBtn')) $('resumeBtn').onclick = closeSheet;
-  $('recBtn').onclick = openRecipes; $('shopBtn').onclick = openShop; bindModePicker(openHome);
+  $('recBtn').onclick = openRecipes; $('shopBtn').onclick = openShop; bindModePicker(openHome); jnBind(openHome); jnDot();
   if (!S.welcomed) welcome();
 }
 function welcome() {
@@ -47,7 +46,7 @@ function questCard(q) { return `<div class="card"><b>${q.text}</b><span class="p
 function openQuests() {
   fillQuests();
   const st = S.stats, fav = Object.entries(st.drinks).sort((a, b) => b[1] - a[1])[0];
-  openSheet(`<h2>Quests</h2><p class="note">Finish one and a new one takes its place.</p><div class="list">${S.quests.map(questCard).join('')}</div>
+  openSheet(`<h2>Daily quests</h2><p class="note">Finish one and a new one takes its place. Your main missions are on the Barista Journey.</p><div class="list">${S.quests.map(questCard).join('')}</div>
     <h3>Your record</h3><div class="res"><div><b>${st.shifts}</b><span>shifts</span></div><div><b>${st.served}</b><span>drinks</span></div><div><b>${st.five}</b><span>five-star drinks</span></div>
     <div><b>${st.bestShift}</b><span>best shift points</span></div><div><b>${Math.round(st.bestArt * 100)}%</b><span>best latte art</span></div><div><b>${st.walkouts}</b><span>walkouts</span></div></div>
     ${fav ? `<p>Most made: <b>${DRINK[fav[0]].name}</b> (${fav[1]}).</p>` : ''}`, false);
@@ -137,7 +136,7 @@ function openSettings() {
   $('tutBtn').onclick = () => { if (G.running && !G.practice && !G.tutorial) { toast('Finish the shift first'); return; } closeSheet(); SFX.init(); startAudio(); startTutorial(); };
   $('resetBtn').onclick = () => {
     if (!resetArmed) { resetArmed = true; $('resetBtn').textContent = 'Tap again to erase everything'; setTimeout(() => resetArmed = false, 3000); return; }
-    S = fresh(); save(); resetArmed = false; G.running = false; G.tutorial = false; G.guests = []; resetWorld(); renderAll(); openHome();
+    S = fresh(); jnInit(); save(); resetArmed = false; G.running = false; G.tutorial = false; G.guests = []; resetWorld(); renderAll(); openHome();
   };
 }
 
@@ -153,6 +152,7 @@ function startAudio() {
   if (!SFX.init()) return;
   ['music', 'amb', 'sfx'].forEach(k => SFX.setVol(k, S.settings[k]));
   SFX.mute(S.settings.muted);
+  SFX.scene(G.running ? 'cafe' : 'street');
   if (!audioStarted) { audioStarted = true; SFX.ambience(true); SFX.music(true); }
 }
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) document.addEventListener(ev, () => startAudio(), { capture: true, passive: true });
@@ -162,7 +162,7 @@ $('menuBtn').onclick = () => { $('drawer').hidden = false; };
 $('drawerBg').onclick = () => { $('drawer').hidden = true; };
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
   $('drawer').hidden = true;
-  ({ home: openHome, recipes: openRecipes, shop: openShop, quests: openQuests, settings: openSettings })[b.dataset.go]();
+  ({ home: openHome, journey: () => openJourney(), recipes: openRecipes, shop: openShop, quests: openQuests, settings: openSettings })[b.dataset.go]();
 });
 $('sheetClose').onclick = () => closeSheet();
 $('soundBtn').onclick = () => { S.settings.muted = !S.settings.muted; SFX.mute(S.settings.muted); save(); updateTop(); };

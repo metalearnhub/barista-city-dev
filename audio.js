@@ -7,9 +7,11 @@ const SFX = (() => {
   const vols = { music: 0.5, amb: 0.6, sfx: 0.85 };
   const BASE = 'audio/';
   const FILES = ['cup1', 'cup2', 'cup3', 'cup4', 'glass1', 'glass2', 'door', 'doorclose', 'coin', 'coins', 'register', 'tap', 'chime',
-    'ding', 'grind', 'pump', 'steam', 'water', 'pour', 'knock', 'clank', 'click', 'clap'];
+    'ding', 'grind', 'pump', 'steam', 'water', 'pour', 'knock', 'clank', 'click', 'clap',
+    'mission', 'jingle', 'coinpour', 'fanfare', 'popper', 'unlock', 'pop', 'swoosh'];
   const buf = {};
-  let musicEl = null, ambEl = null, musicOn = false, ambOn = false, clinkTimer = null;
+  let musicEl = null, ambEl = null, streetEl = null, cityEl = null, musicOn = false, ambOn = false, clinkTimer = null;
+  let scn = 'street';   // 'street' outside the café (menus, journey, summary), 'cafe' during a shift
   const live = new Set();
 
   function init() {
@@ -69,7 +71,13 @@ const SFX = (() => {
     shake: () => shot('glass2', { gain: 0.5, rate: 1.5 }),
     scoop: () => shot('cup2', { gain: 0.5, rate: 0.8 }),
     ice: () => { shot('glass1', { gain: 0.5, rate: 1.3 }); shot('glass2', { gain: 0.4, rate: 1.5, at: 0.08 }); },
-    step: () => shot('tap', { gain: 0.15, rate: 0.6 })
+    step: () => shot('tap', { gain: 0.15, rate: 0.6 }),
+    mission: () => shot('mission', { gain: 0.75 }),
+    claim: () => { shot('jingle', { gain: 0.7 }); shot('coinpour', { gain: 0.6, at: 0.35 }); },
+    chest: () => { shot('fanfare', { gain: 0.7 }); shot('popper', { gain: 0.55, at: 0.4 }); },
+    unlock: () => shot('unlock', { gain: 0.55 }),
+    pop: () => shot('pop', { gain: 0.6 }),
+    swoosh: () => shot('swoosh', { gain: 0.6 })
   };
   function play(name) { if (!ctx) return; try { (MAP[name] || MAP.tap)(); } catch (e) {} }
 
@@ -99,33 +107,49 @@ const SFX = (() => {
   }
 
   // Café ambience and music play from streamed files, so a 6-minute track doesn't sit in memory.
-  function media(src, to) {
-    const el = new Audio(); el.src = BASE + src; el.loop = true; el.preload = 'auto';
-    try { el.crossOrigin = 'anonymous'; const n = ctx.createMediaElementSource(el); n.connect(bus[to]); el._routed = true; } catch (e) { el._routed = false; }
+  // Each track has its own gain, so the street and the café can fade into each other.
+  function media(src, to, sc) {
+    const el = new Audio(); el.src = BASE + src; el.loop = true; el.preload = 'auto'; el._k = to; el._sc = sc;
+    try { el.crossOrigin = 'anonymous'; const n = ctx.createMediaElementSource(el), g = ctx.createGain(); g.gain.value = sc === scn ? 1 : 0; n.connect(g); g.connect(bus[to]); el._g = g; el._routed = true; } catch (e) { el._routed = false; }
     return el;
   }
-  function elVol(el, k) { if (el && !el._routed) el.volume = muted ? 0 : Math.min(1, vols[k]); }
+  function elVol(el, k) { if (el && !el._routed) el.volume = muted || el._sc !== scn ? 0 : Math.min(1, vols[k]); }
+  function want(el, on) {
+    if (!el) return;
+    if (on && el._sc === scn) { elVol(el, el._k); if (el._g) el._g.gain.setTargetAtTime(1, now(), 0.35); if (el.paused) { const p = el.play(); if (p && p.catch) p.catch(() => {}); } }
+    else { if (el._g) el._g.gain.setTargetAtTime(0, now(), 0.35); else elVol(el, el._k); clearTimeout(el._t); el._t = setTimeout(() => { if (!(el._sc === scn && (el._k === 'amb' ? ambOn : musicOn))) el.pause(); }, 1800); }
+  }
   function startMedia() {
     if (!ctx) return;
-    if (ambOn) { if (!ambEl) ambEl = media('cafe.mp3', 'amb'); elVol(ambEl, 'amb'); const p = ambEl.play(); if (p && p.catch) p.catch(() => {}); }
-    if (musicOn) { if (!musicEl) musicEl = media('jazz.mp3', 'music'); elVol(musicEl, 'music'); const p = musicEl.play(); if (p && p.catch) p.catch(() => {}); }
+    if (ambOn) { if (scn === 'cafe' && !ambEl) ambEl = media('cafe.mp3', 'amb', 'cafe'); if (scn === 'street' && !streetEl) streetEl = media('street.mp3', 'amb', 'street'); }
+    if (musicOn) { if (scn === 'cafe' && !musicEl) musicEl = media('jazz.mp3', 'music', 'cafe'); if (scn === 'street' && !cityEl) cityEl = media('citymusic.mp3', 'music', 'street'); }
+    want(ambEl, ambOn); want(streetEl, ambOn); want(musicEl, musicOn); want(cityEl, musicOn);
+  }
+  // Outside (street sounds and upbeat music) or inside (café chatter and jazz), faded over about a second and a half.
+  function scene(name) {
+    if (name !== 'cafe' && name !== 'street') return;
+    if (name === scn) return;
+    scn = name;
+    if (!ctx || ctx.state !== 'running') return;
+    startMedia();
+    if (name === 'cafe') shot('door', { gain: 0.5 });
   }
   function ambience(on) {
     ambOn = on; clearTimeout(clinkTimer);
-    if (!on) { if (ambEl) ambEl.pause(); return; }
+    if (!on) { if (ambEl) ambEl.pause(); if (streetEl) streetEl.pause(); return; }
     startMedia();
     // a spoon or cup now and then, softly, somewhere in the room
-    const clink = () => { if (!ambOn) return; if (ctx && ctx.state === 'running') shot(any('cup1', 'cup2', 'cup3', 'cup4', 'glass1'), { gain: 0.12 + Math.random() * 0.1, to: 'amb', rate: 0.9 + Math.random() * 0.2 }); clinkTimer = setTimeout(clink, 3500 + Math.random() * 6000); };
+    const clink = () => { if (!ambOn) return; if (ctx && ctx.state === 'running' && scn === 'cafe') shot(any('cup1', 'cup2', 'cup3', 'cup4', 'glass1'), { gain: 0.12 + Math.random() * 0.1, to: 'amb', rate: 0.9 + Math.random() * 0.2 }); clinkTimer = setTimeout(clink, 3500 + Math.random() * 6000); };
     clinkTimer = setTimeout(clink, 2500);
   }
-  function music(on) { musicOn = on; if (!on) { if (musicEl) musicEl.pause(); return; } startMedia(); }
+  function music(on) { musicOn = on; if (!on) { if (musicEl) musicEl.pause(); if (cityEl) cityEl.pause(); return; } startMedia(); }
 
-  function pause() { if (ctx && ctx.state === 'running') ctx.suspend(); if (musicEl) musicEl.pause(); if (ambEl) ambEl.pause(); }
+  function pause() { if (ctx && ctx.state === 'running') ctx.suspend(); [musicEl, ambEl, streetEl, cityEl].forEach(el => { if (el) el.pause(); }); }
   function resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); startMedia(); }
-  function setVol(k, v) { vols[k] = v; if (bus[k]) bus[k].gain.setTargetAtTime(v, now(), 0.05); elVol(k === 'music' ? musicEl : k === 'amb' ? ambEl : null, k); }
-  function mute(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, now(), 0.05); elVol(musicEl, 'music'); elVol(ambEl, 'amb'); }
+  function setVol(k, v) { vols[k] = v; if (bus[k]) bus[k].gain.setTargetAtTime(v, now(), 0.05); (k === 'music' ? [musicEl, cityEl] : k === 'amb' ? [ambEl, streetEl] : []).forEach(el => elVol(el, k)); }
+  function mute(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 1, now(), 0.05); [musicEl, cityEl].forEach(el => elVol(el, 'music')); [ambEl, streetEl].forEach(el => elVol(el, 'amb')); }
   function resumeLoops() { startMedia(); }
   function stopAll() { [...live].forEach(h => h.stop()); }
 
-  return { init, pause, resume, play, loop, ambience, music, setVol, mute, resumeLoops, stopAll, get ready() { return !!ctx; }, get muted() { return muted; }, vols };
+  return { init, pause, resume, play, loop, ambience, music, scene, setVol, mute, resumeLoops, stopAll, get ready() { return !!ctx; }, get muted() { return muted; }, get scn() { return scn; }, vols };
 })();

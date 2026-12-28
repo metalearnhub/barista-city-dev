@@ -48,17 +48,40 @@ function resumeGame() {
   for (const o of [...W.pfs, ...W.cups, ...W.pits]) if (o.job && !o.job.h && LOOP_OF[o.job.k]) o.job.h = SFX.loop(LOOP_OF[o.job.k]);
   last = performance.now(); renderAll();
 }
-function showPaused(auto) {
+function showPaused(auto, confirmEnd) {
   let el = $('pauseBox');
   if (!el) { el = document.createElement('div'); el.id = 'pauseBox'; document.body.appendChild(el); }
+  const shift = G.running && !G.practice && !G.tutorial;
   const left = G.practice || G.tutorial ? '' : G.t >= G.dur ? 'Closing time: serve the last guests.' : `${Math.max(0, Math.ceil((G.dur - G.t) / G.dur * 240))} café minutes left in this shift.`;
   const waiting = G.guests.filter(x => x.state === 'waiting').length;
+  if (confirmEnd && shift) {
+    const R = G.res || {};
+    el.innerHTML = `<div class="pcard"><h2>End this shift?</h2><p>You keep the <b>${R.coins || 0} coins</b> and <b>${R.xp || 0} XP</b> you earned.${waiting ? ` The ${waiting} guest${waiting > 1 ? 's' : ''} still waiting go${waiting > 1 ? '' : 'es'} home without hurting your rating.` : ''}</p>
+      <p class="note">An early finish can't get the S-grade bonus or count as a shift with no walkouts.</p>
+      <div class="pbtns"><button class="big red" id="endYes">Yes, end shift</button><button class="big warm" id="endNo">Keep playing</button></div></div>`;
+    el.hidden = false;
+    $('endYes').onclick = () => { SFX.init(); endShiftEarly(); };
+    $('endNo').onclick = () => showPaused(auto, false);
+    updatePauseBtn(); return;
+  }
   el.innerHTML = `<div class="pcard"><h2>Paused</h2><p>${G.tutorial ? 'Your tutorial is on hold.' : G.practice ? 'Practice is on hold.' : 'Your shift is on hold.'} Guests, timers and the machine are frozen.</p>
     ${left || waiting ? `<p class="note">${[left, waiting ? `${waiting} guest${waiting > 1 ? 's are' : ' is'} waiting.` : ''].filter(Boolean).join(' ')}</p>` : ''}
-    <button class="big" id="resumeBtn">Resume</button></div>`;
+    ${shift && typeof jnPauseRows === 'function' ? jnPauseRows() : ''}
+    <div class="pbtns"><button class="big" id="resumeBtn">Resume</button>${shift ? '<button class="big warm" id="endBtn">End shift</button>' : G.practice ? '<button class="big warm" id="endBtn">Stop practice</button>' : ''}</div></div>`;
   el.hidden = false;
   $('resumeBtn').onclick = () => { SFX.init(); resumeGame(); };
+  const eb = $('endBtn');
+  if (eb) eb.onclick = () => { SFX.play('click'); if (G.practice) { G.paused = false; hidePaused(); SFX.resume(); endPractice(); closeSheet(); openRecipes(); } else showPaused(auto, true); };
   updatePauseBtn();
+}
+// End a real shift before closing time: keep what was earned, send waiting guests home, show the summary.
+function endShiftEarly() {
+  if (!G.running || G.practice || G.tutorial || G.ended) return;
+  const left = G.guests.filter(x => x.state !== 'leaving').length;
+  if (G.res) { G.res.early = true; G.res.left = left; }
+  for (const g of G.guests) if (g.state !== 'leaving') removeGuest(g, 'home');
+  G.paused = false; hidePaused(); SFX.resume();
+  endShift(); saveShift();
 }
 function hidePaused() { const el = $('pauseBox'); if (el) el.hidden = true; updatePauseBtn(); }
 function updatePauseBtn() { const b = $('pauseBtn'); if (b) b.hidden = !G.running || !!G.paused; }
@@ -71,4 +94,4 @@ function updatePauseBtn() { const b = $('pauseBtn'); if (b) b.hidden = !G.runnin
   setInterval(updatePauseBtn, 500);
 })();
 if (restoreShift()) { closeSheet(); renderAll(); showPaused(true); }
-Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift });
+Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift, showPaused, endShiftEarly, jnCheck, jnClaim, jnOpenChest, jnCatchup, jnInit, openJourney, openStage, jnBoard, JN, jnCur, jnClaimable });

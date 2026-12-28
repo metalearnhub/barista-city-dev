@@ -440,22 +440,28 @@ function endPractice() { G.practice = false; G.running = false; G.guests = []; r
 function endShift() {
   G.running = false; G.ended = true; resetWorld();
   const R = G.res, avg = R.stars.length ? R.stars.reduce((a, b) => a + b, 0) / R.stars.length : 0;
-  if (R.walkouts === 0 && R.served > 0) questEvent('clean');
+  const clean = R.walkouts === 0 && R.served > 0 && !R.early;
+  if (clean) questEvent('clean');
   questEvent('coins', R.coins);
-  S.stats.shifts++; S.stats.bestShift = Math.max(S.stats.bestShift, R.points); if (R.walkouts === 0 && R.served > 0) S.stats.cleanShifts = (S.stats.cleanShifts || 0) + 1;
-  const grade = R.served === 0 ? 'D' : avg >= 4.6 && R.walkouts === 0 ? 'S' : avg >= 4 && R.walkouts <= 1 ? 'A' : avg >= 3.2 ? 'B' : avg >= 2.4 ? 'C' : 'D';
+  S.stats.shifts++; S.stats.bestShift = Math.max(S.stats.bestShift, R.points); if (clean) S.stats.cleanShifts = (S.stats.cleanShifts || 0) + 1;
+  let grade = R.served === 0 ? 'D' : avg >= 4.6 && R.walkouts === 0 ? 'S' : avg >= 4 && R.walkouts <= 1 ? 'A' : avg >= 3.2 ? 'B' : avg >= 2.4 ? 'C' : 'D';
+  if (R.early && grade === 'S') grade = 'A';
   if (grade === 'S') S.coins += 40;
   const secs = R.t0 ? (Date.now() - R.t0) / 1000 : 0; bcPlayTick();   // play time is counted while the game is on screen
   save(); updateTop(); renderAll();
   try { bcStatsShift(R, grade, avg, secs); } catch (e) {}
-  openSheet(`<h2>Shift complete</h2><div class="grade">${grade}</div>
-    <p class="note" style="text-align:center">${grade === 'S' ? 'Flawless service. +40 coin bonus.' : grade === 'A' ? 'A great shift.' : grade === 'B' ? 'Solid work. Watch the details.' : 'Tough shift. Start the machines early and keep them busy.'}</p>
+  try { jnCheck(); } catch (e) {}
+  openSheet(`<h2>${R.early ? 'Shift ended early' : 'Shift complete'}</h2><div class="grade">${grade}</div>
+    <p class="note" style="text-align:center">${R.early ? `You closed up early${R.left ? ` and ${R.left} waiting guest${R.left > 1 ? 's' : ''} went home` : ''}. You kept everything you earned.` : grade === 'S' ? 'Flawless service. +40 coin bonus.' : grade === 'A' ? 'A great shift.' : grade === 'B' ? 'Solid work. Watch the details.' : 'Tough shift. Start the machines early and keep them busy.'}</p>
     <div class="res"><div><b>${R.served}</b><span>guests served</span></div><div><b>${R.walkouts}</b><span>walked out</span></div><div><b>${avg ? avg.toFixed(1) : '–'}</b><span>average stars</span></div>
     <div><b>${R.coins}</b><span>coins (${R.tips} tips)</span></div><div><b>×${R.combos || 1}</b><span>best combo</span></div><div><b>${R.xp >= 0 ? '+' : ''}${R.xp}</b><span>XP</span></div></div>
     <p>${R.lvlUp ? `You reached <b>level ${S.lvl}</b>, ${rankName(S.lvl)}.` : R.lvlDown ? `You dropped to level ${S.lvl}.` : `Level ${S.lvl}: ${S.xp} / ${xpNeed(S.lvl)} XP.`} Café rating ${S.rep.toFixed(1)} stars.</p>
+    ${typeof jnSummary === 'function' ? jnSummary() : ''}
     <div class="pair"><button class="big" id="againBtn">Next shift</button><button class="big warm" id="shopBtn2">Upgrades</button></div>
-    <button class="big ghost bragGo" id="bragBtn2">Brag about it</button>`, true);
-  $('againBtn').onclick = startShift; $('shopBtn2').onclick = openShop; $('bragBtn2').onclick = () => openBrag();
+    <button class="big ghost bragGo" id="bragBtn2">Brag about it</button>
+    <button class="big ghost" id="homeBtn2" style="margin-top:8px">Go outside</button>`, true);
+  $('againBtn').onclick = startShift; $('shopBtn2').onclick = openShop; $('bragBtn2').onclick = () => openBrag(); $('homeBtn2').onclick = () => openHome();
+  jnBind(jnSumRefresh);
 }
 
 // ---------------- Main loop ----------------
@@ -489,6 +495,7 @@ function tick(dt) {
   tickJobs(dt); tickCam(dt);
   if (++frameN % 2 === 0) { liveScene(); liveGuests(); }
   if (frameN % 6 === 0) { applyHint(); liveClock(); if (machOpen) renderMachine(); }
+  if (frameN % 30 === 0) SFX.scene(G.running ? 'cafe' : 'street');
 }
 function liveClock() {
   if (G.running && !G.practice && !G.tutorial) {
