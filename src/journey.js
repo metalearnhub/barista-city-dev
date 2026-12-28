@@ -194,7 +194,7 @@ function jnClaim(id, back) {
   const el = jnFx(`<span class="jnIc huge">${JN_ICON.coin()}</span><h2>Mission complete</h2><p class="note"></p><div class="jnBig">+${mm.c}</div><span class="pill xpP">+${mm.x} XP</span><button class="big" id="jnCollect">Collect</button>`);
   el.querySelector('.note').textContent = mm.t;
   jnReward(mm.c, mm.x);
-  $('jnCollect').onclick = () => { SFX.play('pop'); jnFxClose(); jnDot(); if (back) back(); };
+  $('jnCollect').onclick = () => { SFX.play('pop'); jnFxClose(); jnDot(); if (back) back(); if (typeof pushOffer === 'function') setTimeout(() => pushOffer(), 400); };
 }
 function jnCatchup(back) {
   const c = S.jn.catchup; if (!(c > 0)) return;

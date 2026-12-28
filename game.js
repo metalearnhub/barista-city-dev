@@ -2118,7 +2118,7 @@ function jnClaim(id, back) {
   const el = jnFx(`<span class="jnIc huge">${JN_ICON.coin()}</span><h2>Mission complete</h2><p class="note"></p><div class="jnBig">+${mm.c}</div><span class="pill xpP">+${mm.x} XP</span><button class="big" id="jnCollect">Collect</button>`);
   el.querySelector('.note').textContent = mm.t;
   jnReward(mm.c, mm.x);
-  $('jnCollect').onclick = () => { SFX.play('pop'); jnFxClose(); jnDot(); if (back) back(); };
+  $('jnCollect').onclick = () => { SFX.play('pop'); jnFxClose(); jnDot(); if (back) back(); if (typeof pushOffer === 'function') setTimeout(() => pushOffer(), 400); };
 }
 function jnCatchup(back) {
   const c = S.jn.catchup; if (!(c > 0)) return;
@@ -2338,10 +2338,13 @@ function openSettings() {
     <h3>Learn</h3><button class="big warm" id="tutBtn">Replay the tutorial</button>
     <h3>Game stats</h3><div class="setrow wide"><span>Share gameplay stats with the developer</span><input type="checkbox" id="shareStats" ${S.settings.shareStats === true ? 'checked' : ''} style="width:26px;height:26px"></div>
     <p class="note">Sends your level, coins, drinks, scores, latte art, shift results, device and approximate location so the game can be tuned. Turning it off also deletes what was sent. <a href="#" id="shareWhat">What's sent</a></p>
+    <h3>Reminders</h3><div class="setrow wide"><span>Remind me after a day away</span><input type="checkbox" id="remindOn" ${S.settings.remind === true ? 'checked' : ''} style="width:26px;height:26px"></div>
+    <p class="note">${pushOk() ? 'One friendly notification about your next mission or reward when you haven\u2019t played for a day. Never at night, at most one per time away.' : pushIos() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on.' : 'This browser can\u2019t show game reminders.'}</p>
     <h3>Progress</h3><p class="note">Move your progress to another copy of Barista City, like Dev and Beta, or another phone.</p>
     <div class="pair"><button class="big warm" id="expBtn">Export progress</button><button class="big warm" id="impBtn">Import progress</button></div>
     <div id="saveBox"></div>
     <button class="big red" id="resetBtn" style="margin-top:12px">Reset all progress</button>`, false);
+  $('remindOn').onchange = async e => { if (e.target.checked) { const ok = await pushOn(); e.target.checked = ok; if (ok) toast('Reminders are on.', 'good'); } else { await pushOff(); toast('Reminders are off.'); } };
   $('shareStats').onchange = e => { bcSetShare(e.target.checked); toast(e.target.checked ? 'Thanks! Your stats will help tune the game.' : 'Stats sharing is off. What was sent is being deleted.'); };
   $('shareWhat').onclick = e => { e.preventDefault(); bcStatsNotice(openSettings); };
   $('expBtn').onclick = saveExportUI; $('impBtn').onclick = saveImportUI;
@@ -3084,7 +3087,7 @@ function openAbout(tab) {
       <li>Tap <b>Add to Home screen</b>, then <b>Install</b>.</li><li>Open <b>Barista City</b> from your home screen. It plays full screen and works offline.</li></ol>
     <p class="note">Share it with a friend: <a href="${BC_GET}" target="_blank" rel="noopener">${BC_GET.replace(/^https?:\/\//, '')}</a></p>
     <h3>Changelog</h3>${BC_CHANGES.map(([v, d, l]) => `<div class="bcLog"><b>${v}</b> <span class="note">${d}</span><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}
-    <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; turning it off deletes them. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
+    <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; turning it off deletes them. If you turn on reminders, a push address for your device, your time zone and a short note of your next mission are kept so the game can send one reminder after a day away; turning reminders off deletes them. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
     <p class="note bcVer">Version ${BC_VER_FULL()}</p>`;
   if (t === 'rate') body = `
     <p>How is Barista City so far? It takes under a minute.</p>
@@ -3476,4 +3479,65 @@ const bcAskTimer = setInterval(() => {
 }, 5000);
 window.addEventListener('online', () => bcFlush());
 Object.assign(window.__bc, { bcSnap, bcQueue, bcFlush, bcStatsNotice, bcSetShare, bcPid, bcStatsSync, bcLeave, bcPlayTick });
+// ---------------- "We miss you" reminders (opt-in web push) ----------------
+// After a day away the server sends at most one reminder per absence, between 9 am and 8 pm the player's time.
+const BC_PUSH = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc-push';
+const BC_VAPID = 'BLSRkDhQ14evRT4vhPLxeCK_YWxRItABPyiC6jJ0JuhaxXqWPIqGN5QGY8mIKGouYBYL4K3k-tCXxZutneomu9U';
+const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent || '');
+function pushHint() {
+  const h = { lvl: S.lvl };
+  try {
+    const s = jnCur(); h.stage = s.n; h.claim = jnClaimable();
+    const mm = s.m.map(jnMis).find(x => !S.jn.claimed[x.id] && !jnDone(x)); if (mm) h.mission = mm.t;
+    const nd = DRINKS.filter(d => d.lvl > S.lvl).sort((a, b) => a.lvl - b.lvl)[0]; if (nd) { h.next = nd.name; h.nextLv = nd.lvl; }
+    const ab = S.stats.artBest || {}, arts = Object.keys(LATTE_ART).filter(k => k !== 'free' && LATTE_ART[k].lvl <= S.lvl);
+    const weak = arts.sort((a, b) => ((ab[a] || {}).s || 0) - ((ab[b] || {}).s || 0))[0]; if (weak && ((ab[weak] || {}).s || 0) < 0.9) h.art = LATTE_ART[weak].name.toLowerCase();
+  } catch (e) {}
+  return h;
+}
+const pushBody = (action, extra) => JSON.stringify(Object.assign({ action, pid: bcPid(true), env: window.BC_ENV === 'dev' ? 'dev' : 'beta', tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hint: pushHint() }, extra || {}));
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushOn() {
+  if (!pushOk()) { toast(pushIos() ? 'On iPhone, add the game to your Home Screen first, then turn reminders on.' : 'This browser can\u2019t show game reminders.', 'warn'); return false; }
+  let perm = Notification.permission;
+  if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; } }
+  if (perm !== 'granted') { S.settings.remind = false; save(); toast('Reminders are blocked. You can allow notifications for this site in your phone settings.', 'warn'); return false; }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(BC_VAPID) });
+    const r = await fetch(BC_PUSH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: pushBody('sub', { sub: sub.toJSON() }) });
+    if (!r.ok) throw new Error('save');
+    S.settings.remind = true; save(); return true;
+  } catch (e) { toast('Couldn\u2019t turn reminders on just now. Try again in Settings.', 'warn'); return false; }
+}
+async function pushOff() {
+  S.settings.remind = false; save();
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+  try { await fetch(BC_PUSH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: pushBody('unsub') }); } catch (e) {}
+}
+// Tell the server the player is here, so the day-away clock restarts. Only for players who turned reminders on.
+function pushSeen(leaving) {
+  if (S.settings.remind !== true || !pushOk()) return;
+  const body = pushBody('seen');
+  try { if (leaving && navigator.sendBeacon) { navigator.sendBeacon(BC_PUSH, new Blob([body], { type: 'text/plain' })); return; } } catch (e) {}
+  fetch(BC_PUSH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+}
+setTimeout(() => pushSeen(false), 4000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pushSeen(true); else pushSeen(false); });
+window.addEventListener('pagehide', () => pushSeen(true));
+// Asked once, after the first mission reward is collected, and never on the first load.
+function pushOffer(after) {
+  if (S.settings.remind !== undefined || S.settings.remindAsked || !pushOk() || (typeof Notification !== 'undefined' && Notification.permission === 'denied')) { if (after) after(); return false; }
+  S.settings.remindAsked = true; save();
+  const el = jnFx(`<span class="jnIc huge">${jnSvg('<path d="M20 6c-6 0-9 4.5-9 10v6l-3 4h24l-3-4v-6c0-5.5-3-10-9-10z" fill="#f2b632" stroke="#9c6411" stroke-width="1.5"/><circle cx="20" cy="31" r="3.2" fill="#9c6411"/><path d="M29 7l3-3M31 12h4" stroke="#2aa392" stroke-width="2.2" stroke-linecap="round"/>')}</span>
+    <h2>Want a reminder?</h2><p>If you're away for a day, the café can send one friendly nudge about your next mission or reward.</p><p class="note">At most one per time away, never at night. Turn it off anytime in Settings.</p>
+    <button class="big" id="pushYes">Yes, remind me</button><button class="big warm" id="pushNo">No thanks</button>`);
+  el.querySelector('.jnRay').remove();
+  const close = () => { jnFxClose(); if (after) after(); };
+  $('pushYes').onclick = async () => { SFX.play('pop'); const ok = await pushOn(); if (ok) toast('Reminders are on. See you soon!', 'good'); close(); };
+  $('pushNo').onclick = () => { SFX.play('pop'); S.settings.remind = false; save(); close(); };
+  return true;
+}
 }
