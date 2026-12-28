@@ -38,6 +38,7 @@ const bragLink = b => BC_GET + '?c=' + bragCode(b);
 let bragLogo = null;
 function bragLogoImg() { if (!bragLogo && typeof Image !== 'undefined') { bragLogo = new Image(); bragLogo.src = 'icons/icon-512.png'; } return bragLogo; }
 function bragRR(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+const BRAG_STD = { heart: { kind: 'heart', size: 0.56 }, tulip: { kind: 'tulip', size: 0.55, layers: 3 }, rosetta: { kind: 'rosetta', size: 0.42, leaves: 11 } };
 function bragCup(x, cx, cy, R, k, b) {
   x.fillStyle = '#efe6d6'; x.beginPath(); x.arc(cx, cy, R * 1.28, 0, 7); x.fill();
   x.fillStyle = '#fbf8f2'; x.beginPath(); x.arc(cx, cy, R * 1.1, 0, 7); x.fill();
@@ -46,7 +47,7 @@ function bragCup(x, cx, cy, R, k, b) {
   const cg = x.createRadialGradient(cx, cy, R * 0.2, cx, cy, R); cg.addColorStop(0, '#8e5530'); cg.addColorStop(0.75, '#a46a3c'); cg.addColorStop(1, '#c49a6c'); x.fillStyle = cg; x.fillRect(cx - R, cy - R, R * 2, R * 2);
   const B = b.artSp && b.artSp[k];
   if (B) artPaint(x, { w: 0, h: 0, R, cx, cy }, Object.assign({ cx: 0, cy: 0 }, B.sp), 1);
-  else { x.fillStyle = 'rgba(255,248,235,0.35)'; x.font = `800 ${Math.round(R * 0.32)}px 'Baloo 2', sans-serif`; x.textAlign = 'center'; x.fillText('?', cx, cy + R * 0.12); }
+  else artPaint(x, { w: 0, h: 0, R, cx, cy }, Object.assign({ cx: 0, cy: 0, pull: true, rot: Math.PI / 2 }, BRAG_STD[k]), 0.26);   // not poured yet: the standard art, faint
   x.restore();
 }
 function bragCard(b, story) {
@@ -80,8 +81,10 @@ function bragCard(b, story) {
   x.fillStyle = '#f2c28a'; x.font = B(800, story ? 32 : 26); x.fillText(BRAG_ARTS.some(k => b.art[k]) || !S.stats.bestArt ? 'BEST LATTE ART' : `BEST LATTE ART · BEST POUR ${Math.round(S.stats.bestArt * 100)}%`, 70, y); y += story ? 40 : 20;
   const R = story ? 106 : 64, cw = (W - 140) / 3;
   BRAG_ARTS.forEach((k, i) => { const cx = 70 + cw * i + cw / 2 + R * 0.12, cy = y + R * 1.35; bragCup(x, cx, cy, R, k, b);
-    x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, story ? 42 : 32); x.font = F(800, story ? 42 : 30); x.fillText(b.art[k] ? `${LATTE_ART[k].name} ${b.art[k]}%` : LATTE_ART[k].name, cx - R * 0.12, cy + R * 1.28 + (story ? 58 : 38)); x.textAlign = 'left'; });
-  y += R * 2.7 + (story ? 100 : 70);
+    x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, story ? 42 : 32); x.font = F(800, story ? 42 : 30); x.fillText(b.art[k] ? `${LATTE_ART[k].name} ${b.art[k]}%` : LATTE_ART[k].name, cx - R * 0.12, cy + R * 1.28 + (story ? 58 : 38));
+    if (!b.art[k]) { x.fillStyle = 'rgba(242,194,138,0.85)'; x.font = F(700, story ? 26 : 19); x.fillText('Not poured yet', cx - R * 0.12, cy + R * 1.28 + (story ? 92 : 60)); }
+    x.textAlign = 'left'; });
+  y += R * 2.7 + (story ? 100 : 70) + (BRAG_ARTS.every(k => b.art[k]) ? 0 : (story ? 30 : 22));
   // badges
   if (story || H - y > 150) {
     x.font = B(800, story ? 32 : 26); let bx = 70, by = y; const ph = story ? 62 : 50;
