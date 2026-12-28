@@ -68,6 +68,21 @@ Deno.serve(async (req) => {
       return json(req, { ok: true });
     }
     if (b.action === "unsub") { if (pidOk(b.pid)) await db.from("bc_push").delete().eq("pid", b.pid); return json(req, { ok: true }); }
+    if (b.action === "test") {   // one manual test the developer asked for: sends to Dev subscriptions made after test_after, then stops
+      if (!b.key || b.key !== (await cfg("cron"))) return json(req, { error: "no" }, 403);
+      const after = await cfg("test_after"); if (!after) return json(req, { ok: true, waiting: false });
+      if (Date.now() - Date.parse(after) > 24 * 3600e3) { await db.from("bc_push_config").delete().eq("k", "test_after"); return json(req, { ok: true, expired: true }); }
+      const { data: rows } = await db.from("bc_push").select("pid, sub, env, hint").eq("env", "dev").gt("created_at", after).limit(5);
+      if (!rows || !rows.length) return json(req, { ok: true, waiting: true });
+      const s = await app(); let sent = 0; const errs: string[] = [];
+      for (const r of rows) {
+        const m = message(r.hint || {});
+        try { await s.subscribe(r.sub).pushTextMessage(JSON.stringify({ title: m.title, body: m.body + " (test)", url: URLS.dev }), { ttl: 3600, urgency: webpush.Urgency.High, topic: "bc-test" }); sent++; }
+        catch (e: any) { errs.push(String(e && (e.message || e)).slice(0, 120)); }
+      }
+      if (sent) await db.from("bc_push_config").delete().eq("k", "test_after");
+      return json(req, { ok: true, sent, errs });
+    }
     if (b.action === "send") {
       if (!b.key || b.key !== (await cfg("cron"))) return json(req, { error: "no" }, 403);
       const s = await app();

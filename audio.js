@@ -11,7 +11,7 @@ const SFX = (() => {
     'mission', 'jingle', 'coinpour', 'fanfare', 'popper', 'unlock', 'pop', 'swoosh'];
   const buf = {};
   let musicEl = null, ambEl = null, streetEl = null, cityEl = null, musicOn = false, ambOn = false, clinkTimer = null;
-  let scn = 'street';   // 'street' outside the café (menus, journey, summary), 'cafe' during a shift
+  let scn = 'street';   // 'street' outside the café (menus, journey, summary: calm café music only), 'cafe' during a shift
   const live = new Set();
 
   function init() {
@@ -121,11 +121,11 @@ const SFX = (() => {
   }
   function startMedia() {
     if (!ctx) return;
-    if (ambOn) { if (scn === 'cafe' && !ambEl) ambEl = media('cafe.mp3', 'amb', 'cafe'); if (scn === 'street' && !streetEl) streetEl = media('street.mp3', 'amb', 'street'); }
+    if (ambOn) { if (scn === 'cafe' && !ambEl) ambEl = media('cafe.mp3', 'amb', 'cafe'); }
     if (musicOn) { if (scn === 'cafe' && !musicEl) musicEl = media('jazz.mp3', 'music', 'cafe'); if (scn === 'street' && !cityEl) cityEl = media('citymusic.mp3', 'music', 'street'); }
     want(ambEl, ambOn); want(streetEl, ambOn); want(musicEl, musicOn); want(cityEl, musicOn);
   }
-  // Outside (street sounds and upbeat music) or inside (café chatter and jazz), faded over about a second and a half.
+  // Outside (calm café music) or inside (café chatter and jazz), faded over about a second and a half.
   function scene(name) {
     if (name !== 'cafe' && name !== 'street') return;
     if (name === scn) return;
