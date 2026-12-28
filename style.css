@@ -400,7 +400,7 @@ body.devBuild::after{content:"DEV";position:fixed;left:6px;bottom:6px;z-index:99
 [data-go="journey"].jnDot::after{content:'Claim';margin-left:8px;font-size:12px;background:var(--gold);color:#3a2116;border-radius:999px;padding:2px 8px;vertical-align:middle}
 .jnMapHd h2{margin-top:2px!important}
 .jnMapWrap{max-height:62vh;overflow-y:auto;border-radius:18px;background:linear-gradient(#2e1c13,#3b2418 50%,#2e1c13);margin:8px 0 12px;overscroll-behavior:contain}
-.jnMapSvg{display:block;width:100%;height:auto}
+.jnMapSvg{display:block;width:100%;max-width:420px;height:auto;margin:0 auto}
 .jnRoad{fill:none;stroke:#5a3a26;stroke-width:18;stroke-linecap:round}
 .jnRoadDone{fill:none;stroke:#2aa392;stroke-width:5;stroke-dasharray:2 10;stroke-linecap:round}
 .jnNode{cursor:pointer;outline:none}.jnNode:focus-visible circle{stroke:var(--gold)}

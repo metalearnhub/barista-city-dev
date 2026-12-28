@@ -2097,8 +2097,8 @@ function jnFx(html) {
 }
 function jnFxClose() { const el = $('jnFx'); if (el) el.hidden = true; }
 function jnCountUp(from, to) {
-  const el = $('coins'); if (!el) return; const t0 = performance.now(), d = 700;
-  const step = t => { const k = Math.min(1, (t - t0) / d); el.textContent = Math.round(from + (to - from) * k); if (k < 1) requestAnimationFrame(step); else updateTop(); };
+  const el = $('coins'); if (!el) return; const t0 = performance.now(), d = 700, my = jnCountUp.n = (jnCountUp.n || 0) + 1;
+  const step = t => { if (my !== jnCountUp.n) return; const k = Math.min(1, Math.max(0, (t - t0) / d)); el.textContent = Math.round(from + (to - from) * k); if (k < 1) requestAnimationFrame(step); else updateTop(); };
   requestAnimationFrame(step);
   const cs = $('coinStat'); if (cs) { cs.classList.remove('jnPulse'); void cs.offsetWidth; cs.classList.add('jnPulse'); }
 }
@@ -2142,8 +2142,8 @@ function jnOpenChest(back) {
 
 // ---------- the map ----------
 function openJourney(focus) {
-  const cur = jnCur().n, n = JN.length, gap = 92, H = n * gap + 70, W = 300;
-  const pos = i => [i % 2 ? 205 : 95, H - 50 - (i - 1) * gap];      // stage 1 at the bottom
+  const cur = jnCur().n, n = JN.length, gap = 92, H = n * gap + 70, W = 360;
+  const pos = i => [i % 2 ? 72 : 288, H - 50 - (i - 1) * gap];      // stage 1 at the bottom
   let d = ''; for (let i = 1; i <= n; i++) { const [x, y] = pos(i); if (i === 1) d = `M${x} ${y}`; else { const [px, py] = pos(i - 1); d += ` C${px} ${py - gap * 0.55}, ${x} ${y + gap * 0.55}, ${x} ${y}`; } }
   const [cx, cy] = pos(cur);
   let done = ''; for (let i = 2; i <= cur; i++) { const [x, y] = pos(i), [px, py] = pos(i - 1); done += `${i === 2 ? `M${px} ${py}` : ''} C${px} ${py - gap * 0.55}, ${x} ${y + gap * 0.55}, ${x} ${y}`; }
@@ -2164,7 +2164,7 @@ function openJourney(focus) {
   document.querySelectorAll('[data-jst]').forEach(g => { const go = () => { SFX.play('pop'); openStage(+g.dataset.jst); }; g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(); }; });
   $('jnHome').onclick = () => openHome();
   const wrap = $('jnMapWrap'), focusN = focus || cur;
-  requestAnimationFrame(() => { try { const [, fy] = pos(focusN), sc = wrap.clientWidth / W; wrap.scrollTop = Math.max(0, fy * sc - wrap.clientHeight / 2); } catch (e) {} });
+  requestAnimationFrame(() => { try { const [, fy] = pos(focusN), sv = wrap.querySelector('svg'), sc = (sv && sv.clientWidth || wrap.clientWidth) / W; wrap.scrollTop = Math.max(0, fy * sc - wrap.clientHeight / 2); } catch (e) {} });
 }
 function openStage(n) {
   const s = jnStage(n), cur = jnCur().n, cl = S.jn.cleared.includes(n), isCur = n === cur && !cl, ms = s.m.map(jnMis);
