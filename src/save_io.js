@@ -32,6 +32,7 @@ function saveImportUI() {
     $('saveNo').onclick = () => { box.innerHTML = ''; };
     $('saveYes').onclick = () => {
       try { localStorage.setItem(SAVE_KEY + '-before-import', JSON.stringify(S)); } catch (e) {}
+      window.__bcHold = true;   // stop the game saving its old progress over the import while the page reloads
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(j.s)); localStorage.removeItem(SHIFT_KEY); } catch (e) {}
       location.reload();
     };

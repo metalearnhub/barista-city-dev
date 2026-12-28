@@ -29,7 +29,7 @@ if (!S.stats.backfill && S.stats.served > 0 && ['bestStreak', 'perfectShots', 'q
   st.est = est; st.backfill = new Date().toISOString().slice(0, 10);
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
 }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { if (window.__bcHold) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }   // __bcHold: an import is reloading the page, so nothing may write over it
 const tier = id => S.gear[id] || 0;
 const mode = () => G.tutorial ? 'easy' : (S.settings.mode || 'easy');
 const coachOn = () => mode() !== 'pro';

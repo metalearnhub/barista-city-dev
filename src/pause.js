@@ -9,6 +9,7 @@ function jobOut(j, owner) {
   return o;
 }
 function saveShift() {
+  if (window.__bcHold) return;
   try {
     if (!G.running || G.ended) { localStorage.removeItem(SHIFT_KEY); return; }
     const g = {}; for (const k of Object.keys(G)) if (!['floats', 'gfloats'].includes(k)) g[k] = G[k];

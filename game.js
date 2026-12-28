@@ -29,7 +29,7 @@ if (!S.stats.backfill && S.stats.served > 0 && ['bestStreak', 'perfectShots', 'q
   st.est = est; st.backfill = new Date().toISOString().slice(0, 10);
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
 }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { if (window.__bcHold) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }   // __bcHold: an import is reloading the page, so nothing may write over it
 const tier = id => S.gear[id] || 0;
 const mode = () => G.tutorial ? 'easy' : (S.settings.mode || 'easy');
 const coachOn = () => mode() !== 'pro';
@@ -2104,6 +2104,7 @@ function jobOut(j, owner) {
   return o;
 }
 function saveShift() {
+  if (window.__bcHold) return;
   try {
     if (!G.running || G.ended) { localStorage.removeItem(SHIFT_KEY); return; }
     const g = {}; for (const k of Object.keys(G)) if (!['floats', 'gfloats'].includes(k)) g[k] = G[k];
@@ -3025,6 +3026,7 @@ function saveImportUI() {
     $('saveNo').onclick = () => { box.innerHTML = ''; };
     $('saveYes').onclick = () => {
       try { localStorage.setItem(SAVE_KEY + '-before-import', JSON.stringify(S)); } catch (e) {}
+      window.__bcHold = true;   // stop the game saving its old progress over the import while the page reloads
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(j.s)); localStorage.removeItem(SHIFT_KEY); } catch (e) {}
       location.reload();
     };
