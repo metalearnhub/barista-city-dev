@@ -88,17 +88,19 @@ function pfSVG(p, x, y, sc = 1.35) {
   const bed = { empty: '', dosing: `<ellipse cx="0" cy="-1" rx="${7 * Math.min(1, (p.job ? p.job.t / p.job.dur : 1))}" ry="3" fill="#5a3320"/>`,
     dosed: '<path d="M-11 0 q11 -9 22 0z" fill="#5a3320"/><circle cx="-3" cy="-3" r="1" fill="#3a2116"/><circle cx="4" cy="-2" r="1" fill="#3a2116"/>',
     tamped: '<ellipse cx="0" cy="0" rx="11" ry="2.6" fill="#4a2a17"/>', used: '<ellipse cx="0" cy="0" rx="11" ry="2.6" fill="#2a1a10"/><circle cx="-4" cy="-.5" r="1" fill="#6b4a35"/>' }[p.job && p.job.k === 'grind' ? 'dosing' : p.st] || '';
-  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc})"><rect x="12" y="-2" width="30" height="7" rx="3.5" fill="#2b1810"/><rect x="38" y="-2.5" width="6" height="8" rx="3" fill="#1a1a1a"/>
-    ${tier('portafilter') ? '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="none" stroke="#6f767c" stroke-width="2.2"/><path d="M-10 4 q10 6 20 0" fill="#c9a07a" stroke="#8a6a4a" stroke-width=".8"/>' : '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="#b8bec4" stroke="#6f767c" stroke-width="1.2"/><path d="M-5 9 l-1.5 5 M5 9 l1.5 5" stroke="#6f767c" stroke-width="3" stroke-linecap="round"/>'}<ellipse cx="0" cy="-2" rx="13" ry="3.4" fill="#8a9096"/>${bed}</g>`;
+  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc})"><rect x="12" y="-2" width="30" height="7" rx="3.5" fill="${tier('portafilter') ? 'url(#pmWalnut)' : '#1d1816'}"/><rect x="38" y="-2.5" width="6" height="8" rx="3" fill="${tier('portafilter') ? 'url(#pmGold)' : '#1a1a1a'}"/><rect x="11" y="-1" width="4" height="5" fill="url(#pmChromeV)"/>
+    ${tier('portafilter') ? '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="none" stroke="url(#pmChromeV)" stroke-width="2.4"/><path d="M-10 4 q10 6 20 0" fill="#c9a07a" stroke="#8a6a4a" stroke-width=".8"/>' : '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="url(#pmSteel)" stroke="#7d868e" stroke-width="1"/><path d="M-5 9 l-1.5 5 M5 9 l1.5 5" stroke="url(#pmChromeV)" stroke-width="3" stroke-linecap="round"/>'}<ellipse cx="0" cy="-2" rx="13" ry="3.4" fill="url(#pmChrome)"/>${bed}${tier('portafilter') ? pmGlint(-12, -4, p.id * 0.9, .6) : ''}</g>`;
 }
 function pitcherSVG(p, x, y, sc = 1, tilt = 0) {
   const m = p.milk, h = m ? clamp(m.ml / 350, 0.2, 1) * 26 : 0, fh = m && !m.cold ? h * (m.foam || 0) / 100 : 0;
-  const col = m ? MILKS[m.type].color : '#fff', id = 'pc' + p.id, pt = tier('pitcher'), body = ['#dfe4e8', '#3a3d42', '#d89a63'][pt], edge = ['#8a949c', '#1f2124', '#9a5f33'][pt], th = tier('thermo');
+  const col = m ? MILKS[m.type].color : '#fff', id = 'pc' + p.id, pt = tier('pitcher'), body = pmPitcherFill(), edge = pmPitcherEdge(), th = tier('thermo');
   return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc}) rotate(${tilt})"><clipPath id="${id}"><path d="M-14 -38 h28 l3 36 h-34z"/></clipPath>
     <path d="${pt ? 'M-16 -40 h32 l9 -6 l-6 10 l2 33 q0 3 -3 3 h-32 q-3 0 -3 -3z' : 'M-16 -40 h32 l5 -3 l-3 7 l3 34 q0 3 -3 3 h-32 q-3 0 -3 -3z'}" fill="${body}" stroke="${edge}" stroke-width="1.5"/>
     <path d="M-16 -32 q-11 3 -9 14 q1 8 9 9" stroke="${edge}" stroke-width="3.5" fill="none"/>
     <g clip-path="url(#${id})"><rect x="-20" y="${-2 - h}" width="40" height="${h}" fill="${col}"/><rect x="-20" y="${-2 - h - fh}" width="40" height="${fh}" fill="#fffdf8"/></g>
-    ${th === 1 ? '<path d="M9 -44 v-8" stroke="#888" stroke-width="2"/><circle cx="9" cy="-55" r="5" fill="#fff" stroke="#555" stroke-width="1.2"/><path d="M9 -55 l2.5 -2.5" stroke="#e2564a" stroke-width="1.3"/>' : ''}
+    <path d="M-13 -38 l2 34" stroke="#fff" stroke-opacity="${pt === 1 ? .18 : .45}" stroke-width="3" stroke-linecap="round"/>
+    ${th === 1 ? '<path d="M9 -44 v-8" stroke="url(#pmChromeV)" stroke-width="2.2"/><circle cx="9" cy="-56" r="6" fill="url(#pmChrome)"/><circle cx="9" cy="-56" r="4.4" fill="#fbf6ec"/><path d="M9 -56 l2.5 -2.5" stroke="#e2564a" stroke-width="1.3"/>' : ''}
+    ${pt === 2 ? pmGlint(14, -40, p.id * 1.3, .9) : ''}
     ${m ? `<text y="-16" text-anchor="middle" font-size="8" font-weight="800" fill="#3a2116" opacity=".8">${MILKS[m.type].name.split(' ')[0].replace('Half', 'H&amp;H')}</text>` : ''}</g>`;
 }
 function ring(x, y, p, col, r = 9) { const c = 2 * Math.PI * r; return `<g transform="translate(${x},${y})"><circle r="${r + 3}" fill="#fbf4e6"/><circle r="${r}" fill="none" stroke="rgba(0,0,0,.15)" stroke-width="3.5"/><circle r="${r}" fill="none" stroke="${col}" stroke-width="3.5" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90)"/></g>`; }
@@ -112,44 +114,32 @@ function bgSVG() {
   const gcol = ['#2b2b2e', '#c8ccd0', '#e2564a'][tier('grinder')];
   let s = `<defs><linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5634"/><stop offset="1" stop-color="#5c3520"/></linearGradient>
     <linearGradient id="wood2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a06a44"/><stop offset="1" stop-color="#7a4a2c"/></linearGradient>
-    <pattern id="tiles" width="20" height="10" patternUnits="userSpaceOnUse"><rect width="20" height="10" fill="#f3ede2"/><path d="M0 9.5h20M10 0v10" stroke="#d9cfbf" stroke-width=".9"/></pattern></defs>
+    <pattern id="tiles" width="20" height="10" patternUnits="userSpaceOnUse"><rect width="20" height="10" fill="#f3ede2"/><path d="M0 9.5h20M10 0v10" stroke="#d9cfbf" stroke-width=".9"/></pattern>${PM_DEFS}</defs>
     <rect x="-400" y="-200" width="1200" height="1000" fill="#5c3520"/>
     <rect width="${VW}" height="232" fill="url(#tiles)"/>
 `;
   // grinder
-  s += `<g data-it="grinder"><rect x="4" y="4" width="96" height="206" fill="transparent"/>
-    <path d="M26 6 h52 l-9 34 h-34z" fill="rgba(220,235,240,.35)" stroke="#e8f0f2" stroke-width="2.5"/>
-    ${[0, 1, 2, 3, 4, 5].map(i => `<ellipse cx="${41 + (i % 3) * 11}" cy="${32 - Math.floor(i / 3) * 10}" rx="4.5" ry="5.5" fill="#5a3320"/>`).join('')}
-    <rect x="12" y="40" width="80" height="94" rx="11" fill="${gcol}"/><rect x="22" y="50" width="60" height="22" rx="4" fill="#0d1a14"/>
-    <text x="52" y="66" text-anchor="middle" font-size="13" font-weight="800" fill="#9ff0c4">18.0g</text>
-    <circle cx="52" cy="104" r="16" fill="#2aa392" stroke="#fff" stroke-width="3"/><path d="M45 104 l5 5 l9 -10" stroke="#fff" stroke-width="3" fill="none"/>
-    <rect x="45" y="134" width="14" height="22" fill="#888"/><path d="M32 182 h40" stroke="#666" stroke-width="4"/></g>`;
+  s += `<g data-it="grinder"><rect x="4" y="4" width="96" height="206" fill="transparent"/>${pmGrinder()}</g>`;
   // wall between grinder and machine: neon sign, art (decor 2+)
-  if (tier('sign')) s += `<rect x="104" y="4" width="52" height="24" rx="5" fill="#1d1420"/><text x="130" y="21" text-anchor="middle" font-size="13" font-weight="800" fill="#ff7ab0" style="filter:drop-shadow(0 0 3px #ff4f9a)">OPEN</text>`;
-  if (dec >= 2) s += `<rect x="108" y="34" width="44" height="52" rx="3" fill="#7a4a24"/><rect x="112" y="38" width="36" height="44" fill="#f4e3c3"/><circle cx="124" cy="54" r="8" fill="#e98a5a"/><path d="M114 80 q10 -16 18 -6 q8 8 14 -10 v18z" fill="#4f8a8b"/><circle cx="139" cy="48" r="4" fill="#f2b632"/>`;
+  if (tier('sign')) s += pmNeon();
+  if (dec >= 2) s += pmWallArt();
   // little wall shelf for the distribution tool
-  if (tier('dist')) s += `<rect x="${DIST[0] - 24}" y="${DIST[1]}" width="48" height="5" rx="2" fill="#8a5a3a"/><text x="${DIST[0]}" y="${DIST[1] + 16}" text-anchor="middle" font-size="11" font-weight="800" fill="#7a5a3a">${tier('dist') === 2 ? 'Distributor' : 'WDT tool'}</text>`;
+  if (tier('dist')) s += `<rect x="${DIST[0] - 24}" y="${DIST[1]}" width="48" height="5" rx="2" fill="url(#pmWalnut)"/><text x="${DIST[0]}" y="${DIST[1] + 16}" text-anchor="middle" font-size="11" font-weight="800" fill="#7a5a3a">${tier('dist') === 2 ? 'Distributor' : 'WDT tool'}</text>`;
   // machine
-  const gx = groupXs(), mx0 = 156, mx1 = 340;
-  s += `<rect x="${mx0}" y="22" width="${mx1 - mx0}" height="108" rx="14" fill="${body}"/><rect x="${mx0}" y="116" width="${mx1 - mx0}" height="14" fill="${trim}"/>
-    <circle cx="178" cy="44" r="12" fill="#f4f0e8" stroke="${trim}" stroke-width="3"/><path d="M178 44 l8 -6" stroke="#333" stroke-width="2.5"/>
-    <text x="262" y="46" text-anchor="middle" font-size="12" font-weight="800" fill="${t === 3 ? '#c98a4b' : '#fff'}" opacity=".85">BARISTA CITY</text>
-    ${gx.map(x => `<rect x="${x - 17}" y="130" width="34" height="13" rx="5" fill="#8a8f96"/><rect x="${x - 13}" y="141" width="26" height="5" rx="2" fill="#6f747a"/>`).join('')}
-    <rect x="${waterX() - 8}" y="130" width="16" height="10" fill="#8a8f96"/><rect x="${waterX() - 3}" y="140" width="6" height="12" fill="#6f747a"/>
-    <rect x="${mx0 - 2}" y="${TRAY_Y + 2}" width="${mx1 - mx0 + 4}" height="8" rx="3" fill="#5f6166"/>
-    ${wandXs().map(x => `<path d="M${mx1} ${x > 376 ? 52 : 70} q${x - mx1} 0 ${x - mx1} 26 v76" stroke="#9aa0a6" stroke-width="5" fill="none"/><circle cx="${x}" cy="172" r="7" fill="${tier('thermo') === 2 ? '#2aa392' : '#555'}"/>`).join('')}`;
+  const gx = groupXs();
+  s += pmMachine(gx);
   // back counter
   s += `<rect y="230" width="${VW}" height="24" fill="url(#wood2)"/><rect y="228" width="${VW}" height="4" fill="#c08a5c"/>
-    <rect x="${TAMP[0] - 24}" y="${TAMP[1] + 2}" width="48" height="10" rx="4" fill="#2f2f33"/>`;
+    <rect x="${TAMP[0] - 24}" y="${TAMP[1] + 2}" width="48" height="10" rx="4" fill="url(#pmOnyx)"/>`;
   s += `<g data-it="knock"><rect x="4" y="216" width="90" height="40" fill="transparent"/><rect x="14" y="230" width="72" height="22" rx="5" fill="#1f1f22"/><rect x="20" y="234" width="60" height="5" fill="#555"/><text class="lbl2" x="50" y="249" text-anchor="middle" fill="#ddd">Knock box</text></g>`;
   s += `<text class="lbl2" x="${TAMP[0]}" y="250" text-anchor="middle">Tamp</text><text class="lbl2" x="${waterX()}" y="250" text-anchor="middle">Water</text><text class="lbl2" x="${wandXs().length > 1 ? 374 : wandXs()[0]}" y="250" text-anchor="middle">Steam</text>`;
   // front counter
   s += `<rect y="254" width="${VW}" height="${WH - 254}" fill="url(#wood)"/><rect y="254" width="${VW}" height="2" fill="#3a2116"/>
-    <rect y="338" width="${VW}" height="128" fill="rgba(0,0,0,.14)"/><rect y="470" width="${VW}" height="2" fill="rgba(255,255,255,.08)"/>`;
+    <rect y="338" width="${VW}" height="128" fill="rgba(0,0,0,.14)"/><rect y="470" width="${VW}" height="2" fill="rgba(255,255,255,.08)"/>${pmCounterBand()}`;
   CUP_ORDER.forEach((k, i) => { const x = stackX(i), d = newDrink(); d.cup = k;
     s += `<g data-it="stack:${k}"><rect x="${x - 33}" y="258" width="66" height="80" fill="transparent"/>${drawCup(d, x, STACK_Y + 6, 46)}${drawCup(d, x, STACK_Y, 46)}${drawCup(d, x, STACK_Y - 6, 46)}
       <text class="ilbl ilbls" x="${x}" y="${STACK_Y + 24}" text-anchor="middle">${CUPS[k].name.replace('Gibraltar glass', 'Gibraltar').replace('Cappuccino cup', 'Cappuccino').replace('Tulip cup', 'Tulip').replace('Latte mug', 'Latte mug').replace('Iced glass', 'Iced glass')}</text></g>`; });
-  const srx = Math.min(42, 200 / slotN() - 8); slotXs().forEach(x => { s += `<ellipse cx="${x}" cy="${SLOT_Y}" rx="${srx}" ry="10" fill="rgba(0,0,0,.25)"/><ellipse cx="${x}" cy="${SLOT_Y}" rx="${srx}" ry="10" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.5" stroke-dasharray="5 4"/>`; });
+  const srx = Math.min(42, 200 / slotN() - 8); slotXs().forEach(x => { s += `<ellipse cx="${x}" cy="${SLOT_Y}" rx="${srx}" ry="10" fill="${pmSlotFill()}"/><ellipse cx="${x}" cy="${SLOT_Y}" rx="${srx}" ry="10" fill="none" stroke="${pmSlotStroke()}" stroke-width="1.5" stroke-dasharray="5 4"/>`; });
   // drawers: milk, syrups, toppings, extras
   for (const d of DRAWERS) s += `<g data-it="drawer:${d.k}"><rect x="${d.x - 35}" y="478" width="70" height="78" rx="12" fill="#3a2116" stroke="#a87a52" stroke-width="2"/><g transform="translate(${d.x},510) scale(1.5) translate(${-d.x},-510)">${d.icon(d.x, 510)}</g><text class="ilbl" x="${d.x}" y="548" text-anchor="middle">${d.name}</text></g>`;
   for (let i = 0; i < pitcherCount(); i++) s += `<ellipse cx="${restX(i)}" cy="${REST_Y}" rx="22" ry="5" fill="rgba(0,0,0,.3)"/>`;
@@ -164,11 +154,11 @@ function liveGuests() {
   const gx = guestXs(), over = drag && drag.overGuest, n = capacity(), bw = Math.min(84, 392 / n - 4);
   const dec = tier('decor');
   let s = `<rect width="400" height="${GH}" fill="#e7cfaa"/>`;
-  if (dec >= 3) s += `<rect x="40" y="30" width="320" height="30" rx="12" fill="#8a2b3a"/><rect x="40" y="26" width="320" height="10" rx="5" fill="#a33a4c"/>`;
-  if (dec >= 1) s += [10, tier("tipjar") ? 356 : 390].map(x => `<path d="M${x} 0 v8" stroke="#8a6a4a" stroke-width="1.5"/><path d="M${x - 7} 8 h14 l-2 8 h-10z" fill="#c9784a"/>${[-5, -1, 3, 6].map((o, i) => `<path d="M${x + o} 15 q${i % 2 ? 4 : -4} 10 ${i % 2 ? 1 : -2} ${14 + i * 4}" stroke="#4f8a3c" stroke-width="2" fill="none"/>`).join('')}`).join('');
+  if (dec >= 3) s += `<rect x="40" y="32" width="320" height="28" rx="12" fill="url(#pmVelvet)"/><rect x="40" y="26" width="320" height="12" rx="6" fill="#1f7a6b"/>${[90, 150, 210, 270, 330].map(x => `<circle cx="${x}" cy="31" r="1.6" fill="#0f4a41"/>`).join('')}<rect x="38" y="${GH - 9}" width="5" height="4" fill="url(#pmGold)"/><rect x="357" y="${GH - 9}" width="5" height="4" fill="url(#pmGold)"/>`;
+  if (dec >= 1) s += [10, tier("tipjar") ? 356 : 390].map(x => `<path d="M${x} 0 v8" stroke="url(#pmGold)" stroke-width="1.5"/><path d="M${x - 7} 8 h14 l-2 8 h-10z" fill="#c9653f"/><rect x="${x - 7}" y="8" width="14" height="2" fill="url(#pmGold)"/>${[-5, -1, 3, 6].map((o, i) => `<path d="M${x + o} 15 q${i % 2 ? 4 : -4} 10 ${i % 2 ? 1 : -2} ${14 + i * 4}" stroke="#3f9a5a" stroke-width="2.2" stroke-linecap="round" fill="none"/>`).join('')}`).join('');
   s += `<rect y="${GH - 5}" width="400" height="5" fill="#b47c52"/>`;
-  if (tier('pastry')) s += `<rect x="2" y="${GH - 26}" width="30" height="21" rx="3" fill="rgba(220,240,245,.6)" stroke="#8ab"/><circle cx="10" cy="${GH - 10}" r="4" fill="#d9a441"/><circle cx="20" cy="${GH - 10}" r="4" fill="#c9784a"/><path d="M6 ${GH - 19} q5 -5 10 0z" fill="#e0b060"/><path d="M18 ${GH - 19} q5 -5 10 0z" fill="#b87333"/>`;
-  if (tier('tipjar')) { const n = Math.min(6, Math.floor((G.res && G.res.tips || 0) / 4)); s += `<path d="M376 ${GH - 28} h18 v20 q0 3 -3 3 h-12 q-3 0 -3 -3z" fill="rgba(220,240,245,.55)" stroke="#8ab"/>${Array.from({ length: n }, (_, i) => `<ellipse cx="${380 + (i % 3) * 5}" cy="${GH - 10 - Math.floor(i / 3) * 4}" rx="3" ry="1.6" fill="#f2b632" stroke="#b8860b" stroke-width=".5"/>`).join('')}<text x="385" y="${GH - 31}" text-anchor="middle" font-size="7" font-weight="800" fill="#8a6a4a">TIPS</text>`; }
+  if (tier('pastry')) s += `<rect x="1" y="${GH - 7}" width="32" height="3" fill="url(#pmWalnut)"/><path d="M2 ${GH - 7}V${GH - 22}q0-5 5-5h20q5 0 5 5V${GH - 7}z" fill="url(#pmGlass)" stroke="url(#pmChrome)" stroke-width="1.4"/><rect x="3" y="${GH - 16}" width="28" height="1.2" fill="url(#pmChrome)"/><path d="M6 ${GH - 18} q5 -6 10 0z" fill="#e0a14c"/><path d="M18 ${GH - 18} q5 -6 10 0z" fill="#e0a14c"/><circle cx="10" cy="${GH - 10.5}" r="3.4" fill="#7a4a2c"/><circle cx="20" cy="${GH - 10.5}" r="3.4" fill="#e2564a"/><rect x="25" y="${GH - 13}" width="5" height="5" fill="#f2d08a"/>`;
+  if (tier('tipjar')) { const n = Math.min(6, Math.floor((G.res && G.res.tips || 0) / 4)); s += `<path d="M376 ${GH - 28} h18 v20 q0 3 -3 3 h-12 q-3 0 -3 -3z" fill="url(#pmGlass)" stroke="#b9c2c9" stroke-width="1.2"/><rect x="375" y="${GH - 30}" width="20" height="3" rx="1" fill="url(#pmChrome)"/>${Array.from({ length: n }, (_, i) => `<ellipse cx="${380 + (i % 3) * 5}" cy="${GH - 10 - Math.floor(i / 3) * 4}" rx="3" ry="1.6" fill="url(#pmGold)" stroke="#9c6a1c" stroke-width=".5"/>`).join('')}<rect x="378" y="${GH - 24}" width="14" height="7" rx="1.5" fill="#fbf6ec"/><text x="385" y="${GH - 18.6}" text-anchor="middle" font-size="5" font-weight="800" fill="#c74a3d">Grazie</text>`; }
   if (!G.guests.some(g => g.state !== 'leaving')) s += `<text x="200" y="${GH / 2 + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="#8a6a4a">${G.running ? 'Guests line up here' : ''}</text>`;
   const hint = curHint && curHint.show && curHint.to && curHint.to.startsWith('guest:') ? +curHint.to.split(':')[1] : null;
   for (const g of G.guests) {
@@ -226,7 +216,7 @@ function liveScene() {
   // scale on the drip tray (barista scale, smart scale)
   if (tier('scale')) groupXs().forEach((x, i) => {
     const p = pfAt({ k: 'group', i }), c = cupAt('tray', i), g = p && p.job && p.job.k === 'brew' ? p.job.layer.ml : c && c.drink.shot ? c.drink.shot.yield : 0;
-    s += `<rect x="${x - 19}" y="${TRAY_Y - 3}" width="38" height="7" rx="2" fill="#1f1f22"/><rect x="${x - 15}" y="${TRAY_Y + 4}" width="30" height="11" rx="2" fill="#0d1a14"/><text x="${x}" y="${TRAY_Y + 12.5}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${tier('scale') === 2 ? '#7fe0cf' : '#9ff0c4'}">${g.toFixed(1)}g</text>`;
+    s += pmScale(x, g);
   });
   // portafilters
   for (const p of W.pfs) {
@@ -245,8 +235,7 @@ function liveScene() {
     if (dj != null) { const [px, py] = pfPos(tp); s += distArt(px + (tier('dist') === 1 ? Math.sin(dj * 40) * 5 : 0), py - 6, tier('dist') === 2 ? dj * 720 : 0); }
     else s += `<g data-it="dist"><rect x="${DIST[0] - 26}" y="${DIST[1] - 46}" width="52" height="64" fill="transparent"/>${picked && picked.it === 'dist' ? `<circle class="pickring" cx="${DIST[0]}" cy="${DIST[1] - 14}" r="22"/>` : ''}${distArt(DIST[0], DIST[1], 0)}</g>`;
   }
-  const tlook = tier('tamper') ? ['#2b2b2e', '<rect x="' + (TAMP[0] - 10) + '" y="' + (ty - 6) + '" width="20" height="5" rx="2" fill="#c8ccd0"/>'] : ['#7a4a24', ''];
-  s += `<g data-it="tamper"><rect x="${TAMP[0] - 24}" y="${ty - 36}" width="48" height="66" fill="transparent"/><rect x="${TAMP[0] - 8}" y="${ty - 28}" width="16" height="28" rx="8" fill="${tlook[0]}"/>${tlook[1]}<rect x="${TAMP[0] - 16}" y="${ty}" width="32" height="9" rx="3" fill="#b8bec4" stroke="#555"/></g>`;
+  s += `<g data-it="tamper"><rect x="${TAMP[0] - 24}" y="${ty - 36}" width="48" height="66" fill="transparent"/>${pmTamper(TAMP[0], ty)}</g>`;
   // the machine: tap to open the bar view
   const readyN = W.cups.filter(c => { const o = orderOf(c); return o && missingParts(o.spec, c.drink).length === 0 && pumpsOk(o.spec, c.drink) && topsOk(o.spec, c.drink); }).length + W.pits.filter(p => p.milk && p.milk.steamed && !p.job).length;
   const busyN = allJobs().length;
@@ -504,10 +493,7 @@ function trayArt(it, x, y, sc) {
   return '';
 }
 
-function distArt(x, y, spin = 0, sc = 1) {
-  if (tier('dist') === 2) return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-15" y="-16" width="30" height="16" rx="5" fill="#2b2b2e"/><ellipse cy="-16" rx="15" ry="4.5" fill="#c8ccd0"/><path d="M${(-9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16 L${(9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16" stroke="#8a9096" stroke-width="2"/></g>`;
-  return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-7" y="-40" width="14" height="16" rx="4" fill="#7a4a24"/><rect x="-8" y="-25" width="16" height="4" rx="1" fill="#c8ccd0"/>${[-4, -1.3, 1.3, 4].map(o => `<path d="M${o} -21 v20" stroke="#c8ccd0" stroke-width="1.3"/>`).join('')}</g>`;
-}
+function distArt(x, y, spin = 0, sc = 1) { return pmDist(x, y, spin, sc); }
 
 // Touch areas that never overlap a neighbour: the basket plus a bit of handle.
 function pfHit(p, x, y) {

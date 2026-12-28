@@ -430,6 +430,401 @@ function hearts(x, y, h) {
   for (let i = 0; i < 5; i++) { const f = clamp(h - i, 0, 1); s += `<g transform="translate(${x - 16 + i * 8},${y}) scale(1.35)"><path d="${HEART}" fill="rgba(0,0,0,.35)"/>${f > 0 ? `<path d="${HEART}" fill="#ff5a6e" transform="scale(${0.45 + f * 0.55})"/>` : ''}</g>`; }
   return s;
 }
+// ---------------- Premium gear look (Dev build 54, his ask): chrome, brushed steel, brass, walnut ----------------
+// Same layout and touch areas as before; only the drawings change. Brands are invented for the game
+// (Brevora machines, Molvane grinders, Livello, Pressa, Grammo, Cignetta). Higher tiers get a light sweep,
+// top tiers add sparkles, so a screenshot shows a high-level bar.
+const PM_DEFS = `<linearGradient id="pmChrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcfd"/><stop offset=".45" stop-color="#c9d0d6"/><stop offset=".55" stop-color="#9aa4ad"/><stop offset="1" stop-color="#e4e8eb"/></linearGradient>
+<linearGradient id="pmChromeV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8e979f"/><stop offset=".35" stop-color="#f6f8f9"/><stop offset=".6" stop-color="#bfc6cc"/><stop offset="1" stop-color="#7f8891"/></linearGradient>
+<linearGradient id="pmSteel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9aa3ab"/><stop offset=".3" stop-color="#eef1f3"/><stop offset=".65" stop-color="#c2c9cf"/><stop offset="1" stop-color="#8a939b"/></linearGradient>
+<linearGradient id="pmRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0705f"/><stop offset="1" stop-color="#b83a2f"/></linearGradient>
+<linearGradient id="pmIvory" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf5e8"/><stop offset="1" stop-color="#d9c9ac"/></linearGradient>
+<linearGradient id="pmOnyx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3a40"/><stop offset="1" stop-color="#141317"/></linearGradient>
+<linearGradient id="pmOnyxS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1b1a1f"/><stop offset=".3" stop-color="#4a4952"/><stop offset="1" stop-color="#121115"/></linearGradient>
+<linearGradient id="pmGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#e0a93c"/><stop offset="1" stop-color="#9c6a1c"/></linearGradient>
+<linearGradient id="pmCopper" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a95d3a"/><stop offset=".35" stop-color="#f2b493"/><stop offset=".7" stop-color="#c97a53"/><stop offset="1" stop-color="#8a4529"/></linearGradient>
+<linearGradient id="pmWalnut" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a3420"/><stop offset=".4" stop-color="#9a6440"/><stop offset="1" stop-color="#4a2a18"/></linearGradient>
+<linearGradient id="pmGlass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgba(255,255,255,.6)"/><stop offset=".3" stop-color="rgba(255,255,255,.14)"/><stop offset="1" stop-color="rgba(255,255,255,.38)"/></linearGradient>
+<linearGradient id="pmMarble" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbf8f3"/><stop offset="1" stop-color="#d8cfc2"/></linearGradient>
+<linearGradient id="pmVelvet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fa491"/><stop offset="1" stop-color="#14594f"/></linearGradient>
+<linearGradient id="pmSweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgba(255,255,255,0)"/><stop offset=".5" stop-color="rgba(255,255,255,.55)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></linearGradient>
+<linearGradient id="pmSweep2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgba(255,250,225,0)"/><stop offset=".5" stop-color="rgba(255,250,225,.85)"/><stop offset="1" stop-color="rgba(255,250,225,0)"/></linearGradient>
+<radialGradient id="pmGlowT" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="rgba(80,230,205,.6)"/><stop offset="1" stop-color="rgba(80,230,205,0)"/></radialGradient>
+<radialGradient id="pmGlowP" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="rgba(255,92,170,.5)"/><stop offset="1" stop-color="rgba(255,92,170,0)"/></radialGradient>
+<pattern id="pmBrushed" width="6" height="3" patternUnits="userSpaceOnUse"><path d="M0 .5h6M0 2h4" stroke="#fff" stroke-opacity=".22" stroke-width=".5"/><path d="M2 1.3h4" stroke="#000" stroke-opacity=".08" stroke-width=".5"/></pattern>`;
+// how premium a tier is: 0 plain, 1 shine, 2 shine + sparkles (top tier)
+const pmRank = id => { const g = GEAR_BY[id], t = tier(id), p = t / (g.tiers.length - 1); return t === 0 ? 0 : p >= 1 ? 2 : p >= 0.5 ? 1 : 0; };
+// a light sweep over a shape (CSS-animated transform, for the static scene); clip = an SVG path for the shape
+let pmClipN = 0;
+function pmSweep(clip, x, y, w, h, rank) {
+  if (!rank) return '';
+  const id = 'pmC' + (++pmClipN);
+  return `<clipPath id="${id}"><path d="${clip}"/></clipPath><g clip-path="url(#${id})" pointer-events="none"><rect class="pmSweep${rank === 2 ? ' pmSweep2' : ''}" x="${x - w * 0.4}" y="${y - 10}" width="${w * 0.35}" height="${h + 20}" fill="url(#${rank === 2 ? 'pmSweep2' : 'pmSweep'})" transform="skewX(-18)" style="--w:${(w * 1.5).toFixed(0)}px"/></g>`;
+}
+// sparkles (CSS-animated, static scene)
+function pmSparks(pts) { return pts.map(([x, y, d], i) => `<path class="pmTw" style="animation-delay:${(d ?? i * 0.7).toFixed(2)}s;transform-origin:${x}px ${y}px" d="M${x} ${y - 6}l1.4 4.6 4.6 1.4-4.6 1.4-1.4 4.6-1.4-4.6-4.6-1.4 4.6-1.4z" fill="#fff" pointer-events="none"/>`).join(''); }
+// a sparkle for the live scene, which is redrawn every frame: its size follows the clock instead of CSS
+function pmGlint(x, y, phase = 0, size = 1) {
+  if (window.matchMedia && pmGlint.rm == null) pmGlint.rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const t = (performance.now() / 1000 + phase) % 2.6, k = pmGlint.rm ? 0.7 : Math.max(0, Math.sin(t / 2.6 * Math.PI * 2)) * size;
+  if (k < 0.05) return '';
+  return `<path pointer-events="none" d="M${x} ${y - 6 * k}l${1.4 * k} ${4.6 * k} ${4.6 * k} ${1.4 * k}-${4.6 * k} ${1.4 * k}-${1.4 * k} ${4.6 * k}-${1.4 * k}-${4.6 * k}-${4.6 * k}-${1.4 * k} ${4.6 * k}-${1.4 * k}z" fill="#fff" opacity="${Math.min(1, k + 0.2).toFixed(2)}"/>`;
+}
+const pmPlate = (x, y, w, txt, bg, ink, fs = 8) => `<rect x="${x - w / 2}" y="${y - 7}" width="${w}" height="14" rx="3" fill="${bg}"/><text x="${x}" y="${y + 3}" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="${fs}" letter-spacing=".6" fill="${ink}">${txt}</text>`;
+function pmGauge(x, y, r, rim = 'url(#pmChrome)', needle = -0.7) {
+  return `<circle cx="${x}" cy="${y}" r="${r + 2.5}" fill="${rim}"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fbf6ec"/>` +
+    [-2.2, -1.6, -1, -0.4, 0.2].map(a => `<line x1="${(x + Math.cos(a) * r * .72).toFixed(1)}" y1="${(y + Math.sin(a) * r * .72).toFixed(1)}" x2="${(x + Math.cos(a) * r * .9).toFixed(1)}" y2="${(y + Math.sin(a) * r * .9).toFixed(1)}" stroke="#3a2116" stroke-width="1"/>`).join('') +
+    `<path d="M${x} ${y}L${(x + Math.cos(needle) * r * .8).toFixed(1)} ${(y + Math.sin(needle) * r * .8).toFixed(1)}" stroke="#e2564a" stroke-width="1.8" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="2" fill="#3a2116"/>`;
+}
+
+// ---------- grinder (box 4..100 x 4..210, spout at x 52 down to the fork at y 182) ----------
+function pmGrinder() {
+  const t = tier('grinder'), rank = pmRank('grinder');
+  const beans = n => Array.from({ length: n }, (_, i) => `<ellipse cx="${36 + (i % 4) * 10 + (Math.floor(i / 4) % 2) * 4}" cy="${33 - Math.floor(i / 4) * 8}" rx="4.6" ry="3.4" fill="#6b3a22" transform="rotate(${(i * 37) % 60 - 30} ${36 + (i % 4) * 10} ${33 - Math.floor(i / 4) * 8})"/>`).join('');
+  let s = '';
+  const hopper = t === 1 ? 'M20 4h64l-10 38h-44z' : 'M26 6h52l-9 34h-34z';
+  s += `<path d="${hopper}" fill="url(#pmGlass)" stroke="#c9d3da" stroke-width="2.5"/>${beans(t === 1 ? 12 : 8)}`;
+  const body = t === 2 ? 'url(#pmChromeV)' : 'url(#pmOnyx)';
+  s += `<rect x="28" y="38" width="48" height="6" rx="2" fill="url(#pmChrome)"/>`;
+  s += `<rect x="12" y="42" width="80" height="94" rx="11" fill="${body}"/>`;
+  if (t === 2) s += `<rect x="12" y="42" width="80" height="94" rx="11" fill="url(#pmBrushed)"/>`;
+  else s += `<path d="M12 53a11 11 0 0 1 11-11h6v94h-6a11 11 0 0 1-11-11z" fill="#fff" opacity=".12"/>`;
+  if (t === 1) s += `<rect x="12" y="42" width="80" height="14" rx="6" fill="url(#pmChrome)"/><text x="52" y="53" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="9" fill="#3a2116">MOLVANE 83</text>`;
+  // dose screen and ready light (same place as before)
+  s += `<rect x="22" y="${t === 1 ? 60 : 52}" width="60" height="22" rx="4" fill="#0d1f1c" stroke="${t === 2 ? '#5be3c7' : '#2b2b2e'}" stroke-width="1"/><text x="52" y="${t === 1 ? 76 : 68}" text-anchor="middle" font-size="13" font-weight="800" fill="#5be3c7">18.0g</text>`;
+  if (t === 0) s += `<circle cx="52" cy="104" r="15" fill="url(#pmChrome)"/><circle cx="52" cy="104" r="9" fill="#26262a"/><path d="M52 104l6-5" stroke="#e2564a" stroke-width="2.4" stroke-linecap="round"/>`;
+  else s += `<circle cx="52" cy="104" r="15" fill="url(#pmChrome)"/><circle cx="52" cy="104" r="11" fill="#2aa392"/><path d="M46 104l4 4 8-9" stroke="#fff" stroke-width="3" fill="none"/>`;
+  s += pmPlate(52, 126, t === 2 ? 64 : 48, t === 2 ? 'MOLVANE ESATTO' : 'MOLVANE', t === 2 ? '#141317' : 'rgba(0,0,0,0)', t === 2 ? '#ffd56b' : '#e8d8c0', t === 2 ? 7 : 8);
+  s += `<path d="M44 136h16l-2 20h-12z" fill="url(#pmSteel)"/><path d="M28 180h48" stroke="url(#pmChrome)" stroke-width="5" stroke-linecap="round"/><rect x="24" y="184" width="56" height="6" rx="3" fill="${t === 2 ? 'url(#pmOnyx)' : '#3a3a3e'}"/>`;
+  if (rank) s += pmSweep('M12 53a11 11 0 0 1 11-11h58a11 11 0 0 1 11 11v72a11 11 0 0 1-11 11h-58a11 11 0 0 1-11-11z', 12, 42, 80, 94, rank);
+  if (rank === 2) s += pmSparks([[86, 46, 0], [18, 98, 1.1], [80, 132, 1.9]]);
+  return s;
+}
+
+// ---------- espresso machine (body 156..340 x 22..130, groups at groupXs(), wands at wandXs()) ----------
+function pmMachine(gx) {
+  const t = tier('machine'), rank = pmRank('machine'), mx0 = 156, mx1 = 340, W = mx1 - mx0;
+  const body = ['url(#pmRed)', 'url(#pmRed)', 'url(#pmIvory)', 'url(#pmOnyx)'][t], trim = ['url(#pmChrome)', 'url(#pmChrome)', 'url(#pmGold)', 'url(#pmGold)'][t];
+  let s = '';
+  // cup rail with warming cups on top (two-group and up)
+  if (t >= 1) {
+    s += `<rect x="${mx0 + 10}" y="14" width="${W - 20}" height="4" rx="2" fill="${trim}"/>`;
+    const n = t === 3 ? 6 : 4; for (let i = 0; i < n; i++) { const x = mx0 + 26 + i * (W - 52) / (n - 1), c = t === 3 ? '#2b2a30' : '#fbf8f2'; s += `<path d="M${x - 6} 6h12l-1.5 8h-9z" fill="${c}"/><ellipse cx="${x}" cy="6" rx="6" ry="1.6" fill="${t === 3 ? '#4a4952' : '#e8dcc8'}"/>`; }
+  }
+  // spring levers rise from the top of the body
+  if (t === 2) gx.forEach(x => { s += `<path d="M${x} 24L${x + 16} 2" stroke="url(#pmChromeV)" stroke-width="5" stroke-linecap="round"/><ellipse cx="${x + 17}" cy="2" rx="6" ry="8" fill="url(#pmWalnut)" transform="rotate(35 ${x + 17} 2)"/>`; });
+  const bodyPath = `M${mx0} 130V36a14 14 0 0 1 14-14h${W - 28}a14 14 0 0 1 14 14V130z`;
+  s += `<path d="${bodyPath}" fill="${body}"/><path d="M${mx0} 130V36a14 14 0 0 1 14-14h6V130z" fill="#fff" opacity=".16"/>`;
+  if (t === 3) s += `<rect x="${mx0 + 8}" y="30" width="${W - 16}" height="28" rx="6" fill="url(#pmChrome)"/><rect x="${mx0 + 8}" y="30" width="${W - 16}" height="28" rx="6" fill="url(#pmBrushed)"/>`;
+  if (t === 1) s += `<rect x="${mx0 + 8}" y="32" width="${W - 16}" height="24" rx="6" fill="url(#pmChrome)" opacity=".9"/>`;
+  s += `<rect x="${mx0}" y="114" width="${W}" height="16" fill="${trim}"/><rect x="${mx0}" y="114" width="${W}" height="16" fill="url(#pmBrushed)"/>`;
+  // gauge (left) and brand plate (where "BARISTA CITY" used to be)
+  s += pmGauge(178, 44, 11, t >= 2 ? 'url(#pmGold)' : 'url(#pmChrome)');
+  const brand = ['BREVORA', 'BREVORA DUETTO', 'BREVORA LEVA', 'BREVORA TRE'][t];
+  s += pmPlate(262, 44, [56, 84, 76, 74][t], brand, ['url(#pmChrome)', '#8f2f26', 'url(#pmGold)', '#141317'][t], ['#8f2f26', '#fbe7e2', '#3a2116', '#ffd56b'][t], 8.5);
+  if (t === 3) gx.forEach(x => { s += `<rect x="${x - 13}" y="82" width="26" height="9" rx="2" fill="#0d1f1c"/><text x="${x}" y="89" text-anchor="middle" font-size="7" font-weight="800" fill="#5be3c7">93.5°</text>`; });
+  // group heads
+  gx.forEach(x => { s += `<rect x="${x - 17}" y="130" width="34" height="13" rx="5" fill="url(#pmChrome)"/><rect x="${x - 13}" y="141" width="26" height="5" rx="2" fill="url(#pmSteel)"/>`; });
+  // hot water tap
+  s += `<rect x="${waterX() - 8}" y="130" width="16" height="10" rx="2" fill="url(#pmChrome)"/><rect x="${waterX() - 3}" y="140" width="6" height="12" fill="url(#pmSteel)"/>`;
+  // drip tray with grate
+  s += `<rect x="${mx0 - 2}" y="${TRAY_Y + 2}" width="${W + 4}" height="8" rx="3" fill="url(#pmChrome)"/>` + Array.from({ length: Math.floor(W / 8) }, (_, i) => `<rect x="${mx0 + 4 + i * 8}" y="${TRAY_Y + 4}" width="4" height="4" rx="1" fill="#7d868e" opacity=".55"/>`).join('');
+  // steam wands
+  const tip = t >= 2 ? 'url(#pmWalnut)' : '#2b2b2e', th = tier('thermo');
+  wandXs().forEach(x => { const y0 = x > 376 ? 52 : 70;
+    s += `<rect x="${mx1 - 4}" y="${y0 - 7}" width="9" height="11" rx="2" fill="${tip}"/><path d="M${mx1} ${y0} q${x - mx1} 0 ${x - mx1} 26 v76" stroke="url(#pmChromeV)" stroke-width="5.5" fill="none" stroke-linecap="round"/>`;
+    s += th === 2 ? `<circle cx="${x}" cy="172" r="12" fill="url(#pmGlowT)"/><circle cx="${x}" cy="172" r="7" fill="#0d1f1c" stroke="#5be3c7" stroke-width="2"/><text x="${x}" y="174.5" text-anchor="middle" font-size="6" font-weight="800" fill="#5be3c7">60</text>` : `<circle cx="${x}" cy="172" r="7" fill="${tip}"/>`; });
+  if (rank) s += pmSweep(bodyPath, mx0, 22, W, 108, rank);
+  if (rank === 2) s += pmSparks([[mx0 + 14, 30, 0], [mx1 - 12, 112, 0.9], [262, 30, 1.6], [mx0 + 40, 120, 2.2]]);
+  return s;
+}
+
+// ---------- distribution tool (WDT: walnut knob and needles, palm: brushed steel puck) ----------
+function pmDist(x, y, spin = 0, sc = 1) {
+  const t = tier('dist');
+  if (t === 2) return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-15" y="-16" width="30" height="16" rx="5" fill="url(#pmChromeV)"/><rect x="-15" y="-16" width="30" height="16" rx="5" fill="url(#pmBrushed)"/><ellipse cy="-16" rx="15" ry="4.5" fill="url(#pmOnyx)"/><path d="M${(-9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16 L${(9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16" stroke="#8a9096" stroke-width="2"/><rect x="-11" y="-9" width="22" height="5" rx="1" fill="#141317"/><text y="-5.3" text-anchor="middle" font-size="3.6" font-weight="800" fill="#ffd56b">LIVELLO</text>${pmGlint(11, -18, 0.4, .8)}</g>`;
+  return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-7.5" y="-42" width="15" height="18" rx="7" fill="url(#pmWalnut)"/><rect x="-8" y="-25" width="16" height="4" rx="1" fill="url(#pmGold)"/>${[-4.5, -1.5, 1.5, 4.5].map(o => `<path d="M${o} -21 v20" stroke="#dfe4e8" stroke-width="1.2"/>`).join('')}</g>`;
+}
+
+// ---------- tamper (at TAMP, drawn every frame) ----------
+function pmTamper(x, ty) {
+  const t = tier('tamper');
+  if (t) return `<path d="M${x - 8} ${ty - 6}V${ty - 22}a8 8 0 0 1 16 0V${ty - 6}z" fill="url(#pmOnyx)"/><text x="${x}" y="${ty - 13}" text-anchor="middle" font-size="7" font-weight="800" fill="#ffd56b">P</text><rect x="${x - 10}" y="${ty - 7}" width="20" height="4" rx="1.5" fill="url(#pmGold)"/><rect x="${x - 12}" y="${ty - 3}" width="24" height="4" fill="url(#pmChromeV)"/>` +
+    `<rect x="${x - 16}" y="${ty}" width="32" height="9" rx="3" fill="url(#pmChromeV)"/><rect x="${x - 16}" y="${ty}" width="32" height="9" rx="3" fill="url(#pmBrushed)"/>${pmGlint(x + 13, ty - 2, 1.2, .9)}`;
+  return `<path d="M${x - 8} ${ty - 1}V${ty - 20}a8 8 0 0 1 16 0V${ty - 1}z" fill="url(#pmWalnut)"/><rect x="${x - 3}" y="${ty - 2}" width="6" height="3" fill="url(#pmSteel)"/><rect x="${x - 16}" y="${ty}" width="32" height="9" rx="3" fill="url(#pmChromeV)"/>`;
+}
+
+// ---------- scale on the drip tray ----------
+function pmScale(x, g) {
+  const t = tier('scale');
+  return `<rect x="${x - 20}" y="${TRAY_Y - 3}" width="40" height="7" rx="2" fill="${t === 2 ? 'url(#pmChromeV)' : 'url(#pmOnyxS)'}"/>${t === 2 ? `<ellipse cx="${x}" cy="${TRAY_Y + 10}" rx="22" ry="8" fill="url(#pmGlowT)"/>` : ''}<rect x="${x - 16}" y="${TRAY_Y + 4}" width="32" height="11" rx="2" fill="#0d1f1c" stroke="${t === 2 ? '#5be3c7' : '#2b2b2e'}" stroke-width=".8"/><text x="${x}" y="${TRAY_Y + 12.5}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${t === 2 ? '#5be3c7' : '#fbf6ec'}">${g.toFixed(1)}g</text>${t === 2 ? pmGlint(x + 18, TRAY_Y - 4, x / 50, .8) : ''}`;
+}
+
+// ---------- the counter's premium edge (tiers 1+) and the wall pieces ----------
+function pmCounterBand() {
+  const t = tier('counter'); if (!t) return '';
+  if (t === 1) return `<rect y="338" width="${VW}" height="128" fill="rgba(0,0,0,.10)"/><rect y="338" width="${VW}" height="3" fill="url(#pmGold)" opacity=".8"/>`;
+  return `<rect y="340" width="${VW}" height="124" fill="url(#pmMarble)" opacity="${t === 3 ? 1 : .92}"/><path d="M0 372q60 8 120 0t140 6 140-4M0 420q80-6 170 2t230-6" stroke="#cfc4b6" stroke-width="1.6" fill="none"/><rect y="336" width="${VW}" height="5" fill="url(#pmGold)"/><rect y="464" width="${VW}" height="4" fill="url(#pmGold)"/>` +
+    (t === 3 ? pmSweep(`M0 340H${VW}V464H0z`, 0, 340, VW, 124, 2) : '');
+}
+const pmSlotStroke = () => tier('counter') >= 2 ? 'rgba(90,51,32,.45)' : 'rgba(255,255,255,.22)';
+const pmSlotFill = () => tier('counter') >= 2 ? 'rgba(90,51,32,.12)' : 'rgba(0,0,0,.25)';
+function pmWallArt() {
+  return `<rect x="106" y="32" width="48" height="56" rx="3" fill="url(#pmGold)"/><rect x="111" y="37" width="38" height="46" fill="#f6dcb4"/><circle cx="124" cy="54" r="8" fill="#e8885a"/><path d="M111 83q10-16 18-6t20-12v18z" fill="#2aa392"/><circle cx="140" cy="47" r="4" fill="#f2b632"/>`;
+}
+function pmNeon() {
+  return `<rect x="104" y="3" width="50" height="26" rx="6" fill="#1b1220"/><ellipse cx="129" cy="16" rx="26" ry="12" fill="url(#pmGlowP)"/>` +
+    `<path d="M109 12q-2 0-2 2v4q0 3 3 3h4q3 0 3-3v-4q0-2-2-2z" fill="none" stroke="#7af0db" stroke-width="1.5"/><path d="M117 14q3.5 0 3.5 3t-3.5 3" fill="none" stroke="#7af0db" stroke-width="1.5"/>` +
+    `<text x="137" y="21" text-anchor="middle" font-size="10.5" font-weight="800" fill="none" stroke="#ff6fb5" stroke-width="1.2" font-family="'Baloo 2',sans-serif">OPEN</text>` + pmSparks([[150, 7, 0.3]]);
+}
+
+// ---------- pitcher colours (steel, onyx, copper) ----------
+const pmPitcherFill = () => ['url(#pmSteel)', 'url(#pmOnyxS)', 'url(#pmCopper)'][tier('pitcher')];
+const pmPitcherEdge = () => ['#8a949c', '#1f2124', '#8a4529'][tier('pitcher')];
+// ---------------- Premium gear drawings for the shop (same as the Upgrade collection page) ----------------
+// Barista City premium gear drawings. Every drawing is an SVG string in a 240 x 180 box, floor at y 166.
+// Brands are invented for the game: Brevora (machines), Molvane (grinders), Livello (distribution),
+// Pressa (tampers), Grammo (scales), Cignetta (pitchers). No real brand marks are used.
+const GA_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="gaChrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcfd"/><stop offset=".45" stop-color="#c9d0d6"/><stop offset=".55" stop-color="#9aa4ad"/><stop offset="1" stop-color="#e4e8eb"/></linearGradient>
+<linearGradient id="gaChromeV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8e979f"/><stop offset=".35" stop-color="#f6f8f9"/><stop offset=".6" stop-color="#bfc6cc"/><stop offset="1" stop-color="#7f8891"/></linearGradient>
+<linearGradient id="gaRed" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0705f"/><stop offset="1" stop-color="#b83a2f"/></linearGradient>
+<linearGradient id="gaRedS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9503f"/><stop offset=".25" stop-color="#f47f6d"/><stop offset="1" stop-color="#a8342a"/></linearGradient>
+<linearGradient id="gaIvory" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbf5e8"/><stop offset="1" stop-color="#ddcfb5"/></linearGradient>
+<linearGradient id="gaOnyx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3a40"/><stop offset="1" stop-color="#141317"/></linearGradient>
+<linearGradient id="gaOnyxS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1b1a1f"/><stop offset=".3" stop-color="#4a4952"/><stop offset="1" stop-color="#121115"/></linearGradient>
+<linearGradient id="gaGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#e0a93c"/><stop offset="1" stop-color="#9c6a1c"/></linearGradient>
+<linearGradient id="gaCopper" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a95d3a"/><stop offset=".35" stop-color="#f2b493"/><stop offset=".7" stop-color="#c97a53"/><stop offset="1" stop-color="#8a4529"/></linearGradient>
+<linearGradient id="gaWalnut" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a3420"/><stop offset=".4" stop-color="#9a6440"/><stop offset="1" stop-color="#4a2a18"/></linearGradient>
+<linearGradient id="gaSteel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9aa3ab"/><stop offset=".3" stop-color="#eef1f3"/><stop offset=".65" stop-color="#c2c9cf"/><stop offset="1" stop-color="#8a939b"/></linearGradient>
+<linearGradient id="gaGlass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="rgba(255,255,255,.55)"/><stop offset=".3" stop-color="rgba(255,255,255,.12)"/><stop offset="1" stop-color="rgba(255,255,255,.35)"/></linearGradient>
+<linearGradient id="gaMarble" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbf8f3"/><stop offset="1" stop-color="#ddd5ca"/></linearGradient>
+<linearGradient id="gaTeal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3cc0ac"/><stop offset="1" stop-color="#1d7a6d"/></linearGradient>
+<linearGradient id="gaVelvet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fa491"/><stop offset="1" stop-color="#14594f"/></linearGradient>
+<pattern id="gaBrushed" width="6" height="3" patternUnits="userSpaceOnUse"><rect width="6" height="3" fill="none"/><path d="M0 .5h6M0 2h4" stroke="#fff" stroke-opacity=".22" stroke-width=".5"/><path d="M2 1.3h4" stroke="#000" stroke-opacity=".08" stroke-width=".5"/></pattern>
+<radialGradient id="gaGlowP" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="rgba(255,92,170,.55)"/><stop offset="1" stop-color="rgba(255,92,170,0)"/></radialGradient>
+<radialGradient id="gaGlowT" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="rgba(80,230,205,.6)"/><stop offset="1" stop-color="rgba(80,230,205,0)"/></radialGradient>
+</defs></svg>`;
+
+const GA = (() => {
+  const F = 166;
+  const shadow = (cx, rx) => `<ellipse cx="${cx}" cy="${F + 3}" rx="${rx}" ry="6" fill="#000" opacity=".22"/>`;
+  const svg = body => `<svg viewBox="0 0 240 180" role="img">${body}</svg>`;
+  const ghost = label => svg(`<rect x="50" y="40" width="140" height="110" rx="16" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="3" stroke-dasharray="8 8"/><text x="120" y="102" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="15" fill="currentColor" fill-opacity=".55">${label}</text>`);
+  const plate = (x, y, w, txt, bg = 'url(#gaChrome)', ink = '#3a2116', fs = 8) =>
+    `<rect x="${x - w / 2}" y="${y - 7}" width="${w}" height="14" rx="3" fill="${bg}"/><text x="${x}" y="${y + 3}" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="${fs}" letter-spacing=".6" fill="${ink}">${txt}</text>`;
+  const gauge = (x, y, r, rim = 'url(#gaChrome)', needle = -0.7) => `<circle cx="${x}" cy="${y}" r="${r + 2.5}" fill="${rim}"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fbf6ec"/>` +
+    [-2.2, -1.6, -1, -0.4, 0.2].map(a => `<line x1="${x + Math.cos(a) * r * .72}" y1="${y + Math.sin(a) * r * .72}" x2="${x + Math.cos(a) * r * .9}" y2="${y + Math.sin(a) * r * .9}" stroke="#3a2116" stroke-width="1"/>`).join('') +
+    `<path d="M${x - Math.cos(needle) * 2} ${y - Math.sin(needle) * 2}L${x + Math.cos(needle - Math.PI / 2 * 0) * r * .8} ${y + Math.sin(needle) * r * .8}" stroke="#e2564a" stroke-width="1.6" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="1.8" fill="#3a2116"/><path d="M${x - r * .7} ${y + r * .2}a${r * .75} ${r * .75} 0 0 1 ${r * 1.4} 0" fill="none" stroke="#2aa392" stroke-width="1.5" opacity=".5"/>`;
+  const cup = (x, y, s = 1, col = '#fbf8f2') => `<g transform="translate(${x},${y}) scale(${s})"><path d="M-7 -9h14l-1.5 9h-11z" fill="${col}"/><path d="M7 -7a3.5 3.5 0 0 1 0 6" fill="none" stroke="${col}" stroke-width="2"/><ellipse cx="0" cy="-9" rx="7" ry="1.8" fill="#e8dcc8"/></g>`;
+  const group = (x, y, handle = '#1d1816', spouts = true, bottomless = false) =>
+    `<rect x="${x - 13}" y="${y}" width="26" height="7" rx="2" fill="url(#gaChrome)"/><rect x="${x - 10}" y="${y + 7}" width="20" height="5" fill="url(#gaSteel)"/>` +
+    `<path d="M${x - 14} ${y + 12}h28l-3 9h-22z" fill="url(#gaSteel)"/><rect x="${x + 12}" y="${y + 13}" width="30" height="6" rx="3" fill="${handle}"/>` +
+    (bottomless ? `<path d="M${x - 9} ${y + 21}q9 7 18 0" fill="#c98a4b"/>` : spouts ? `<path d="M${x - 5} ${y + 21}l-2 5M${x + 5} ${y + 21}l2 5" stroke="#8e979f" stroke-width="2.4" stroke-linecap="round"/>` : '');
+  const wand = (x, y, len = 46, side = 1, tip = '#2b2b2e') => `<path d="M${x} ${y}h${6 * side}q${6 * side} 0 ${6 * side} 8v${len}" fill="none" stroke="url(#gaChromeV)" stroke-width="5" stroke-linecap="round"/><circle cx="${x + 12 * side}" cy="${y + 8 + len}" r="3" fill="${tip}"/><rect x="${x - 3}" y="${y - 6}" width="7" height="9" rx="2" fill="${tip}"/>`;
+  const tray = (x, w, y) => `<rect x="${x}" y="${y}" width="${w}" height="12" rx="3" fill="url(#gaChrome)"/>` + Array.from({ length: Math.floor(w / 9) }, (_, i) => `<rect x="${x + 6 + i * 9}" y="${y + 3}" width="4" height="6" rx="1" fill="#7d868e" opacity=".55"/>`).join('');
+  const beans = (cx, cy, n, sp = 9) => Array.from({ length: n }, (_, i) => { const r = Math.floor(i / 4), c = i % 4; return `<ellipse cx="${cx - 13 + c * sp + (r % 2) * 4}" cy="${cy - r * 7}" rx="4.2" ry="3" fill="#6b3a22" transform="rotate(${(i * 37) % 60 - 30} ${cx - 13 + c * sp + (r % 2) * 4} ${cy - r * 7})"/>`; }).join('');
+
+  // ---------- espresso machines ----------
+  function machine(t) {
+    const n = [1, 2, 2, 3][t], W = [92, 150, 160, 196][t], x0 = 120 - W / 2, top = [70, 58, 70, 52][t], base = 136;
+    const body = ['url(#gaRed)', 'url(#gaRed)', 'url(#gaIvory)', 'url(#gaOnyx)'][t], side = ['url(#gaRedS)', 'url(#gaRedS)', 'url(#gaIvory)', 'url(#gaOnyxS)'][t];
+    const trim = ['url(#gaChrome)', 'url(#gaChrome)', 'url(#gaGold)', 'url(#gaGold)'][t];
+    let s = shadow(120, W / 2 + 18);
+    // cup rail on top
+    if (t >= 1) { s += `<rect x="${x0 + 6}" y="${top - 9}" width="${W - 12}" height="4" rx="2" fill="${trim}"/>`; for (let i = 0; i < (t === 3 ? 6 : 4); i++) s += cup(x0 + 22 + i * ((W - 44) / ((t === 3 ? 6 : 4) - 1)), top - 9, .9, t === 3 ? '#26262a' : '#fbf8f2'); }
+    // feet and base
+    s += `<rect x="${x0 + 6}" y="${base + 20}" width="12" height="10" rx="2" fill="#26262a"/><rect x="${x0 + W - 18}" y="${base + 20}" width="12" height="10" rx="2" fill="#26262a"/>`;
+    s += `<rect x="${x0 - 4}" y="${base}" width="${W + 8}" height="22" rx="5" fill="${t === 3 ? 'url(#gaOnyx)' : 'url(#gaChrome)'}"/>`;
+    s += tray(x0 + 8, W - 16, base + 4);
+    // body
+    s += `<path d="M${x0} ${base}V${top + 10}q0-10 10-10h${W - 20}q10 0 10 10V${base}z" fill="${body}"/>`;
+    s += `<path d="M${x0} ${base}V${top + 10}q0-10 10-10h8V${base}z" fill="#fff" opacity=".18"/>`;
+    s += `<rect x="${x0}" y="${top + 34}" width="${W}" height="5" fill="${trim}"/>`;
+    if (t === 3) { s += `<rect x="${x0 + 6}" y="${top + 6}" width="${W - 12}" height="24" rx="5" fill="url(#gaChrome)"/><rect x="${x0 + 6}" y="${top + 6}" width="${W - 12}" height="24" rx="5" fill="url(#gaBrushed)"/>`; }
+    if (t >= 1) s += `<rect x="${x0 - 4}" y="${base}" width="${W + 8}" height="4" fill="url(#gaBrushed)"/>`;
+    // brand plate and gauges
+    const brand = ['BREVORA UNO', 'BREVORA DUETTO', 'BREVORA LEVA', 'BREVORA TRE'][t];
+    if (t === 0) { s += gauge(x0 + 20, top + 17, 9); s += plate(x0 + 60, top + 17, 50, 'BREVORA', 'url(#gaChrome)', '#8f2f26', 8); }
+    if (t === 1) { s += gauge(x0 + 22, top + 17, 10); s += gauge(x0 + W - 22, top + 17, 10, 'url(#gaChrome)', -1.3); s += plate(120, top + 17, 74, 'BREVORA DUETTO', 'url(#gaChrome)', '#8f2f26', 8); }
+    if (t === 2) { s += gauge(x0 + 20, top + 17, 10, 'url(#gaGold)'); s += gauge(x0 + W - 20, top + 17, 10, 'url(#gaGold)', -1.2); s += plate(120, top + 17, 70, 'BREVORA LEVA', 'url(#gaGold)', '#3a2116', 8); }
+    if (t === 3) { s += plate(120, top + 18, 80, 'BREVORA TRE', '#141317', '#ffd56b', 9); s += gauge(x0 + 20, top + 18, 8, 'url(#gaGold)'); s += gauge(x0 + W - 20, top + 18, 8, 'url(#gaGold)', -1.2); }
+    // groups
+    const gy = top + 44;
+    for (let i = 0; i < n; i++) {
+      const gx = x0 + (i + 0.5) * W / n;
+      if (t === 3) s += `<rect x="${gx - 14}" y="${top + 47}" width="28" height="11" rx="3" fill="#0d1f1c"/><text x="${gx}" y="${top + 55.5}" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="8" fill="#5be3c7">93.5°</text>`;
+      if (t === 2) {   // spring lever
+        s += `<rect x="${gx - 9}" y="${gy - 2}" width="18" height="16" rx="3" fill="url(#gaChrome)"/>`;
+        s += `<path d="M${gx} ${gy}L${gx + 18} ${top - 48}" stroke="url(#gaChromeV)" stroke-width="5" stroke-linecap="round"/><ellipse cx="${gx + 19}" cy="${top - 52}" rx="7" ry="9" fill="url(#gaWalnut)" transform="rotate(20 ${gx + 19} ${top - 52})"/>`;
+        s += group(gx, gy + 14, 'url(#gaWalnut)');
+      } else s += group(gx, t === 3 ? gy + 16 : gy + 6, t === 3 ? 'url(#gaWalnut)' : '#1d1816', true, false);
+      if (t >= 1) s += cup(gx, base + 2, 1.05, t === 3 ? '#26262a' : '#fbf8f2');
+    }
+    // wands
+    s += wand(x0 + W - 4, top + 40, t === 0 ? 40 : 46, 1, t >= 2 ? 'url(#gaWalnut)' : '#2b2b2e');
+    if (n >= 2 || t >= 1) s += wand(x0 + 4, top + 40, t === 0 ? 40 : 46, -1, t >= 2 ? 'url(#gaWalnut)' : '#2b2b2e');
+    if (t === 3) s += `<rect x="${x0 + W / 2 - 6}" y="${top + 72}" width="12" height="10" rx="2" fill="url(#gaChrome)"/><path d="M${x0 + W / 2} ${top + 82}v6" stroke="#9aa4ad" stroke-width="3"/>`;
+    return svg(s);
+  }
+
+  // ---------- grinders ----------
+  function grinder(t) {
+    let s = shadow(120, 46);
+    if (t === 0) {
+      s += `<path d="M98 22h44l-8 34h-28z" fill="url(#gaGlass)" stroke="#b9c2c9" stroke-width="2"/>` + beans(118, 50, 10, 8);
+      s += `<rect x="104" y="54" width="32" height="8" fill="url(#gaChrome)"/><path d="M92 62h56v66q0 8-8 8h-40q-8 0-8-8z" fill="url(#gaOnyx)"/><path d="M92 62h10v74h-2q-8 0-8-8z" fill="#fff" opacity=".12"/>`;
+      s += `<circle cx="120" cy="84" r="11" fill="url(#gaChrome)"/><circle cx="120" cy="84" r="6" fill="#26262a"/><line x1="120" y1="84" x2="126" y2="80" stroke="#e2564a" stroke-width="2"/>`;
+      s += plate(120, 110, 50, 'MOLVANE', '#141317', '#e8d8c0', 8);
+      s += `<rect x="114" y="136" width="12" height="8" fill="url(#gaSteel)"/><path d="M96 144h48v6q0 6-6 6h-36q-6 0-6-6z" fill="url(#gaChrome)"/><rect x="88" y="156" width="64" height="10" rx="3" fill="url(#gaOnyx)"/>`;
+    } else if (t === 1) {
+      s += `<path d="M90 6h60l-10 40h-40z" fill="url(#gaGlass)" stroke="#b9c2c9" stroke-width="2"/>` + beans(118, 40, 16, 9);
+      s += `<rect x="96" y="44" width="48" height="10" rx="2" fill="url(#gaChrome)"/><path d="M84 54h72v82q0 10-10 10h-52q-10 0-10-10z" fill="url(#gaOnyx)"/>`;
+      s += `<rect x="84" y="54" width="72" height="18" fill="url(#gaChrome)"/><text x="120" y="67" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="10" fill="#3a2116">MOLVANE 83</text>`;
+      s += `<circle cx="120" cy="98" r="15" fill="url(#gaChrome)"/><circle cx="120" cy="98" r="9" fill="#1d1816"/>` + Array.from({ length: 12 }, (_, i) => `<line x1="${120 + Math.cos(i * .52) * 12}" y1="${98 + Math.sin(i * .52) * 12}" x2="${120 + Math.cos(i * .52) * 14.5}" y2="${98 + Math.sin(i * .52) * 14.5}" stroke="#7d868e" stroke-width="1.2"/>`).join('') + `<line x1="120" y1="98" x2="127" y2="93" stroke="#e2564a" stroke-width="2"/>`;
+      s += `<rect x="112" y="124" width="16" height="10" fill="url(#gaSteel)"/><path d="M100 136l-8 14h56l-8-14z" fill="url(#gaChrome)"/><rect x="80" y="154" width="80" height="12" rx="4" fill="url(#gaOnyx)"/>`;
+    } else {
+      s += `<path d="M98 8h44l-6 30h-32z" fill="url(#gaGlass)" stroke="#b9c2c9" stroke-width="2"/>` + beans(118, 32, 8, 8);
+      s += `<rect x="82" y="38" width="76" height="98" rx="12" fill="url(#gaChromeV)"/><rect x="82" y="38" width="76" height="98" rx="12" fill="url(#gaBrushed)"/><rect x="90" y="46" width="60" height="30" rx="6" fill="#0d1f1c"/><text x="120" y="68" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="17" fill="#5be3c7">18.0g</text>`;
+      s += `<circle cx="120" cy="94" r="8" fill="#2aa392"/><path d="M116 94l3 3 5-6" stroke="#fff" stroke-width="2" fill="none"/>`;
+      s += plate(120, 116, 64, 'MOLVANE ESATTO', '#141317', '#ffd56b', 7.5);
+      s += `<path d="M104 136h32l-4 8h-24z" fill="url(#gaSteel)"/><rect x="88" y="150" width="64" height="5" rx="2" fill="#141317"/><rect x="84" y="155" width="72" height="11" rx="4" fill="url(#gaChrome)"/><text x="120" y="164" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="6.5" fill="#3a2116">SCALE</text>`;
+    }
+    return svg(s);
+  }
+
+  // ---------- distribution ----------
+  function dist(t) {
+    const basket = (cy, uneven) => `<ellipse cx="120" cy="${cy + 8}" rx="44" ry="13" fill="url(#gaSteel)"/><ellipse cx="120" cy="${cy}" rx="44" ry="14" fill="url(#gaChrome)"/><ellipse cx="120" cy="${cy}" rx="37" ry="11" fill="#5a3320"/>` +
+      (uneven ? `<path d="M88 ${cy}q8-9 18-3t18-4 22 6" fill="none" stroke="#8a5634" stroke-width="5" stroke-linecap="round"/><circle cx="135" cy="${cy - 2}" r="3" fill="#7a4a2c"/><circle cx="104" cy="${cy + 3}" r="2.5" fill="#7a4a2c"/>` : `<ellipse cx="120" cy="${cy}" rx="34" ry="9" fill="none" stroke="#7a4a2c" stroke-width="1.5"/><ellipse cx="120" cy="${cy}" rx="22" ry="6" fill="none" stroke="#7a4a2c" stroke-width="1.2"/>`);
+    let s = shadow(120, 50);
+    if (t === 0) s += basket(138, true) + `<path d="M140 128c6-28 14-56 18-70 3-9 14-7 13 2l-6 40c8-2 16 2 17 10l2 18" fill="#e9b48f" stroke="#c98a6a" stroke-width="2"/><path d="M155 62q3-3 6 0" stroke="#fff" stroke-width="1.5" opacity=".6" fill="none"/>`;
+    if (t === 1) s += basket(144, true) + `<rect x="100" y="38" width="40" height="30" rx="15" fill="url(#gaWalnut)"/><rect x="104" y="64" width="32" height="8" rx="3" fill="url(#gaGold)"/>` +
+      Array.from({ length: 6 }, (_, i) => `<line x1="${108 + i * 4.8}" y1="72" x2="${108 + i * 4.8}" y2="132" stroke="#c9d0d6" stroke-width="1.4"/>`).join('') + plate(120, 52, 36, 'LIVELLO', 'rgba(0,0,0,0)', '#ffe08a', 7);
+    if (t === 2) s += basket(146, false) + `<ellipse cx="120" cy="116" rx="44" ry="13" fill="url(#gaSteel)"/><rect x="76" y="88" width="88" height="28" fill="url(#gaChromeV)"/><rect x="76" y="88" width="88" height="28" fill="url(#gaBrushed)"/><ellipse cx="120" cy="88" rx="44" ry="13" fill="url(#gaOnyx)"/>` +
+      Array.from({ length: 4 }, (_, i) => `<path d="M${92 + i * 18} 82q6 6 12 0" fill="none" stroke="#5a5962" stroke-width="2"/>`).join('') + `<text x="120" y="107" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="10" fill="#3a2116">LIVELLO PALMO</text>`;
+    return svg(s);
+  }
+
+  // ---------- tampers ----------
+  function tamper(t) {
+    let s = shadow(120, 40);
+    if (t === 0) s += `<path d="M106 28q14-18 28 0l6 70h-40z" fill="url(#gaWalnut)"/><path d="M110 30q5-6 10-8" stroke="#fff" opacity=".3" stroke-width="3" fill="none"/><rect x="112" y="96" width="16" height="16" fill="url(#gaSteel)"/><ellipse cx="120" cy="134" rx="38" ry="8" fill="url(#gaSteel)"/><rect x="82" y="112" width="76" height="22" fill="url(#gaChromeV)"/><ellipse cx="120" cy="112" rx="38" ry="8" fill="url(#gaChrome)"/>` + plate(120, 124, 44, 'PRESSA 58', 'rgba(0,0,0,0)', '#3a2116', 8);
+    if (t === 1) s += `<path d="M104 18q16-20 32 0l6 64h-44z" fill="url(#gaOnyx)"/><rect x="98" y="80" width="44" height="10" rx="2" fill="url(#gaGold)"/><rect x="92" y="90" width="56" height="28" rx="4" fill="url(#gaChromeV)"/>` +
+      Array.from({ length: 5 }, (_, i) => `<rect x="${97 + i * 10}" y="94" width="5" height="20" rx="2" fill="#8e979f" opacity=".55"/>`).join('') +
+      `<ellipse cx="120" cy="140" rx="38" ry="8" fill="url(#gaSteel)"/><rect x="82" y="120" width="76" height="20" fill="url(#gaChromeV)"/><ellipse cx="120" cy="120" rx="38" ry="8" fill="url(#gaChrome)"/>` + plate(120, 131, 70, 'PRESSA CLICK 15 KG', 'rgba(0,0,0,0)', '#3a2116', 7) + `<text x="120" y="52" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="11" fill="#ffd56b">P</text>`;
+    return svg(s);
+  }
+
+  // ---------- portafilters ----------
+  function portafilter(t) {
+    let s = shadow(110, 70);
+    s += `<rect x="128" y="88" width="88" height="16" rx="8" fill="${t ? 'url(#gaWalnut)' : '#1d1816'}"/><rect x="120" y="90" width="14" height="12" fill="url(#gaSteel)"/>`;
+    s += `<path d="M42 78h84l-8 30q-34 14-68 0z" fill="url(#gaSteel)"/><ellipse cx="84" cy="78" rx="42" ry="10" fill="url(#gaChrome)"/><ellipse cx="84" cy="78" rx="35" ry="7" fill="#5a3320"/>`;
+    if (t === 0) s += `<path d="M76 112l-6 14h-8l4-14zM92 112l6 14h8l-4-14z" fill="url(#gaSteel)"/><circle cx="66" cy="130" r="3" fill="#c98a4b"/><circle cx="102" cy="130" r="3" fill="#c98a4b"/>`;
+    if (t === 1) s += `<ellipse cx="84" cy="110" rx="30" ry="5" fill="#2b2b2e"/><path d="M70 112q14 26 28 0" fill="#c98a4b"/><path d="M80 118v18M88 118v18" stroke="#b87a3d" stroke-width="3" stroke-linecap="round"/>` +
+      `<ellipse cx="190" cy="140" rx="26" ry="9" fill="url(#gaChrome)"/>` + Array.from({ length: 16 }, (_, i) => `<circle cx="${174 + (i % 8) * 4.6}" cy="${137 + Math.floor(i / 8) * 5}" r="1" fill="#7d868e"/>`).join('') + `<text x="190" y="162" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="8" fill="currentColor" fill-opacity=".7">puck screen</text>`;
+    s += plate(174, 96, 40, t ? 'NUDO' : 'BREVORA', 'rgba(0,0,0,0)', t ? '#ffd56b' : '#c9b39a', 7);
+    return svg(s);
+  }
+
+  // ---------- scales ----------
+  function scale(t) {
+    let s = shadow(120, 60);
+    if (t === 0) s += tray(60, 120, 128) + `<rect x="60" y="140" width="120" height="16" rx="4" fill="url(#gaSteel)"/><rect x="104" y="143" width="32" height="10" rx="2" fill="#0d1f1c"/><text x="120" y="151" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="7.5" fill="#5be3c7">36g?</text>` + cup(120, 128, 1.6);
+    if (t === 1) s += `<rect x="58" y="120" width="124" height="36" rx="8" fill="url(#gaOnyx)"/><rect x="64" y="114" width="112" height="10" rx="4" fill="url(#gaOnyxS)"/><rect x="72" y="128" width="96" height="20" rx="4" fill="#0d1f1c"/><text x="96" y="143" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="13" fill="#5be3c7">0:28</text><text x="146" y="143" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="13" fill="#fbf6ec">36.0g</text>` + plate(120, 117, 48, 'GRAMMO', 'rgba(0,0,0,0)', '#c9b39a', 6.5) + cup(120, 114, 1.6);
+    if (t === 2) s += `<ellipse cx="120" cy="140" rx="70" ry="14" fill="url(#gaGlowT)"/><rect x="56" y="118" width="128" height="38" rx="10" fill="url(#gaChromeV)"/><rect x="62" y="112" width="116" height="10" rx="5" fill="url(#gaOnyx)"/><rect x="70" y="126" width="100" height="22" rx="5" fill="#0d1f1c"/><text x="120" y="142" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="13" fill="#5be3c7">36.0g  AUTO</text><circle cx="172" cy="137" r="3" fill="#5be3c7"/>` + plate(120, 163, 66, 'GRAMMO AUTO', 'rgba(0,0,0,0)', '#3a2116', 7) + cup(120, 112, 1.6);
+    return svg(s);
+  }
+
+  // ---------- pitchers ----------
+  function pitcherShape(x, y, s, fill, spout) {
+    const sp = spout === 'sharp' ? `l20-14l-6 16` : `l14-10l-2 14`;
+    return `<g transform="translate(${x},${y}) scale(${s})"><path d="M-30 -60h52${sp}l-6 56q-1 8-9 8h-34q-8 0-9-8z" fill="${fill}"/><path d="M-30 -60l4 64q1 6 6 6h4l-4-70z" fill="#fff" opacity=".28"/><path d="M-31 -46q-24 2-22 22t24 18" fill="none" stroke="${fill}" stroke-width="7"/><ellipse cx="-4" cy="-60" rx="26" ry="5" fill="#000" opacity=".18"/></g>`;
+  }
+  function pitcher(t) {
+    let s = shadow(120, 50);
+    if (t === 0) s += pitcherShape(124, 160, 1.15, 'url(#gaSteel)', 'wide') + plate(120, 120, 46, 'CIGNETTA', 'rgba(0,0,0,0)', '#5a5962', 7);
+    if (t === 1) s += pitcherShape(124, 160, 1.15, 'url(#gaOnyxS)', 'sharp') + plate(120, 120, 46, 'CIGNETTA', 'rgba(0,0,0,0)', '#e8d8c0', 7) + `<text x="120" y="134" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="7" fill="#c9b39a">PUNTA</text>`;
+    if (t === 2) s += shadow(70, 30) + pitcherShape(72, 162, .9, 'url(#gaSteel)', 'sharp') + pitcherShape(140, 164, 1.25, 'url(#gaCopper)', 'sharp') + plate(136, 118, 46, 'CIGNETTA', 'rgba(0,0,0,0)', '#5a2a14', 7) + `<text x="136" y="132" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="7" fill="#5a2a14">GARA 600</text>`;
+    return svg(s);
+  }
+
+  // ---------- thermometers ----------
+  function thermo(t) {
+    let s = shadow(120, 50);
+    if (t === 0) s += pitcherShape(124, 160, 1.1, 'url(#gaSteel)', 'wide') + `<path d="M64 128c4-18 16-26 30-24l20 4c6 1 6 9 0 10l-16-1 18 6c6 2 4 10-2 9l-20-3" fill="#e9b48f" stroke="#c98a6a" stroke-width="2"/><text x="64" y="58" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="18" fill="currentColor" fill-opacity=".6">~60°?</text>`;
+    if (t === 1) s += pitcherShape(124, 160, 1.1, 'url(#gaSteel)', 'wide') + `<line x1="112" y1="40" x2="112" y2="130" stroke="url(#gaChromeV)" stroke-width="4"/><rect x="104" y="64" width="16" height="8" rx="2" fill="url(#gaChrome)"/>` + gauge(112, 30, 14, 'url(#gaChrome)', -1.2) + `<text x="140" y="34" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="12" fill="currentColor" fill-opacity=".7">60°C</text>`;
+    if (t === 2) s += `<path d="M150 6v60q0 10-10 10h-20" fill="none" stroke="url(#gaChromeV)" stroke-width="9" stroke-linecap="round"/><rect x="138" y="2" width="24" height="14" rx="4" fill="url(#gaOnyx)"/>` +
+      `<circle cx="108" cy="70" r="24" fill="url(#gaGlowT)"/><circle cx="108" cy="70" r="14" fill="#0d1f1c" stroke="url(#gaChrome)" stroke-width="3"/><text x="108" y="74" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="10" fill="#5be3c7">60°</text>` +
+      `<path d="M120 76v28" stroke="url(#gaChromeV)" stroke-width="5" stroke-linecap="round"/>` + pitcherShape(124, 164, 1, 'url(#gaSteel)', 'sharp') + `<path d="M108 104q4 -10 10 -4q6 -8 10 2" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/>` + plate(120, 26, 70, 'BREVORA AUTOSTEAM', 'rgba(0,0,0,0)', 'currentColor', 6.5);
+    return svg(s);
+  }
+
+  // ---------- café ----------
+  function counter(t) {
+    const n = t + 3; let s = `<rect x="6" y="96" width="228" height="22" rx="4" fill="url(#gaMarble)"/><path d="M30 100q30 6 60 2t70 4 60-4" stroke="#cfc4b6" stroke-width="1.5" fill="none"/><rect x="6" y="118" width="228" height="44" fill="url(#gaWalnut)"/><rect x="6" y="118" width="228" height="5" fill="url(#gaGold)"/>`;
+    for (let i = 0; i < n; i++) { const x = 20 + (i + .5) * 200 / n; s += `<ellipse cx="${x}" cy="108" rx="${Math.min(15, 90 / n)}" ry="4" fill="#000" opacity=".12"/>` + cup(x, 106, 1.3); s += `<circle cx="${x}" cy="140" r="9" fill="url(#gaGold)"/><text x="${x}" y="144" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="10" fill="#3a2116">${i + 1}</text>`; }
+    return svg(s);
+  }
+  function plant(x, y, s = 1) { return `<g transform="translate(${x},${y}) scale(${s})"><line x1="0" y1="-40" x2="0" y2="-12" stroke="#5a3320" stroke-width="1.5"/><path d="M-12 -12h24l-4 16h-16z" fill="#c9653f"/>` + [-16, -8, 0, 8, 16].map((dx, i) => `<path d="M${dx / 3} 2q${dx} ${12 + i * 3} ${dx * 1.2} ${28 + (i % 2) * 10}" fill="none" stroke="#3f9a5a" stroke-width="3.4" stroke-linecap="round"/>`).join('') + `</g>`; }
+  function art(x, y) { return `<rect x="${x}" y="${y}" width="56" height="44" rx="2" fill="url(#gaGold)"/><rect x="${x + 5}" y="${y + 5}" width="46" height="34" fill="#f6dcb4"/><circle cx="${x + 18}" cy="${y + 17}" r="7" fill="#e8885a"/><path d="M${x + 5} ${y + 39}q12-16 22-8t24-10v18z" fill="#2aa392"/>`; }
+  function decor(t) {
+    if (t === 0) return svg(`<rect x="20" y="10" width="200" height="150" fill="#f3ede2"/><path d="M20 10h200M20 160h200" stroke="#d9cfbf"/><circle cx="120" cy="60" r="2.5" fill="#8a7a66"/><text x="120" y="110" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="14" fill="#a69580">Bare walls</text>`);
+    let s = `<rect x="10" y="4" width="220" height="162" rx="6" fill="#efe3cf"/><rect x="10" y="130" width="220" height="36" fill="url(#gaWalnut)"/>`;
+    s += plant(46, 48) + plant(194, 48);
+    if (t >= 2) s += art(92, 26) + `<rect x="152" y="40" width="26" height="34" rx="2" fill="url(#gaGold)"/><rect x="155" y="43" width="20" height="28" fill="#2aa392"/><circle cx="165" cy="54" r="5" fill="#f2b632"/>`;
+    if (t >= 3) s += `<ellipse cx="120" cy="164" rx="80" ry="5" fill="#000" opacity=".25"/><path d="M48 118q0-18 18-18h108q18 0 18 18v12H48z" fill="url(#gaVelvet)"/><rect x="40" y="112" width="20" height="42" rx="10" fill="url(#gaVelvet)"/><rect x="180" y="112" width="20" height="42" rx="10" fill="url(#gaVelvet)"/><rect x="56" y="128" width="128" height="22" rx="6" fill="#1f7a6b"/>` + [82, 120, 158].map(x => `<circle cx="${x}" cy="112" r="2" fill="#0f4a41"/>`).join('') + `<rect x="54" y="150" width="6" height="12" fill="url(#gaGold)"/><rect x="180" y="150" width="6" height="12" fill="url(#gaGold)"/><path d="M200 84v76M196 84h8" stroke="url(#gaGold)" stroke-width="3"/><path d="M188 66h24l-6 18h-12z" fill="#f2d08a"/><ellipse cx="200" cy="84" rx="22" ry="8" fill="rgba(255,214,140,.35)"/>`;
+    return svg(s);
+  }
+  function tipjar(t) {
+    if (t === 0) return ghost('No tip jar yet');
+    return svg(shadow(120, 34) + `<path d="M92 50h56v8q8 6 8 20v62q0 18-18 18h-36q-18 0-18-18V78q0-14 8-20z" fill="url(#gaGlass)" stroke="#b9c2c9" stroke-width="2.5"/>` +
+      [[108, 150], [126, 152], [118, 140], [134, 140], [104, 138], [122, 128]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="9" ry="4" fill="url(#gaGold)" stroke="#9c6a1c" stroke-width="1"/>`).join('') +
+      `<path d="M112 116h20v10h-20z" fill="#7fbf7a" transform="rotate(-12 122 121)"/><rect x="90" y="44" width="60" height="8" rx="3" fill="url(#gaChrome)"/><rect x="96" y="88" width="48" height="20" rx="4" fill="#fbf6ec"/><text x="120" y="102" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="11" fill="#c74a3d">Grazie!</text>`);
+  }
+  function croissant(x, y, s = 1) { return `<g transform="translate(${x},${y}) scale(${s})"><path d="M-16 4q-6-14 6-16 10-10 20 0 12 2 6 16-16-6-32 0z" fill="#e0a14c"/><path d="M-6 -11q2 8 0 15M4 -11q-2 8 0 15" stroke="#b8752e" stroke-width="2" fill="none"/></g>`; }
+  function pastry(t) {
+    if (t === 0) return ghost('No pastry case yet');
+    return svg(shadow(120, 76) + `<rect x="38" y="150" width="164" height="14" rx="3" fill="url(#gaWalnut)"/><path d="M40 150V74q0-26 26-26h108q26 0 26 26v76z" fill="url(#gaGlass)" stroke="#c9d0d6" stroke-width="3"/>` +
+      `<rect x="44" y="108" width="152" height="4" fill="url(#gaChrome)"/>` + croissant(72, 100) + croissant(108, 100) + croissant(146, 100, .9) +
+      `<circle cx="78" cy="140" r="11" fill="#7a4a2c"/><circle cx="78" cy="140" r="6" fill="#f6dcb4"/><circle cx="110" cy="140" r="11" fill="#e2564a"/><path d="M100 136q10 6 20 0" stroke="#fff" stroke-width="2" fill="none"/><rect x="132" y="130" width="34" height="18" rx="3" fill="#f2d08a"/><path d="M132 136h34" stroke="#c98a4b" stroke-width="3"/><circle cx="182" cy="140" r="9" fill="#5a3320"/>` +
+      `<rect x="44" y="52" width="10" height="94" fill="#fff" opacity=".25"/>` + plate(120, 162, 56, 'FORNO', 'rgba(0,0,0,0)', '#ffe08a', 8));
+  }
+  function sign(t) {
+    if (t === 0) return svg(shadow(120, 54) + `<path d="M76 160l26-130h36l26 130" fill="none" stroke="url(#gaWalnut)" stroke-width="8"/><rect x="82" y="34" width="76" height="104" rx="4" fill="url(#gaWalnut)"/><rect x="88" y="40" width="64" height="92" rx="2" fill="#2b2b2e"/>` +
+      `<text x="120" y="64" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="13" fill="#f3ede2">Coffee</text><path d="M98 72h44" stroke="#f3ede2" stroke-width="1.5" stroke-dasharray="3 3"/><text x="120" y="90" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="700" font-size="9" fill="#f2b632">Latte</text><text x="120" y="104" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="700" font-size="9" fill="#f3ede2">Flat white</text><text x="120" y="118" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="700" font-size="9" fill="#e2564a">Mocha</text>`);
+    return svg(`<rect x="10" y="10" width="220" height="150" rx="10" fill="#1b1220"/><ellipse cx="120" cy="80" rx="110" ry="60" fill="url(#gaGlowP)"/><ellipse cx="96" cy="82" rx="60" ry="40" fill="url(#gaGlowT)"/>` +
+      `<path d="M58 58q-14 0-14 14v16q0 14 14 14h18q14 0 14-14V72q0-14-14-14z" fill="none" stroke="#7af0db" stroke-width="5"/><path d="M90 66q16 0 16 14t-16 14" fill="none" stroke="#7af0db" stroke-width="5"/><path d="M54 52q4-8 0-14M66 52q4-8 0-14M78 52q4-8 0-14" fill="none" stroke="#7af0db" stroke-width="3" stroke-linecap="round"/>` +
+      `<text x="166" y="94" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="34" fill="none" stroke="#ff6fb5" stroke-width="2.4">OPEN</text><text x="120" y="138" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="14" fill="#ffd56b">BARISTA CITY</text>`);
+  }
+
+  return { machine, grinder, dist, tamper, portafilter, scale, pitcher, thermo, counter, decor, tipjar, pastry, sign };
+})();
+
+// brand model and short boost tags for each tier (also used by the Upgrade collection page)
+const GA_LOOK = {
+  machine: [['Brevora Uno', ['1 group', '1 wand']], ['Brevora Duetto', ['2 groups', '2 wands', '+3% shots']], ['Brevora Leva', ['Lever pulls', '+6% shots', 'Faster shots']], ['Brevora Tre', ['3 groups', '+9% shots', 'Fastest steam']]],
+  grinder: [['Molvane Cono', ['About 3 s', 'Dose may drift']], ['Molvane 83', ['About 2 s', 'Closer to 18 g']], ['Molvane Esatto', ['Exactly 18.0 g', 'Under 2 s']]],
+  dist: [['Your finger', ['Some channeling']], ['Livello Ago', ['Fewer channeled shots']], ['Livello Palmo', ['No channeling']]],
+  tamper: [['Pressa 58', ['12 to 18 kg']], ['Pressa Click', ['Always 15 kg']]],
+  portafilter: [['Brevora spouted', ['Classic']], ['Nudo + screen', ['+3% shots', 'Spots channeling']]],
+  scale: [['Drip-tray scale', ['±2 g']], ['Grammo Timer', ['±1 g', 'Shot timer']], ['Grammo Auto', ['Auto-stop', 'Exact yield']]],
+  pitcher: [['Cignetta 350', ['Simple art']], ['Cignetta Punta', ['Finer lines']], ['Cignetta Gara 600', ['Best art', '2 pitchers']]],
+  thermo: [['Your hand', ['A few degrees off']], ['Termo Clip', ['±2 °C', 'Milk keeps longer']], ['Brevora AutoSteam', ['Perfect temp', 'Milk keeps 2×']]],
+  counter: [['Marble bar · 3', ['3 guests']], ['Marble bar · 4', ['+1 guest']], ['Marble bar · 5', ['+2 guests']], ['Marble bar · 6', ['+3 guests']]],
+  decor: [['Bare walls', ['No bonus']], ['Hanging plants', ['Guests wait +10%']], ['Art wall', ['Guests wait +20%']], ['Velvet lounge', ['Guests wait +30%']]],
+  tipjar: [['No tip jar', ['No tips']], ['Grazie jar', ['+20% tips']]],
+  pastry: [['No pastries', ['No bonus']], ['Forno case', ['+2 coins a guest']]],
+  sign: [['Chalk board', ['No bonus']], ['Neon sign', ['+20% guests']]]
+};
+// the drawing of one tier, with the shine class for upgraded and top tiers
+function gaPic(id, t, big) {
+  const g = GEAR_BY[id], p = t / (g.tiers.length - 1), sh = t === 0 ? 0 : p >= 1 ? 2 : p >= 0.5 ? 1 : 0;
+  const sp = sh === 2 ? [0, 1, 2].map(k => `<i class="gaSp" style="left:${14 + k * 31}%;top:${14 + (k * 29) % 50}%;animation-delay:${k * 0.8}s"></i>`).join('') : '';
+  return `<div class="gaPic${big ? ' big' : ''}${sh ? ' gaSh' + sh : ''}">${t > 0 && t === g.tiers.length - 1 ? '<span class="gaTop">Top tier</span>' : ''}${GA[id](t)}${sp}</div>`;
+}
+(function () { const d = document.createElement('div'); d.innerHTML = GA_DEFS; document.body.appendChild(d.firstChild); })();
 
 // =====================================================================
 // The bar, hands on. The whole bar on one screen: grinder, machine, wands
@@ -520,17 +915,19 @@ function pfSVG(p, x, y, sc = 1.35) {
   const bed = { empty: '', dosing: `<ellipse cx="0" cy="-1" rx="${7 * Math.min(1, (p.job ? p.job.t / p.job.dur : 1))}" ry="3" fill="#5a3320"/>`,
     dosed: '<path d="M-11 0 q11 -9 22 0z" fill="#5a3320"/><circle cx="-3" cy="-3" r="1" fill="#3a2116"/><circle cx="4" cy="-2" r="1" fill="#3a2116"/>',
     tamped: '<ellipse cx="0" cy="0" rx="11" ry="2.6" fill="#4a2a17"/>', used: '<ellipse cx="0" cy="0" rx="11" ry="2.6" fill="#2a1a10"/><circle cx="-4" cy="-.5" r="1" fill="#6b4a35"/>' }[p.job && p.job.k === 'grind' ? 'dosing' : p.st] || '';
-  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc})"><rect x="12" y="-2" width="30" height="7" rx="3.5" fill="#2b1810"/><rect x="38" y="-2.5" width="6" height="8" rx="3" fill="#1a1a1a"/>
-    ${tier('portafilter') ? '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="none" stroke="#6f767c" stroke-width="2.2"/><path d="M-10 4 q10 6 20 0" fill="#c9a07a" stroke="#8a6a4a" stroke-width=".8"/>' : '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="#b8bec4" stroke="#6f767c" stroke-width="1.2"/><path d="M-5 9 l-1.5 5 M5 9 l1.5 5" stroke="#6f767c" stroke-width="3" stroke-linecap="round"/>'}<ellipse cx="0" cy="-2" rx="13" ry="3.4" fill="#8a9096"/>${bed}</g>`;
+  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc})"><rect x="12" y="-2" width="30" height="7" rx="3.5" fill="${tier('portafilter') ? 'url(#pmWalnut)' : '#1d1816'}"/><rect x="38" y="-2.5" width="6" height="8" rx="3" fill="${tier('portafilter') ? 'url(#pmGold)' : '#1a1a1a'}"/><rect x="11" y="-1" width="4" height="5" fill="url(#pmChromeV)"/>
+    ${tier('portafilter') ? '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="none" stroke="url(#pmChromeV)" stroke-width="2.4"/><path d="M-10 4 q10 6 20 0" fill="#c9a07a" stroke="#8a6a4a" stroke-width=".8"/>' : '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="url(#pmSteel)" stroke="#7d868e" stroke-width="1"/><path d="M-5 9 l-1.5 5 M5 9 l1.5 5" stroke="url(#pmChromeV)" stroke-width="3" stroke-linecap="round"/>'}<ellipse cx="0" cy="-2" rx="13" ry="3.4" fill="url(#pmChrome)"/>${bed}${tier('portafilter') ? pmGlint(-12, -4, p.id * 0.9, .6) : ''}</g>`;
 }
 function pitcherSVG(p, x, y, sc = 1, tilt = 0) {
   const m = p.milk, h = m ? clamp(m.ml / 350, 0.2, 1) * 26 : 0, fh = m && !m.cold ? h * (m.foam || 0) / 100 : 0;
-  const col = m ? MILKS[m.type].color : '#fff', id = 'pc' + p.id, pt = tier('pitcher'), body = ['#dfe4e8', '#3a3d42', '#d89a63'][pt], edge = ['#8a949c', '#1f2124', '#9a5f33'][pt], th = tier('thermo');
+  const col = m ? MILKS[m.type].color : '#fff', id = 'pc' + p.id, pt = tier('pitcher'), body = pmPitcherFill(), edge = pmPitcherEdge(), th = tier('thermo');
   return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc}) rotate(${tilt})"><clipPath id="${id}"><path d="M-14 -38 h28 l3 36 h-34z"/></clipPath>
     <path d="${pt ? 'M-16 -40 h32 l9 -6 l-6 10 l2 33 q0 3 -3 3 h-32 q-3 0 -3 -3z' : 'M-16 -40 h32 l5 -3 l-3 7 l3 34 q0 3 -3 3 h-32 q-3 0 -3 -3z'}" fill="${body}" stroke="${edge}" stroke-width="1.5"/>
     <path d="M-16 -32 q-11 3 -9 14 q1 8 9 9" stroke="${edge}" stroke-width="3.5" fill="none"/>
     <g clip-path="url(#${id})"><rect x="-20" y="${-2 - h}" width="40" height="${h}" fill="${col}"/><rect x="-20" y="${-2 - h - fh}" width="40" height="${fh}" fill="#fffdf8"/></g>
-    ${th === 1 ? '<path d="M9 -44 v-8" stroke="#888" stroke-width="2"/><circle cx="9" cy="-55" r="5" fill="#fff" stroke="#555" stroke-width="1.2"/><path d="M9 -55 l2.5 -2.5" stroke="#e2564a" stroke-width="1.3"/>' : ''}
+    <path d="M-13 -38 l2 34" stroke="#fff" stroke-opacity="${pt === 1 ? .18 : .45}" stroke-width="3" stroke-linecap="round"/>
+    ${th === 1 ? '<path d="M9 -44 v-8" stroke="url(#pmChromeV)" stroke-width="2.2"/><circle cx="9" cy="-56" r="6" fill="url(#pmChrome)"/><circle cx="9" cy="-56" r="4.4" fill="#fbf6ec"/><path d="M9 -56 l2.5 -2.5" stroke="#e2564a" stroke-width="1.3"/>' : ''}
+    ${pt === 2 ? pmGlint(14, -40, p.id * 1.3, .9) : ''}
     ${m ? `<text y="-16" text-anchor="middle" font-size="8" font-weight="800" fill="#3a2116" opacity=".8">${MILKS[m.type].name.split(' ')[0].replace('Half', 'H&amp;H')}</text>` : ''}</g>`;
 }
 function ring(x, y, p, col, r = 9) { const c = 2 * Math.PI * r; return `<g transform="translate(${x},${y})"><circle r="${r + 3}" fill="#fbf4e6"/><circle r="${r}" fill="none" stroke="rgba(0,0,0,.15)" stroke-width="3.5"/><circle r="${r}" fill="none" stroke="${col}" stroke-width="3.5" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90)"/></g>`; }
@@ -544,44 +941,32 @@ function bgSVG() {
   const gcol = ['#2b2b2e', '#c8ccd0', '#e2564a'][tier('grinder')];
   let s = `<defs><linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5634"/><stop offset="1" stop-color="#5c3520"/></linearGradient>
     <linearGradient id="wood2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a06a44"/><stop offset="1" stop-color="#7a4a2c"/></linearGradient>
-    <pattern id="tiles" width="20" height="10" patternUnits="userSpaceOnUse"><rect width="20" height="10" fill="#f3ede2"/><path d="M0 9.5h20M10 0v10" stroke="#d9cfbf" stroke-width=".9"/></pattern></defs>
+    <pattern id="tiles" width="20" height="10" patternUnits="userSpaceOnUse"><rect width="20" height="10" fill="#f3ede2"/><path d="M0 9.5h20M10 0v10" stroke="#d9cfbf" stroke-width=".9"/></pattern>${PM_DEFS}</defs>
     <rect x="-400" y="-200" width="1200" height="1000" fill="#5c3520"/>
     <rect width="${VW}" height="232" fill="url(#tiles)"/>
 `;
   // grinder
-  s += `<g data-it="grinder"><rect x="4" y="4" width="96" height="206" fill="transparent"/>
-    <path d="M26 6 h52 l-9 34 h-34z" fill="rgba(220,235,240,.35)" stroke="#e8f0f2" stroke-width="2.5"/>
-    ${[0, 1, 2, 3, 4, 5].map(i => `<ellipse cx="${41 + (i % 3) * 11}" cy="${32 - Math.floor(i / 3) * 10}" rx="4.5" ry="5.5" fill="#5a3320"/>`).join('')}
-    <rect x="12" y="40" width="80" height="94" rx="11" fill="${gcol}"/><rect x="22" y="50" width="60" height="22" rx="4" fill="#0d1a14"/>
-    <text x="52" y="66" text-anchor="middle" font-size="13" font-weight="800" fill="#9ff0c4">18.0g</text>
-    <circle cx="52" cy="104" r="16" fill="#2aa392" stroke="#fff" stroke-width="3"/><path d="M45 104 l5 5 l9 -10" stroke="#fff" stroke-width="3" fill="none"/>
-    <rect x="45" y="134" width="14" height="22" fill="#888"/><path d="M32 182 h40" stroke="#666" stroke-width="4"/></g>`;
+  s += `<g data-it="grinder"><rect x="4" y="4" width="96" height="206" fill="transparent"/>${pmGrinder()}</g>`;
   // wall between grinder and machine: neon sign, art (decor 2+)
-  if (tier('sign')) s += `<rect x="104" y="4" width="52" height="24" rx="5" fill="#1d1420"/><text x="130" y="21" text-anchor="middle" font-size="13" font-weight="800" fill="#ff7ab0" style="filter:drop-shadow(0 0 3px #ff4f9a)">OPEN</text>`;
-  if (dec >= 2) s += `<rect x="108" y="34" width="44" height="52" rx="3" fill="#7a4a24"/><rect x="112" y="38" width="36" height="44" fill="#f4e3c3"/><circle cx="124" cy="54" r="8" fill="#e98a5a"/><path d="M114 80 q10 -16 18 -6 q8 8 14 -10 v18z" fill="#4f8a8b"/><circle cx="139" cy="48" r="4" fill="#f2b632"/>`;
+  if (tier('sign')) s += pmNeon();
+  if (dec >= 2) s += pmWallArt();
   // little wall shelf for the distribution tool
-  if (tier('dist')) s += `<rect x="${DIST[0] - 24}" y="${DIST[1]}" width="48" height="5" rx="2" fill="#8a5a3a"/><text x="${DIST[0]}" y="${DIST[1] + 16}" text-anchor="middle" font-size="11" font-weight="800" fill="#7a5a3a">${tier('dist') === 2 ? 'Distributor' : 'WDT tool'}</text>`;
+  if (tier('dist')) s += `<rect x="${DIST[0] - 24}" y="${DIST[1]}" width="48" height="5" rx="2" fill="url(#pmWalnut)"/><text x="${DIST[0]}" y="${DIST[1] + 16}" text-anchor="middle" font-size="11" font-weight="800" fill="#7a5a3a">${tier('dist') === 2 ? 'Distributor' : 'WDT tool'}</text>`;
   // machine
-  const gx = groupXs(), mx0 = 156, mx1 = 340;
-  s += `<rect x="${mx0}" y="22" width="${mx1 - mx0}" height="108" rx="14" fill="${body}"/><rect x="${mx0}" y="116" width="${mx1 - mx0}" height="14" fill="${trim}"/>
-    <circle cx="178" cy="44" r="12" fill="#f4f0e8" stroke="${trim}" stroke-width="3"/><path d="M178 44 l8 -6" stroke="#333" stroke-width="2.5"/>
-    <text x="262" y="46" text-anchor="middle" font-size="12" font-weight="800" fill="${t === 3 ? '#c98a4b' : '#fff'}" opacity=".85">BARISTA CITY</text>
-    ${gx.map(x => `<rect x="${x - 17}" y="130" width="34" height="13" rx="5" fill="#8a8f96"/><rect x="${x - 13}" y="141" width="26" height="5" rx="2" fill="#6f747a"/>`).join('')}
-    <rect x="${waterX() - 8}" y="130" width="16" height="10" fill="#8a8f96"/><rect x="${waterX() - 3}" y="140" width="6" height="12" fill="#6f747a"/>
-    <rect x="${mx0 - 2}" y="${TRAY_Y + 2}" width="${mx1 - mx0 + 4}" height="8" rx="3" fill="#5f6166"/>
-    ${wandXs().map(x => `<path d="M${mx1} ${x > 376 ? 52 : 70} q${x - mx1} 0 ${x - mx1} 26 v76" stroke="#9aa0a6" stroke-width="5" fill="none"/><circle cx="${x}" cy="172" r="7" fill="${tier('thermo') === 2 ? '#2aa392' : '#555'}"/>`).join('')}`;
+  const gx = groupXs();
+  s += pmMachine(gx);
   // back counter
   s += `<rect y="230" width="${VW}" height="24" fill="url(#wood2)"/><rect y="228" width="${VW}" height="4" fill="#c08a5c"/>
-    <rect x="${TAMP[0] - 24}" y="${TAMP[1] + 2}" width="48" height="10" rx="4" fill="#2f2f33"/>`;
+    <rect x="${TAMP[0] - 24}" y="${TAMP[1] + 2}" width="48" height="10" rx="4" fill="url(#pmOnyx)"/>`;
   s += `<g data-it="knock"><rect x="4" y="216" width="90" height="40" fill="transparent"/><rect x="14" y="230" width="72" height="22" rx="5" fill="#1f1f22"/><rect x="20" y="234" width="60" height="5" fill="#555"/><text class="lbl2" x="50" y="249" text-anchor="middle" fill="#ddd">Knock box</text></g>`;
   s += `<text class="lbl2" x="${TAMP[0]}" y="250" text-anchor="middle">Tamp</text><text class="lbl2" x="${waterX()}" y="250" text-anchor="middle">Water</text><text class="lbl2" x="${wandXs().length > 1 ? 374 : wandXs()[0]}" y="250" text-anchor="middle">Steam</text>`;
   // front counter
   s += `<rect y="254" width="${VW}" height="${WH - 254}" fill="url(#wood)"/><rect y="254" width="${VW}" height="2" fill="#3a2116"/>
-    <rect y="338" width="${VW}" height="128" fill="rgba(0,0,0,.14)"/><rect y="470" width="${VW}" height="2" fill="rgba(255,255,255,.08)"/>`;
+    <rect y="338" width="${VW}" height="128" fill="rgba(0,0,0,.14)"/><rect y="470" width="${VW}" height="2" fill="rgba(255,255,255,.08)"/>${pmCounterBand()}`;
   CUP_ORDER.forEach((k, i) => { const x = stackX(i), d = newDrink(); d.cup = k;
     s += `<g data-it="stack:${k}"><rect x="${x - 33}" y="258" width="66" height="80" fill="transparent"/>${drawCup(d, x, STACK_Y + 6, 46)}${drawCup(d, x, STACK_Y, 46)}${drawCup(d, x, STACK_Y - 6, 46)}
       <text class="ilbl ilbls" x="${x}" y="${STACK_Y + 24}" text-anchor="middle">${CUPS[k].name.replace('Gibraltar glass', 'Gibraltar').replace('Cappuccino cup', 'Cappuccino').replace('Tulip cup', 'Tulip').replace('Latte mug', 'Latte mug').replace('Iced glass', 'Iced glass')}</text></g>`; });
-  const srx = Math.min(42, 200 / slotN() - 8); slotXs().forEach(x => { s += `<ellipse cx="${x}" cy="${SLOT_Y}" rx="${srx}" ry="10" fill="rgba(0,0,0,.25)"/><ellipse cx="${x}" cy="${SLOT_Y}" rx="${srx}" ry="10" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.5" stroke-dasharray="5 4"/>`; });
+  const srx = Math.min(42, 200 / slotN() - 8); slotXs().forEach(x => { s += `<ellipse cx="${x}" cy="${SLOT_Y}" rx="${srx}" ry="10" fill="${pmSlotFill()}"/><ellipse cx="${x}" cy="${SLOT_Y}" rx="${srx}" ry="10" fill="none" stroke="${pmSlotStroke()}" stroke-width="1.5" stroke-dasharray="5 4"/>`; });
   // drawers: milk, syrups, toppings, extras
   for (const d of DRAWERS) s += `<g data-it="drawer:${d.k}"><rect x="${d.x - 35}" y="478" width="70" height="78" rx="12" fill="#3a2116" stroke="#a87a52" stroke-width="2"/><g transform="translate(${d.x},510) scale(1.5) translate(${-d.x},-510)">${d.icon(d.x, 510)}</g><text class="ilbl" x="${d.x}" y="548" text-anchor="middle">${d.name}</text></g>`;
   for (let i = 0; i < pitcherCount(); i++) s += `<ellipse cx="${restX(i)}" cy="${REST_Y}" rx="22" ry="5" fill="rgba(0,0,0,.3)"/>`;
@@ -596,11 +981,11 @@ function liveGuests() {
   const gx = guestXs(), over = drag && drag.overGuest, n = capacity(), bw = Math.min(84, 392 / n - 4);
   const dec = tier('decor');
   let s = `<rect width="400" height="${GH}" fill="#e7cfaa"/>`;
-  if (dec >= 3) s += `<rect x="40" y="30" width="320" height="30" rx="12" fill="#8a2b3a"/><rect x="40" y="26" width="320" height="10" rx="5" fill="#a33a4c"/>`;
-  if (dec >= 1) s += [10, tier("tipjar") ? 356 : 390].map(x => `<path d="M${x} 0 v8" stroke="#8a6a4a" stroke-width="1.5"/><path d="M${x - 7} 8 h14 l-2 8 h-10z" fill="#c9784a"/>${[-5, -1, 3, 6].map((o, i) => `<path d="M${x + o} 15 q${i % 2 ? 4 : -4} 10 ${i % 2 ? 1 : -2} ${14 + i * 4}" stroke="#4f8a3c" stroke-width="2" fill="none"/>`).join('')}`).join('');
+  if (dec >= 3) s += `<rect x="40" y="32" width="320" height="28" rx="12" fill="url(#pmVelvet)"/><rect x="40" y="26" width="320" height="12" rx="6" fill="#1f7a6b"/>${[90, 150, 210, 270, 330].map(x => `<circle cx="${x}" cy="31" r="1.6" fill="#0f4a41"/>`).join('')}<rect x="38" y="${GH - 9}" width="5" height="4" fill="url(#pmGold)"/><rect x="357" y="${GH - 9}" width="5" height="4" fill="url(#pmGold)"/>`;
+  if (dec >= 1) s += [10, tier("tipjar") ? 356 : 390].map(x => `<path d="M${x} 0 v8" stroke="url(#pmGold)" stroke-width="1.5"/><path d="M${x - 7} 8 h14 l-2 8 h-10z" fill="#c9653f"/><rect x="${x - 7}" y="8" width="14" height="2" fill="url(#pmGold)"/>${[-5, -1, 3, 6].map((o, i) => `<path d="M${x + o} 15 q${i % 2 ? 4 : -4} 10 ${i % 2 ? 1 : -2} ${14 + i * 4}" stroke="#3f9a5a" stroke-width="2.2" stroke-linecap="round" fill="none"/>`).join('')}`).join('');
   s += `<rect y="${GH - 5}" width="400" height="5" fill="#b47c52"/>`;
-  if (tier('pastry')) s += `<rect x="2" y="${GH - 26}" width="30" height="21" rx="3" fill="rgba(220,240,245,.6)" stroke="#8ab"/><circle cx="10" cy="${GH - 10}" r="4" fill="#d9a441"/><circle cx="20" cy="${GH - 10}" r="4" fill="#c9784a"/><path d="M6 ${GH - 19} q5 -5 10 0z" fill="#e0b060"/><path d="M18 ${GH - 19} q5 -5 10 0z" fill="#b87333"/>`;
-  if (tier('tipjar')) { const n = Math.min(6, Math.floor((G.res && G.res.tips || 0) / 4)); s += `<path d="M376 ${GH - 28} h18 v20 q0 3 -3 3 h-12 q-3 0 -3 -3z" fill="rgba(220,240,245,.55)" stroke="#8ab"/>${Array.from({ length: n }, (_, i) => `<ellipse cx="${380 + (i % 3) * 5}" cy="${GH - 10 - Math.floor(i / 3) * 4}" rx="3" ry="1.6" fill="#f2b632" stroke="#b8860b" stroke-width=".5"/>`).join('')}<text x="385" y="${GH - 31}" text-anchor="middle" font-size="7" font-weight="800" fill="#8a6a4a">TIPS</text>`; }
+  if (tier('pastry')) s += `<rect x="1" y="${GH - 7}" width="32" height="3" fill="url(#pmWalnut)"/><path d="M2 ${GH - 7}V${GH - 22}q0-5 5-5h20q5 0 5 5V${GH - 7}z" fill="url(#pmGlass)" stroke="url(#pmChrome)" stroke-width="1.4"/><rect x="3" y="${GH - 16}" width="28" height="1.2" fill="url(#pmChrome)"/><path d="M6 ${GH - 18} q5 -6 10 0z" fill="#e0a14c"/><path d="M18 ${GH - 18} q5 -6 10 0z" fill="#e0a14c"/><circle cx="10" cy="${GH - 10.5}" r="3.4" fill="#7a4a2c"/><circle cx="20" cy="${GH - 10.5}" r="3.4" fill="#e2564a"/><rect x="25" y="${GH - 13}" width="5" height="5" fill="#f2d08a"/>`;
+  if (tier('tipjar')) { const n = Math.min(6, Math.floor((G.res && G.res.tips || 0) / 4)); s += `<path d="M376 ${GH - 28} h18 v20 q0 3 -3 3 h-12 q-3 0 -3 -3z" fill="url(#pmGlass)" stroke="#b9c2c9" stroke-width="1.2"/><rect x="375" y="${GH - 30}" width="20" height="3" rx="1" fill="url(#pmChrome)"/>${Array.from({ length: n }, (_, i) => `<ellipse cx="${380 + (i % 3) * 5}" cy="${GH - 10 - Math.floor(i / 3) * 4}" rx="3" ry="1.6" fill="url(#pmGold)" stroke="#9c6a1c" stroke-width=".5"/>`).join('')}<rect x="378" y="${GH - 24}" width="14" height="7" rx="1.5" fill="#fbf6ec"/><text x="385" y="${GH - 18.6}" text-anchor="middle" font-size="5" font-weight="800" fill="#c74a3d">Grazie</text>`; }
   if (!G.guests.some(g => g.state !== 'leaving')) s += `<text x="200" y="${GH / 2 + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="#8a6a4a">${G.running ? 'Guests line up here' : ''}</text>`;
   const hint = curHint && curHint.show && curHint.to && curHint.to.startsWith('guest:') ? +curHint.to.split(':')[1] : null;
   for (const g of G.guests) {
@@ -658,7 +1043,7 @@ function liveScene() {
   // scale on the drip tray (barista scale, smart scale)
   if (tier('scale')) groupXs().forEach((x, i) => {
     const p = pfAt({ k: 'group', i }), c = cupAt('tray', i), g = p && p.job && p.job.k === 'brew' ? p.job.layer.ml : c && c.drink.shot ? c.drink.shot.yield : 0;
-    s += `<rect x="${x - 19}" y="${TRAY_Y - 3}" width="38" height="7" rx="2" fill="#1f1f22"/><rect x="${x - 15}" y="${TRAY_Y + 4}" width="30" height="11" rx="2" fill="#0d1a14"/><text x="${x}" y="${TRAY_Y + 12.5}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${tier('scale') === 2 ? '#7fe0cf' : '#9ff0c4'}">${g.toFixed(1)}g</text>`;
+    s += pmScale(x, g);
   });
   // portafilters
   for (const p of W.pfs) {
@@ -677,8 +1062,7 @@ function liveScene() {
     if (dj != null) { const [px, py] = pfPos(tp); s += distArt(px + (tier('dist') === 1 ? Math.sin(dj * 40) * 5 : 0), py - 6, tier('dist') === 2 ? dj * 720 : 0); }
     else s += `<g data-it="dist"><rect x="${DIST[0] - 26}" y="${DIST[1] - 46}" width="52" height="64" fill="transparent"/>${picked && picked.it === 'dist' ? `<circle class="pickring" cx="${DIST[0]}" cy="${DIST[1] - 14}" r="22"/>` : ''}${distArt(DIST[0], DIST[1], 0)}</g>`;
   }
-  const tlook = tier('tamper') ? ['#2b2b2e', '<rect x="' + (TAMP[0] - 10) + '" y="' + (ty - 6) + '" width="20" height="5" rx="2" fill="#c8ccd0"/>'] : ['#7a4a24', ''];
-  s += `<g data-it="tamper"><rect x="${TAMP[0] - 24}" y="${ty - 36}" width="48" height="66" fill="transparent"/><rect x="${TAMP[0] - 8}" y="${ty - 28}" width="16" height="28" rx="8" fill="${tlook[0]}"/>${tlook[1]}<rect x="${TAMP[0] - 16}" y="${ty}" width="32" height="9" rx="3" fill="#b8bec4" stroke="#555"/></g>`;
+  s += `<g data-it="tamper"><rect x="${TAMP[0] - 24}" y="${ty - 36}" width="48" height="66" fill="transparent"/>${pmTamper(TAMP[0], ty)}</g>`;
   // the machine: tap to open the bar view
   const readyN = W.cups.filter(c => { const o = orderOf(c); return o && missingParts(o.spec, c.drink).length === 0 && pumpsOk(o.spec, c.drink) && topsOk(o.spec, c.drink); }).length + W.pits.filter(p => p.milk && p.milk.steamed && !p.job).length;
   const busyN = allJobs().length;
@@ -936,10 +1320,7 @@ function trayArt(it, x, y, sc) {
   return '';
 }
 
-function distArt(x, y, spin = 0, sc = 1) {
-  if (tier('dist') === 2) return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-15" y="-16" width="30" height="16" rx="5" fill="#2b2b2e"/><ellipse cy="-16" rx="15" ry="4.5" fill="#c8ccd0"/><path d="M${(-9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16 L${(9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16" stroke="#8a9096" stroke-width="2"/></g>`;
-  return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-7" y="-40" width="14" height="16" rx="4" fill="#7a4a24"/><rect x="-8" y="-25" width="16" height="4" rx="1" fill="#c8ccd0"/>${[-4, -1.3, 1.3, 4].map(o => `<path d="M${o} -21 v20" stroke="#c8ccd0" stroke-width="1.3"/>`).join('')}</g>`;
-}
+function distArt(x, y, spin = 0, sc = 1) { return pmDist(x, y, spin, sc); }
 
 // Touch areas that never overlap a neighbour: the basket plus a bit of handle.
 function pfHit(p, x, y) {
@@ -1621,14 +2002,33 @@ function openShop() {
   openSheet(`<h2>Upgrades</h2><p class="note">You have <b style="color:var(--gold)">${S.coins}</b> coins.</p>
     <div class="tabs">${groups.map(g => `<button data-sg="${g}" class="${g === shopTab ? 'on' : ''}">${g}</button>`).join('')}</div>
     <div class="list">${GEAR.filter(g => g.group === shopTab).map(g => { const t = tier(g.id), cur = g.tiers[t], nx = g.tiers[t + 1];
-      return `<div class="card"><b>${g.name}</b>${nx ? `<button class="buy" data-buy="${g.id}" ${S.coins < nx.cost ? 'disabled' : ''}>${nx.cost} coins</button>` : '<span class="pill">Maxed</span>'}
-        <div class="sub">Now: ${cur.name}${cur.text ? '. ' + cur.text : ''}${nx ? `<br>Next: <b style="color:var(--cream)">${nx.name}</b>. ${nx.text}` : ''}</div></div>`; }).join('')}</div>`, false);
+      const L = GA_LOOK[g.id], show = nx ? t + 1 : t;
+      return `<div class="card gaCard"><button class="gaThumb" data-look="${g.id}" aria-label="See ${L[show][0]} big">${gaPic(g.id, show)}<span class="gaZoom">${nx ? 'Next' : 'Yours'} · tap to see</span></button>
+        <div class="gaInfo"><b>${g.name}</b>${nx ? `<button class="buy" data-buy="${g.id}" ${S.coins < nx.cost ? 'disabled' : ''}>${nx.cost} coins</button>` : '<span class="pill">Maxed</span>'}
+        <div class="sub">Now: <b style="color:var(--cream)">${L[t][0]}</b> · ${cur.name}${cur.text ? '. ' + cur.text : ''}${nx ? `<br>Next: <b style="color:var(--cream)">${L[t + 1][0]}</b> · ${nx.name}. ${nx.text}` : ''}</div></div></div>`; }).join('')}</div>`, false);
+  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => openGearLook(b.dataset.look));
   document.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { shopTab = b.dataset.sg; openShop(); });
   document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
     const g = GEAR_BY[b.dataset.buy], nx = g.tiers[tier(g.id) + 1]; if (!nx || S.coins < nx.cost) return;
     S.coins -= nx.cost; S.gear[g.id] = tier(g.id) + 1; save(); SFX.play('coin'); toast(`Installed: ${nx.name}`, 'good');
     updateTop(); resetWorld(); renderScene(); openShop();
   });
+}
+// one piece of gear, big: the next look (or yours when maxed), what it does and what you gain
+function openGearLook(id, show) {
+  const g = GEAR_BY[id], t = tier(id), n = g.tiers.length, k = show == null ? Math.min(t + 1, n - 1) : show, T = g.tiers[k], L = GA_LOOK[id];
+  const own = k <= t, canBuy = k === t + 1 && S.coins >= T.cost;
+  openSheet(`<div class="gaBig">${gaPic(id, k, true)}</div>
+    <h2>${L[k][0]}</h2><p class="note">${g.name} · ${T.name} · look ${k + 1} of ${n}</p>
+    <div class="gaTags">${T.cost ? `<span class="gaCost">${T.cost} coins</span>` : '<span class="gaCost start">Starter</span>'}${L[k][1].map(x => `<span class="gaTag">${x}</span>`).join('')}</div>
+    <p>${T.text}</p>
+    ${k > 0 ? `<p class="note">Before this: ${L[k - 1][0]} (${L[k - 1][1].join(', ')})</p>` : ''}
+    <p class="note">${own ? (k === t ? 'You have this one.' : 'You already have a better one.') : k === t + 1 ? (canBuy ? 'You can buy this now.' : `You need ${T.cost - S.coins} more coins.`) : 'Buy the looks before it first.'}</p>
+    <div class="gaDots">${g.tiers.map((_, j) => `<button data-gl="${j}" class="${j === k ? 'on' : ''}${j <= t ? ' own' : ''}" aria-label="Look ${j + 1}">${j + 1}</button>`).join('')}</div>
+    <div class="pair">${k === t + 1 ? `<button class="big" id="gaBuy" ${canBuy ? '' : 'disabled'}>Buy for ${T.cost} coins</button>` : ''}<button class="big warm" id="gaBack">Back to upgrades</button></div>`, false);
+  document.querySelectorAll('[data-gl]').forEach(b => b.onclick = () => openGearLook(id, +b.dataset.gl));
+  $('gaBack').onclick = () => openShop();
+  const buy = $('gaBuy'); if (buy) buy.onclick = () => { if (S.coins < T.cost || tier(id) !== k - 1) return; S.coins -= T.cost; S.gear[id] = k; save(); SFX.play('coin'); toast(`Installed: ${L[k][0]}`, 'good'); updateTop(); resetWorld(); renderScene(); openGearLook(id, k); };
 }
 let resetArmed = false;
 function openSettings() {
@@ -2040,10 +2440,12 @@ function artDraw() {
       x.restore();
     }
     x.save(); x.translate(tx, ty); x.rotate(0.15); x.scale(1.25, 1.25); x.globalAlpha = a.pour ? (a.ph === 'base' ? 0.95 : 0.7) : 0.45;
-    const pg = x.createLinearGradient(8 * k, 0, 52 * k, 0); pg.addColorStop(0, '#f4f7f9'); pg.addColorStop(0.5, '#c9d1d6'); pg.addColorStop(1, '#9aa4ab');
-    x.fillStyle = pg; x.strokeStyle = '#7d878e'; x.lineWidth = 1.5;
+    const pt = tier('pitcher'), PC = [['#f4f7f9', '#c9d1d6', '#9aa4ab', '#7d878e'], ['#55545c', '#2b2a30', '#141317', '#0d0c10'], ['#f2b493', '#c97a53', '#8a4529', '#6e3820']][pt];
+    const pg = x.createLinearGradient(8 * k, 0, 52 * k, 0); pg.addColorStop(0, PC[0]); pg.addColorStop(0.5, PC[1]); pg.addColorStop(1, PC[2]);
+    x.fillStyle = pg; x.strokeStyle = PC[3]; x.lineWidth = 1.5;
     x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(10 * k, 2 * k, 14 * k, 10 * k); x.lineTo(46 * k, 10 * k); x.lineTo(50 * k, 62 * k); x.quadraticCurveTo(32 * k, 68 * k, 12 * k, 62 * k); x.lineTo(14 * k, 18 * k); x.quadraticCurveTo(6 * k, 8 * k, 0, 0); x.closePath(); x.fill(); x.stroke();
-    x.beginPath(); x.moveTo(46 * k, 20 * k); x.quadraticCurveTo(64 * k, 24 * k, 60 * k, 44 * k); x.quadraticCurveTo(56 * k, 52 * k, 49 * k, 50 * k); x.lineWidth = 5 * k; x.strokeStyle = '#9aa4ab'; x.stroke();
+    x.beginPath(); x.moveTo(46 * k, 20 * k); x.quadraticCurveTo(64 * k, 24 * k, 60 * k, 44 * k); x.quadraticCurveTo(56 * k, 52 * k, 49 * k, 50 * k); x.lineWidth = 5 * k; x.strokeStyle = PC[2]; x.stroke();
+    if (pt) { x.fillStyle = pt === 2 ? '#5a2a14' : '#e8d8c0'; x.font = `800 ${Math.round(7 * k)}px sans-serif`; x.fillText('CIGNETTA', 17 * k, 40 * k); }
     x.restore(); x.globalAlpha = 1;
     x.fillStyle = 'rgba(42,163,146,0.9)'; x.beginPath(); x.arc(sx, sy, 4 * k + 2, 0, 7); x.fill();
   }
@@ -2444,6 +2846,17 @@ function bragDecode(code) {
 const bragLink = b => BC_GET + '?c=' + bragCode(b);
 let bragLogo = null;
 function bragLogoImg() { if (!bragLogo && typeof Image !== 'undefined') { bragLogo = new Image(); bragLogo.src = 'icons/icon-512.png'; } return bragLogo; }
+// pictures of the player's own gear for the card (machine, grinder, pitcher), loaded once per tier
+const bragGearPics = {};
+const BRAG_GEAR = ['machine', 'grinder', 'pitcher'];
+function bragGearImg(id, onload) {
+  const t = tier(id), key = id + t; if (bragGearPics[key]) return bragGearPics[key];
+  if (typeof Image === 'undefined' || typeof GA === 'undefined') return null;
+  const defs = GA_DEFS.match(/<defs>[\s\S]*<\/defs>/)[0];
+  const svg = GA[id](t).replace('<svg viewBox="0 0 240 180" role="img">', `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 240 180" color="#3a2116">${defs}`);
+  const im = new Image(); im.onload = () => onload && onload(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); bragGearPics[key] = im; return im;
+}
+function bragStar(x, cx, cy, r) { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, rr = i % 2 ? r * 0.3 : r; x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } x.closePath(); x.fill(); }
 function bragRR(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
 const BRAG_STD = { heart: { kind: 'heart', size: 0.56 }, tulip: { kind: 'tulip', size: 0.55, layers: 3 }, rosetta: { kind: 'rosetta', size: 0.42, leaves: 11 } };
 function bragCup(x, cx, cy, R, k, b) {
@@ -2479,19 +2892,34 @@ function bragCard(b, story) {
   x.fillStyle = '#ffc44d'; x.font = F(800, story ? 46 : 38); x.fillText('★ ' + b.rep.toFixed(1), 70 + rw + 24, y + (story ? 6 : 4));
   // stats grid
   const stats = [[b.served, 'drinks served'], [b.five, 'five-star drinks'], [bragAtLeast(b.streak, 'streak'), 'best 5★ streak'], [b.combo ? '×' + b.combo : '–', 'best combo'], [bragAtLeast(b.shots, 'shots'), 'perfect shots'], [bragAtLeast(b.quests, 'quests'), 'quests done']];
-  y += story ? 90 : 52; const cols = 3, gw = (W - 140 - 2 * 24) / cols, gh = story ? 170 : 112;
+  y += story ? 70 : 52; const cols = 3, gw = (W - 140 - 2 * 24) / cols, gh = story ? 132 : 112;
   stats.forEach(([v, l], i) => { const gx = 70 + (i % cols) * (gw + 24), gy = y + Math.floor(i / cols) * (gh + 22);
     x.fillStyle = 'rgba(255,246,230,0.07)'; bragRR(x, gx, gy, gw, gh, 26); x.fill(); x.strokeStyle = 'rgba(242,194,138,0.25)'; x.lineWidth = 2; x.stroke();
-    x.fillStyle = '#fff6e6'; x.font = F(800, story ? 72 : 50); x.fillText(String(v), gx + 26, gy + (story ? 92 : 62)); x.fillStyle = '#c9b39a'; x.font = B(700, story ? 28 : 24); x.fillText(l, gx + 26, gy + gh - (story ? 30 : 22)); });
+    x.fillStyle = '#fff6e6'; x.font = F(800, story ? 62 : 50); x.fillText(String(v), gx + 26, gy + (story ? 68 : 62)); x.fillStyle = '#c9b39a'; x.font = B(700, story ? 28 : 24); x.fillText(l, gx + 26, gy + gh - (story ? 20 : 22)); });
   y += 2 * gh + 22 + (story ? 80 : 40);
   // latte art
   x.fillStyle = '#f2c28a'; x.font = B(800, story ? 32 : 26); x.fillText(BRAG_ARTS.some(k => b.art[k]) || !S.stats.bestArt ? 'BEST LATTE ART' : `BEST LATTE ART · BEST POUR ${Math.round(S.stats.bestArt * 100)}%`, 70, y); y += story ? 40 : 20;
-  const R = story ? 106 : 64, cw = (W - 140) / 3;
+  const R = story ? 84 : 64, cw = (W - 140) / 3;
   BRAG_ARTS.forEach((k, i) => { const cx = 70 + cw * i + cw / 2 + R * 0.12, cy = y + R * 1.35; bragCup(x, cx, cy, R, k, b);
     x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, story ? 42 : 32); x.font = F(800, story ? 42 : 30); x.fillText(b.art[k] ? `${LATTE_ART[k].name} ${b.art[k]}%` : LATTE_ART[k].name, cx - R * 0.12, cy + R * 1.28 + (story ? 58 : 38));
     if (!b.art[k]) { x.fillStyle = 'rgba(242,194,138,0.85)'; x.font = F(700, story ? 26 : 19); x.fillText('Not poured yet', cx - R * 0.12, cy + R * 1.28 + (story ? 92 : 60)); }
     x.textAlign = 'left'; });
   y += R * 2.7 + (story ? 100 : 70) + (BRAG_ARTS.every(k => b.art[k]) ? 0 : (story ? 30 : 22));
+  // my bar: the player's own gear, with a shine on upgraded pieces (story card)
+  if (story) {
+    y += 12; x.fillStyle = '#f2c28a'; x.font = B(800, 32); x.fillText('MY BAR', 70, y); y += 20;
+    const tw = (W - 140 - 2 * 24) / 3, th = Math.max(130, Math.min(tw * 0.62, H - 225 - y - 60 - 84));
+    BRAG_GEAR.forEach((id, i) => { const gx = 70 + i * (tw + 24), t = tier(id), n = GEAR_BY[id].tiers.length, im = bragGearImg(id);
+      const pg = x.createLinearGradient(0, y, 0, y + th); pg.addColorStop(0, '#f6f0e6'); pg.addColorStop(1, '#e3d7c4'); x.fillStyle = pg; bragRR(x, gx, y, tw, th, 22); x.fill();
+      x.save(); bragRR(x, gx, y, tw, th, 22); x.clip();
+      if (im && im.complete && im.naturalWidth) { const ih = th * 1.12, iw = ih / 0.75; x.drawImage(im, gx + (tw - iw) / 2, y - th * 0.08, iw, ih); }
+      if (t > 0) { const sg = x.createLinearGradient(gx, y, gx + tw, y + th); sg.addColorStop(0.35, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, `rgba(255,250,225,${t === n - 1 ? 0.55 : 0.32})`); sg.addColorStop(0.65, 'rgba(255,255,255,0)'); x.fillStyle = sg; x.fillRect(gx, y, tw, th); }
+      x.restore();
+      if (t === n - 1 && t > 0) { x.fillStyle = '#fffbe8'; bragStar(x, gx + tw - 30, y + 28, 14); bragStar(x, gx + 34, y + th - 34, 10); bragStar(x, gx + tw * 0.6, y + 18, 8);
+        x.font = B(800, 20); const lw = x.measureText('TOP TIER').width + 22; const lg2 = x.createLinearGradient(0, y + 10, 0, y + 40); lg2.addColorStop(0, '#ffe08a'); lg2.addColorStop(1, '#c98a2b'); x.fillStyle = lg2; bragRR(x, gx + 12, y + 12, lw, 30, 15); x.fill(); x.fillStyle = '#3a2116'; x.fillText('TOP TIER', gx + 23, y + 34); }
+      x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, 30); x.fillText(GA_LOOK[id][t][0], gx + tw / 2, y + th + 40); x.textAlign = 'left'; });
+    y += th + 76;
+  }
   // badges
   if (story || H - y > 150) {
     x.font = B(800, story ? 32 : 26); let bx = 70, by = y; const ph = story ? 62 : 50;
@@ -2525,6 +2953,7 @@ function openBrag(fmt) {
     ${BRAG_ARTS.some(k => b.art[k]) ? '' : '<p class="note">Your old save kept your best pour score but not which art it was. Pour a heart, tulip and rosetta in Practice latte art to put your best ones on the card.</p>'}${(S.stats.est && Object.keys(S.stats.est).length) ? '<p class="note">A + means at least: those numbers come from what your older save kept, and they keep counting up from here.</p>' : ''}<h3>Badges</h3><div class="bragBadges">${bragBadges(b).map(t => `<span>${bragEsc(t)}</span>`).join('')}</div>`, false);
   const draw = () => { const c = bragCard(bragStats(), story); try { $('bragImg').src = c.toDataURL('image/png'); } catch (e) {} return c; };
   let cv = draw(); const lg = bragLogoImg(); if (lg && !lg.complete) lg.onload = () => { if ($('bragImg')) cv = draw(); };
+  if (story) BRAG_GEAR.forEach(id => { const im = bragGearImg(id, () => { if ($('bragImg')) cv = draw(); }); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if ($('bragImg')) cv = draw(); });
   let bragT = 0;
   const bragSetName = redraw => { const v = $('bragName').value.trim().slice(0, 24); if (v !== (S.settings.name || '')) { S.settings.name = v; save(); bcStatsSync(); } if (redraw) cv = draw(); };

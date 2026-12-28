@@ -302,3 +302,38 @@ canvas#artCv{width:100%;max-width:300px;aspect-ratio:1;touch-action:none;display
 body.devBuild::after{content:"DEV";position:fixed;left:6px;bottom:6px;z-index:9999;background:#c0392b;color:#fff;font:800 11px system-ui;padding:2px 6px;border-radius:6px;pointer-events:none;opacity:.85}
 .bcUpd{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:9998;background:#2a9d8f;color:#fff;border:0;border-radius:999px;padding:12px 20px;font:800 15px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 .setrow.wide{display:flex;justify-content:space-between;gap:12px}.setrow.wide span{flex:1}
+/* premium gear (build 54): light sweep and sparkles on upgraded gear */
+.pmSweep{animation:pmSweep 4.5s ease-in-out infinite;will-change:transform}
+.pmSweep2{animation-duration:3.2s}
+@keyframes pmSweep{0%,55%{translate:0 0}100%{translate:var(--w) 0}}
+.pmTw{animation:pmTw 2.4s ease-in-out infinite;opacity:0;transform-box:view-box}
+@keyframes pmTw{0%,100%{opacity:0;scale:.3}50%{opacity:1;scale:1}}
+@media(prefers-reduced-motion:reduce){.pmSweep{animation:none;opacity:0}.pmTw{animation:none;opacity:.8}}
+/* shop pictures and the big gear view (build 54) */
+.card.gaCard{grid-template-columns:96px minmax(0,1fr);align-items:start;gap:10px}
+.gaInfo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.gaInfo .sub{grid-column:1/-1}
+.gaThumb{all:unset;cursor:pointer;display:block;border-radius:12px;overflow:hidden;position:relative}
+.gaThumb:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.gaZoom{display:block;font-size:11px;font-weight:800;text-align:center;background:rgba(0,0,0,.35);color:var(--cream);padding:2px 0}
+.gaPic{position:relative;background:linear-gradient(#f6f0e6,#e3d7c4);color:#3a2116;overflow:hidden}
+.gaPic svg{display:block;width:100%;height:auto}
+.gaPic.big{border-radius:18px}
+.gaBig{margin:-4px 0 10px}
+.gaTop{position:absolute;top:5px;left:5px;z-index:2;font:800 10px/1 var(--font);background:linear-gradient(#ffe08a,#c98a2b);color:#3a2116;border-radius:999px;padding:3px 6px}
+.gaPic.big .gaTop{font-size:13px;padding:5px 9px;top:10px;left:10px}
+.gaSh1::after,.gaSh2::after{content:'';position:absolute;inset:-20% -60%;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%);transform:translateX(-70%);animation:gaSweep 4.5s ease-in-out infinite;pointer-events:none}
+.gaSh2::after{background:linear-gradient(105deg,transparent 38%,rgba(255,250,225,.85) 50%,transparent 62%);animation-duration:3.2s}
+@keyframes gaSweep{0%,55%{transform:translateX(-70%)}100%{transform:translateX(70%)}}
+.gaSp{position:absolute;width:12px;height:12px;opacity:0;animation:gaTw 2.4s ease-in-out infinite;pointer-events:none;background:#fff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
+.gaPic.big .gaSp{width:16px;height:16px}
+@keyframes gaTw{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
+.gaTags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.gaTag{font-size:13px;font-weight:800;border-radius:999px;padding:3px 10px;background:rgba(42,163,146,.22);color:#8ff0dc}
+.gaCost{font-size:13px;font-weight:800;border-radius:999px;padding:3px 10px;background:rgba(242,182,50,.2);color:#ffd56b}
+.gaCost.start{background:rgba(247,239,226,.1);color:var(--muted)}
+.gaDots{display:flex;gap:8px;margin:10px 0 14px}
+.gaDots button{width:44px;height:44px;border-radius:50%;background:var(--panel2);color:var(--cream);font:800 16px/1 var(--display);border:2px solid transparent}
+.gaDots button.own{border-color:var(--teal)}
+.gaDots button.on{background:var(--gold);color:#3a2116}
+@media(prefers-reduced-motion:reduce){.gaSh1::after,.gaSh2::after,.gaSp{animation:none}.gaSp{opacity:.8}}

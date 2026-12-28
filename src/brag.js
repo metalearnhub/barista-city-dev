@@ -37,6 +37,17 @@ function bragDecode(code) {
 const bragLink = b => BC_GET + '?c=' + bragCode(b);
 let bragLogo = null;
 function bragLogoImg() { if (!bragLogo && typeof Image !== 'undefined') { bragLogo = new Image(); bragLogo.src = 'icons/icon-512.png'; } return bragLogo; }
+// pictures of the player's own gear for the card (machine, grinder, pitcher), loaded once per tier
+const bragGearPics = {};
+const BRAG_GEAR = ['machine', 'grinder', 'pitcher'];
+function bragGearImg(id, onload) {
+  const t = tier(id), key = id + t; if (bragGearPics[key]) return bragGearPics[key];
+  if (typeof Image === 'undefined' || typeof GA === 'undefined') return null;
+  const defs = GA_DEFS.match(/<defs>[\s\S]*<\/defs>/)[0];
+  const svg = GA[id](t).replace('<svg viewBox="0 0 240 180" role="img">', `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 240 180" color="#3a2116">${defs}`);
+  const im = new Image(); im.onload = () => onload && onload(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); bragGearPics[key] = im; return im;
+}
+function bragStar(x, cx, cy, r) { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, rr = i % 2 ? r * 0.3 : r; x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } x.closePath(); x.fill(); }
 function bragRR(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
 const BRAG_STD = { heart: { kind: 'heart', size: 0.56 }, tulip: { kind: 'tulip', size: 0.55, layers: 3 }, rosetta: { kind: 'rosetta', size: 0.42, leaves: 11 } };
 function bragCup(x, cx, cy, R, k, b) {
@@ -72,19 +83,34 @@ function bragCard(b, story) {
   x.fillStyle = '#ffc44d'; x.font = F(800, story ? 46 : 38); x.fillText('★ ' + b.rep.toFixed(1), 70 + rw + 24, y + (story ? 6 : 4));
   // stats grid
   const stats = [[b.served, 'drinks served'], [b.five, 'five-star drinks'], [bragAtLeast(b.streak, 'streak'), 'best 5★ streak'], [b.combo ? '×' + b.combo : '–', 'best combo'], [bragAtLeast(b.shots, 'shots'), 'perfect shots'], [bragAtLeast(b.quests, 'quests'), 'quests done']];
-  y += story ? 90 : 52; const cols = 3, gw = (W - 140 - 2 * 24) / cols, gh = story ? 170 : 112;
+  y += story ? 70 : 52; const cols = 3, gw = (W - 140 - 2 * 24) / cols, gh = story ? 132 : 112;
   stats.forEach(([v, l], i) => { const gx = 70 + (i % cols) * (gw + 24), gy = y + Math.floor(i / cols) * (gh + 22);
     x.fillStyle = 'rgba(255,246,230,0.07)'; bragRR(x, gx, gy, gw, gh, 26); x.fill(); x.strokeStyle = 'rgba(242,194,138,0.25)'; x.lineWidth = 2; x.stroke();
-    x.fillStyle = '#fff6e6'; x.font = F(800, story ? 72 : 50); x.fillText(String(v), gx + 26, gy + (story ? 92 : 62)); x.fillStyle = '#c9b39a'; x.font = B(700, story ? 28 : 24); x.fillText(l, gx + 26, gy + gh - (story ? 30 : 22)); });
+    x.fillStyle = '#fff6e6'; x.font = F(800, story ? 62 : 50); x.fillText(String(v), gx + 26, gy + (story ? 68 : 62)); x.fillStyle = '#c9b39a'; x.font = B(700, story ? 28 : 24); x.fillText(l, gx + 26, gy + gh - (story ? 20 : 22)); });
   y += 2 * gh + 22 + (story ? 80 : 40);
   // latte art
   x.fillStyle = '#f2c28a'; x.font = B(800, story ? 32 : 26); x.fillText(BRAG_ARTS.some(k => b.art[k]) || !S.stats.bestArt ? 'BEST LATTE ART' : `BEST LATTE ART · BEST POUR ${Math.round(S.stats.bestArt * 100)}%`, 70, y); y += story ? 40 : 20;
-  const R = story ? 106 : 64, cw = (W - 140) / 3;
+  const R = story ? 84 : 64, cw = (W - 140) / 3;
   BRAG_ARTS.forEach((k, i) => { const cx = 70 + cw * i + cw / 2 + R * 0.12, cy = y + R * 1.35; bragCup(x, cx, cy, R, k, b);
     x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, story ? 42 : 32); x.font = F(800, story ? 42 : 30); x.fillText(b.art[k] ? `${LATTE_ART[k].name} ${b.art[k]}%` : LATTE_ART[k].name, cx - R * 0.12, cy + R * 1.28 + (story ? 58 : 38));
     if (!b.art[k]) { x.fillStyle = 'rgba(242,194,138,0.85)'; x.font = F(700, story ? 26 : 19); x.fillText('Not poured yet', cx - R * 0.12, cy + R * 1.28 + (story ? 92 : 60)); }
     x.textAlign = 'left'; });
   y += R * 2.7 + (story ? 100 : 70) + (BRAG_ARTS.every(k => b.art[k]) ? 0 : (story ? 30 : 22));
+  // my bar: the player's own gear, with a shine on upgraded pieces (story card)
+  if (story) {
+    y += 12; x.fillStyle = '#f2c28a'; x.font = B(800, 32); x.fillText('MY BAR', 70, y); y += 20;
+    const tw = (W - 140 - 2 * 24) / 3, th = Math.max(130, Math.min(tw * 0.62, H - 225 - y - 60 - 84));
+    BRAG_GEAR.forEach((id, i) => { const gx = 70 + i * (tw + 24), t = tier(id), n = GEAR_BY[id].tiers.length, im = bragGearImg(id);
+      const pg = x.createLinearGradient(0, y, 0, y + th); pg.addColorStop(0, '#f6f0e6'); pg.addColorStop(1, '#e3d7c4'); x.fillStyle = pg; bragRR(x, gx, y, tw, th, 22); x.fill();
+      x.save(); bragRR(x, gx, y, tw, th, 22); x.clip();
+      if (im && im.complete && im.naturalWidth) { const ih = th * 1.12, iw = ih / 0.75; x.drawImage(im, gx + (tw - iw) / 2, y - th * 0.08, iw, ih); }
+      if (t > 0) { const sg = x.createLinearGradient(gx, y, gx + tw, y + th); sg.addColorStop(0.35, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, `rgba(255,250,225,${t === n - 1 ? 0.55 : 0.32})`); sg.addColorStop(0.65, 'rgba(255,255,255,0)'); x.fillStyle = sg; x.fillRect(gx, y, tw, th); }
+      x.restore();
+      if (t === n - 1 && t > 0) { x.fillStyle = '#fffbe8'; bragStar(x, gx + tw - 30, y + 28, 14); bragStar(x, gx + 34, y + th - 34, 10); bragStar(x, gx + tw * 0.6, y + 18, 8);
+        x.font = B(800, 20); const lw = x.measureText('TOP TIER').width + 22; const lg2 = x.createLinearGradient(0, y + 10, 0, y + 40); lg2.addColorStop(0, '#ffe08a'); lg2.addColorStop(1, '#c98a2b'); x.fillStyle = lg2; bragRR(x, gx + 12, y + 12, lw, 30, 15); x.fill(); x.fillStyle = '#3a2116'; x.fillText('TOP TIER', gx + 23, y + 34); }
+      x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, 30); x.fillText(GA_LOOK[id][t][0], gx + tw / 2, y + th + 40); x.textAlign = 'left'; });
+    y += th + 76;
+  }
   // badges
   if (story || H - y > 150) {
     x.font = B(800, story ? 32 : 26); let bx = 70, by = y; const ph = story ? 62 : 50;
@@ -118,6 +144,7 @@ function openBrag(fmt) {
     ${BRAG_ARTS.some(k => b.art[k]) ? '' : '<p class="note">Your old save kept your best pour score but not which art it was. Pour a heart, tulip and rosetta in Practice latte art to put your best ones on the card.</p>'}${(S.stats.est && Object.keys(S.stats.est).length) ? '<p class="note">A + means at least: those numbers come from what your older save kept, and they keep counting up from here.</p>' : ''}<h3>Badges</h3><div class="bragBadges">${bragBadges(b).map(t => `<span>${bragEsc(t)}</span>`).join('')}</div>`, false);
   const draw = () => { const c = bragCard(bragStats(), story); try { $('bragImg').src = c.toDataURL('image/png'); } catch (e) {} return c; };
   let cv = draw(); const lg = bragLogoImg(); if (lg && !lg.complete) lg.onload = () => { if ($('bragImg')) cv = draw(); };
+  if (story) BRAG_GEAR.forEach(id => { const im = bragGearImg(id, () => { if ($('bragImg')) cv = draw(); }); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if ($('bragImg')) cv = draw(); });
   let bragT = 0;
   const bragSetName = redraw => { const v = $('bragName').value.trim().slice(0, 24); if (v !== (S.settings.name || '')) { S.settings.name = v; save(); bcStatsSync(); } if (redraw) cv = draw(); };
