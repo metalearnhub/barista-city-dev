@@ -157,10 +157,10 @@ function jnGo(go) {
 function jnBoard() {
   const s = jnCur(), ms = s.m.map(jnMis), allClaimed = ms.every(mm => S.jn.claimed[mm.id]), cleared = S.jn.cleared.includes(s.n);
   const claimed = ms.filter(mm => S.jn.claimed[mm.id]).length;
-  const catchup = S.jn.catchup > 0 ? `<div class="jnCatch"><span class="jnIc big">${JN_ICON.chest()}</span><span><b>Welcome to the Barista Journey</b><small>You've already cleared ${S.jn.cleared.length} stage${S.jn.cleared.length === 1 ? '' : 's'}. Here's a catch-up chest.</small></span><button class="jnClaim" id="jnCatch">Open · ${S.jn.catchup}</button></div>` : '';
+  const catchup = S.jn.catchup > 0 ? `<div class="jnCatch"><span class="jnIc lg">${JN_ICON.chest()}</span><span><b>Welcome to the Barista Journey</b><small>You've already cleared ${S.jn.cleared.length} stage${S.jn.cleared.length === 1 ? '' : 's'}. Here's a catch-up chest.</small></span><button class="jnClaim" id="jnCatch">Open · ${S.jn.catchup}</button></div>` : '';
   if (cleared) return `${catchup}<div class="jnBoard"><div class="jnHd"><div><span class="k">THE BARISTA JOURNEY</span><h3>All ${JN.length} stages cleared</h3></div><button class="jnMapB" id="jnMap">Map</button></div><p class="note">You're a Coffee legend. Keep pouring for the top of the leaderboard.</p></div>`;
   return `${catchup}<div class="jnBoard"><div class="jnHd"><div><span class="k">STAGE ${s.n} OF ${JN.length}</span><h3>${s.name}</h3></div><button class="jnMapB" id="jnMap">Map</button></div>
-    <span class="jnBar gold big"><i style="width:${(claimed + (jnGateOk(s) ? 1 : 0)) / (ms.length + 1) * 100}%"></i></span>
+    <span class="jnBar gold thick"><i style="width:${(claimed + (jnGateOk(s) ? 1 : 0)) / (ms.length + 1) * 100}%"></i></span>
     <div class="jnList">${ms.map(mm => jnRow(mm)).join('')}${jnGateRow(s)}</div>
     ${allClaimed && jnGateOk(s) ? `<button class="big jnChestB" id="jnChest">Open the stage chest · ${s.chest} coins</button>` : jnUnlocks(s, `Next at level ${s.lv} · stage chest ${s.chest} coins`)}</div>`;
 }
