@@ -19,13 +19,13 @@ S.settings = Object.assign(fresh().settings, S.settings || {});
 S.stats = Object.assign(fresh().stats, S.stats || {});
 if (!S.settings.mode) S.settings.mode = S.settings.coach === false ? 'pro' : 'easy';
 // One-time fill for saves made before the Brag stats existed: only what the old save proves, marked as "at least".
-if (!S.stats.backfill && S.stats.served > 0 && S.stats.bestStreak === undefined) {
+if (!S.stats.backfill && S.stats.served > 0 && ['bestStreak', 'perfectShots', 'quests', 'cleanShifts'].some(k => S.stats[k] === undefined)) {
   const st = S.stats, est = {}, qs = S.quests || [];
-  const sq = qs.find(q => q && q.kind === 'shot'); if (sq && sq.prog > 0) { st.perfectShots = Math.max(st.perfectShots || 0, sq.prog); est.shots = 1; }
-  if (st.five > 0) { const f = Math.ceil(st.five / (st.served - st.five + 1)); if (f > 0) { st.bestStreak = f; est.streak = f; } }
+  const sq = qs.find(q => q && q.kind === 'shot'); if (sq && sq.prog > (st.perfectShots || 0)) { st.perfectShots = Math.max(st.perfectShots || 0, sq.prog); est.shots = 1; }
+  if (st.five > 0) { const f = Math.ceil(st.five / (st.served - st.five + 1)); if (f > (st.bestStreak || 0)) { st.bestStreak = f; est.streak = f; } }
   const later = qs.filter(q => q && (q.kind === 'art' || q.kind === 'plant' || q.kind === 'milk' || (q.kind === 'coins' && q.need > 70) || (q.kind === 'drink' && q.need > 2))).length;
-  if (later) { st.quests = Math.max(st.quests || 0, later); est.quests = 1; }
-  if (st.shifts > st.walkouts) { st.cleanShifts = Math.max(st.cleanShifts || 0, st.shifts - st.walkouts); est.clean = 1; }
+  if (later > (st.quests || 0)) { st.quests = Math.max(st.quests || 0, later); est.quests = 1; }
+  if (st.shifts - st.walkouts > (st.cleanShifts || 0)) { st.cleanShifts = Math.max(st.cleanShifts || 0, st.shifts - st.walkouts); est.clean = 1; }
   st.est = est; st.backfill = new Date().toISOString().slice(0, 10);
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
 }
