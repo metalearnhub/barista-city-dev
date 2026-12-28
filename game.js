@@ -1207,6 +1207,7 @@ function serveCup(c, g) {
     S.stats.streak5 = ev.stars === 5 ? (S.stats.streak5 || 0) + 1 : 0; S.stats.bestStreak = Math.max(S.stats.bestStreak || 0, S.stats.streak5);
     if (combo >= 2) S.stats.bestCombo = Math.max(S.stats.bestCombo || 0, combo);
     if (g.shotScore >= 0.9) S.stats.perfectShots = (S.stats.perfectShots || 0) + 1; S.stats.drinks[g.spec.id] = (S.stats.drinks[g.spec.id] || 0) + 1;
+    if (g.shotScore >= 0.9) R.perfShots = (R.perfShots || 0) + 1; if (g.milkScore >= 0.9) R.perfMilks = (R.perfMilks || 0) + 1; if (R.drinks) R.drinks[g.spec.id] = (R.drinks[g.spec.id] || 0) + 1;
     if (c.drink.art) S.stats.bestArt = Math.max(S.stats.bestArt, c.drink.art.score);
     questEvent('drink', g.spec.id); if (ev.stars === 5) questEvent('five');
     if (g.shotScore >= 0.9) questEvent('shot'); if (g.milkScore >= 0.9) questEvent('milk');
@@ -1377,7 +1378,7 @@ function startShift() {
   if (!S.tutDone) { startTutorial(); return; }
   resetWorld();
   Object.assign(G, { running: true, practice: false, tutorial: false, t: 0, dur: 200 + Math.min(S.lvl, 20) * 6, spawnIn: 1, guests: [], focusId: null, ended: false, floats: [], combo: 0, lastServe: -99,
-    res: { served: 0, walkouts: 0, stars: [], coins: 0, tips: 0, points: 0, xp: 0, rush: 0, quests: 0, combos: 0, lvl0: S.lvl } });
+    res: { served: 0, walkouts: 0, stars: [], coins: 0, tips: 0, points: 0, xp: 0, rush: 0, quests: 0, combos: 0, lvl0: S.lvl, perfShots: 0, perfMilks: 0, drinks: {}, arts: [], t0: Date.now() } });
   renderAll(); toast('Café is open!', 'good');
 }
 function startPractice(id) {
@@ -1395,7 +1396,9 @@ function endShift() {
   S.stats.shifts++; S.stats.bestShift = Math.max(S.stats.bestShift, R.points); if (R.walkouts === 0 && R.served > 0) S.stats.cleanShifts = (S.stats.cleanShifts || 0) + 1;
   const grade = R.served === 0 ? 'D' : avg >= 4.6 && R.walkouts === 0 ? 'S' : avg >= 4 && R.walkouts <= 1 ? 'A' : avg >= 3.2 ? 'B' : avg >= 2.4 ? 'C' : 'D';
   if (grade === 'S') S.coins += 40;
+  const secs = R.t0 ? (Date.now() - R.t0) / 1000 : 0; S.stats.playSec = (S.stats.playSec || 0) + Math.min(secs, 3 * 3600);
   save(); updateTop(); renderAll();
+  try { bcStatsShift(R, grade, avg, secs); } catch (e) {}
   openSheet(`<h2>Shift complete</h2><div class="grade">${grade}</div>
     <p class="note" style="text-align:center">${grade === 'S' ? 'Flawless service. +40 coin bonus.' : grade === 'A' ? 'A great shift.' : grade === 'B' ? 'Solid work. Watch the details.' : 'Tough shift. Start the machines early and keep them busy.'}</p>
     <div class="res"><div><b>${R.served}</b><span>guests served</span></div><div><b>${R.walkouts}</b><span>walked out</span></div><div><b>${avg ? avg.toFixed(1) : '–'}</b><span>average stars</span></div>
@@ -1636,10 +1639,14 @@ function openSettings() {
     <div class="setrow"><span>Café sounds</span><input type="range" id="vAmb" min="0" max="1" step="0.05" value="${st.amb}"></div>
     <div class="setrow"><span>Machines</span><input type="range" id="vSfx" min="0" max="1" step="0.05" value="${st.sfx}"></div>
     <h3>Learn</h3><button class="big warm" id="tutBtn">Replay the tutorial</button>
+    <h3>Game stats</h3><div class="setrow"><span>Share gameplay stats with the developer</span><input type="checkbox" id="shareStats" ${S.settings.shareStats === true ? 'checked' : ''} style="width:26px;height:26px"></div>
+    <p class="note">Sends your level, coins, drinks, scores, latte art, shift results, device and approximate location so the game can be tuned. Turning it off also deletes what was sent. <a href="#" id="shareWhat">What's sent</a></p>
     <h3>Progress</h3><p class="note">Move your progress to another copy of Barista City, like Dev and Beta, or another phone.</p>
     <div class="pair"><button class="big warm" id="expBtn">Export progress</button><button class="big warm" id="impBtn">Import progress</button></div>
     <div id="saveBox"></div>
     <button class="big red" id="resetBtn" style="margin-top:12px">Reset all progress</button>`, false);
+  $('shareStats').onchange = e => { bcSetShare(e.target.checked); toast(e.target.checked ? 'Thanks! Your stats will help tune the game.' : 'Stats sharing is off. What was sent is being deleted.'); };
+  $('shareWhat').onclick = e => { e.preventDefault(); bcStatsNotice(openSettings); };
   $('expBtn').onclick = saveExportUI; $('impBtn').onclick = saveImportUI;
   bindModePicker(openSettings);
   const vol = (id, k) => $(id).oninput = e => { st[k] = +e.target.value; SFX.setVol(k, st[k]); save(); };
@@ -2251,6 +2258,7 @@ function artClose(res, skipped) {
     const B = S.stats.artBest = S.stats.artBest || {}, k = res.pattern, sp = res.spec;
     if (!B[k] || res.score > B[k].s) { B[k] = { s: Math.round(res.score * 100) / 100, sp: { kind: sp.kind, size: sp.size, rot: sp.rot, lop: sp.lop, layers: sp.layers, leaves: sp.leaves, pull: sp.pull, cx: sp.cx || 0, cy: 0 } }; save(); }
   }
+  if (res && res.art && !a.practice && G.res && G.res.arts) G.res.arts.push({ k: res.pattern, s: skipped ? 0 : Math.round(res.score * 100) / 100 });
   if (a.practice) { last = performance.now(); return; }
   const p = a.p; p.job = null;
   finishPour(p, skipped ? null : res, a.c);
@@ -2345,7 +2353,7 @@ function openAbout(tab) {
       <li>Tap <b>Add to Home screen</b>, then <b>Install</b>.</li><li>Open <b>Barista City</b> from your home screen. It plays full screen and works offline.</li></ol>
     <p class="note">Share it with a friend: <a href="${BC_GET}" target="_blank" rel="noopener">${BC_GET.replace(/^https?:\/\//, '')}</a></p>
     <h3>Changelog</h3>${BC_CHANGES.map(([v, d, l]) => `<div class="bcLog"><b>${v}</b> <span class="note">${d}</span><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}
-    <h3>Privacy</h3><p class="note">The game itself saves your progress only on your device. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
+    <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; turning it off deletes them. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
     <p class="note bcVer">Version ${BC_VER_FULL()}</p>`;
   if (t === 'rate') body = `
     <p>How is Barista City so far? It takes under a minute.</p>
@@ -2606,4 +2614,70 @@ function bcCheckUpdate() {
 }
 setTimeout(bcCheckUpdate, 1500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) bcCheckUpdate(); });
+// ---------------- Gameplay stats (opt-in): sent to the developer so he can see how players do ----------------
+// Nothing is sent until the player says yes on the notice (S.settings.shareStats === true). Queued offline-safe.
+const BC_TQ = 'barista-city-statsq-v1', BC_PIDK = 'barista-city-pid';
+(function () { try { const k = new URLSearchParams(location.search).get('k'); if (k && /^[A-Za-z0-9_-]{10,64}$/.test(k)) localStorage.setItem('barista-city-dltoken', k); } catch (e) {} })();
+function bcPid(make) {
+  let id = null; try { id = localStorage.getItem(BC_PIDK); } catch (e) {}
+  if (!id && make) {
+    const r = (crypto && crypto.getRandomValues) ? Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('') : Math.random().toString(16).slice(2) + Date.now().toString(16);
+    id = 'p-' + r.slice(0, 24); try { localStorage.setItem(BC_PIDK, id); } catch (e) {}
+  }
+  return id;
+}
+function bcSnap() {
+  const st = S.stats, ab = st.artBest || {};
+  return { lvl: S.lvl, xp: S.xp, coins: S.coins, rep: Math.round(S.rep * 100) / 100, mode: S.settings.mode, gear: S.gear, tutDone: !!S.tutDone,
+    quests: (S.quests || []).map(q => ({ kind: q.kind, need: q.need, prog: q.prog })),
+    stats: { served: st.served, five: st.five, shifts: st.shifts, walkouts: st.walkouts, bestShift: st.bestShift, bestArt: st.bestArt, bestStreak: st.bestStreak || 0, bestCombo: st.bestCombo || 0,
+      perfectShots: st.perfectShots || 0, quests: st.quests || 0, cleanShifts: st.cleanShifts || 0, playSec: Math.round(st.playSec || 0), drinks: st.drinks || {}, est: st.est || null,
+      artBest: Object.fromEntries(Object.keys(ab).map(k => [k, { s: ab[k].s }])) } };
+}
+function bcQueue(ev) {
+  if (S.settings.shareStats !== true) return;
+  let q = []; try { q = JSON.parse(localStorage.getItem(BC_TQ) || '[]'); } catch (e) {}
+  q.push(Object.assign({ at: new Date().toISOString() }, ev)); q = q.slice(-40);
+  try { localStorage.setItem(BC_TQ, JSON.stringify(q)); } catch (e) {}
+  bcFlush();
+}
+let bcFlushing = false;
+function bcFlush() {
+  if (bcFlushing || S.settings.shareStats !== true || navigator.onLine === false || !window.fetch) return;
+  let q = []; try { q = JSON.parse(localStorage.getItem(BC_TQ) || '[]'); } catch (e) {}
+  if (!q.length) return;
+  const batch = q.slice(0, 30); bcFlushing = true;
+  let tok = null; try { tok = localStorage.getItem('barista-city-dltoken'); } catch (e) {}
+  fetch(BC_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+    body: JSON.stringify({ action: 'stats', pid: bcPid(true), name: (S.settings.name || '').slice(0, 40), env: BC_ENV, version: BC_VERSION, build: BC_BUILD, token: tok,
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language, device: bcDevice(), events: batch }) })
+    .then(r => { if (r.ok) { let cur = []; try { cur = JSON.parse(localStorage.getItem(BC_TQ) || '[]'); } catch (e) {} localStorage.setItem(BC_TQ, JSON.stringify(cur.slice(batch.length))); } })
+    .catch(() => {}).then(() => { bcFlushing = false; });
+}
+function bcStatsShift(R, grade, avg, secs) {
+  bcQueue({ kind: 'shift', snap: bcSnap(), shift: { grade, points: R.points, served: R.served, walkouts: R.walkouts, avgStars: Math.round(avg * 100) / 100, stars: R.stars.slice(0, 60),
+    coins: R.coins, tips: R.tips, xp: R.xp, combo: R.combos || 0, rush: R.rush, quests: R.quests, perfShots: R.perfShots || 0, perfMilks: R.perfMilks || 0, drinks: R.drinks || {},
+    arts: (R.arts || []).slice(0, 30), secs: Math.round(secs), lvl0: R.lvl0, lvl: S.lvl, mode: S.settings.mode } });
+}
+function bcStatsNotice(after) {
+  openSheet(`<h2>Help improve Barista City</h2>
+    <p>Can the game send your play stats to the developer? He uses them to see how players do and to tune the game.</p>
+    <p class="note">It sends your level, coins, drinks served, star ratings, shift results, latte art scores, game settings, the name on your Brag card if you set one, your device type, language, and your approximate city and country from your connection. No email, contacts or photos. You can turn this off anytime in Settings, and that also deletes what was sent.</p>
+    <div class="pair"><button class="big" id="shareYes">Share my stats</button><button class="big warm" id="shareNo">No thanks</button></div>`, false);
+  const done = v => { bcSetShare(v); closeSheet(); if (after) after(); };
+  $('shareYes').onclick = () => done(true); $('shareNo').onclick = () => done(false);
+}
+function bcSetShare(v) {
+  const was = S.settings.shareStats === true; S.settings.shareStats = !!v; S.settings.shareSeen = true; save();
+  if (v && !was) bcQueue({ kind: 'open', snap: bcSnap() });
+  if (!v && was) { const id = bcPid(false); try { localStorage.removeItem(BC_TQ); } catch (e) {} if (id) fetch(BC_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'stats_delete', pid: id }) }).catch(() => {}); }
+}
+// on open: send a summary if they agreed; ask once (after the tutorial, outside a shift, with no other sheet open) if they haven't been asked
+setTimeout(() => { if (S.settings.shareStats === true) bcQueue({ kind: 'open', snap: bcSnap() }); }, 3000);
+const bcAskTimer = setInterval(() => {
+  if (S.settings.shareSeen) { clearInterval(bcAskTimer); return; }
+  if (S.tutDone && !(G.running && !G.ended) && $('sheet').hidden && !G.artOpen && !document.querySelector('.pauseBox:not([hidden]), #pause:not([hidden])')) { clearInterval(bcAskTimer); bcStatsNotice(); }
+}, 5000);
+window.addEventListener('online', () => bcFlush());
+Object.assign(window.__bc, { bcSnap, bcQueue, bcFlush, bcStatsNotice, bcSetShare, bcPid });
 }

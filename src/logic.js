@@ -256,6 +256,7 @@ function serveCup(c, g) {
     S.stats.streak5 = ev.stars === 5 ? (S.stats.streak5 || 0) + 1 : 0; S.stats.bestStreak = Math.max(S.stats.bestStreak || 0, S.stats.streak5);
     if (combo >= 2) S.stats.bestCombo = Math.max(S.stats.bestCombo || 0, combo);
     if (g.shotScore >= 0.9) S.stats.perfectShots = (S.stats.perfectShots || 0) + 1; S.stats.drinks[g.spec.id] = (S.stats.drinks[g.spec.id] || 0) + 1;
+    if (g.shotScore >= 0.9) R.perfShots = (R.perfShots || 0) + 1; if (g.milkScore >= 0.9) R.perfMilks = (R.perfMilks || 0) + 1; if (R.drinks) R.drinks[g.spec.id] = (R.drinks[g.spec.id] || 0) + 1;
     if (c.drink.art) S.stats.bestArt = Math.max(S.stats.bestArt, c.drink.art.score);
     questEvent('drink', g.spec.id); if (ev.stars === 5) questEvent('five');
     if (g.shotScore >= 0.9) questEvent('shot'); if (g.milkScore >= 0.9) questEvent('milk');
@@ -426,7 +427,7 @@ function startShift() {
   if (!S.tutDone) { startTutorial(); return; }
   resetWorld();
   Object.assign(G, { running: true, practice: false, tutorial: false, t: 0, dur: 200 + Math.min(S.lvl, 20) * 6, spawnIn: 1, guests: [], focusId: null, ended: false, floats: [], combo: 0, lastServe: -99,
-    res: { served: 0, walkouts: 0, stars: [], coins: 0, tips: 0, points: 0, xp: 0, rush: 0, quests: 0, combos: 0, lvl0: S.lvl } });
+    res: { served: 0, walkouts: 0, stars: [], coins: 0, tips: 0, points: 0, xp: 0, rush: 0, quests: 0, combos: 0, lvl0: S.lvl, perfShots: 0, perfMilks: 0, drinks: {}, arts: [], t0: Date.now() } });
   renderAll(); toast('Café is open!', 'good');
 }
 function startPractice(id) {
@@ -444,7 +445,9 @@ function endShift() {
   S.stats.shifts++; S.stats.bestShift = Math.max(S.stats.bestShift, R.points); if (R.walkouts === 0 && R.served > 0) S.stats.cleanShifts = (S.stats.cleanShifts || 0) + 1;
   const grade = R.served === 0 ? 'D' : avg >= 4.6 && R.walkouts === 0 ? 'S' : avg >= 4 && R.walkouts <= 1 ? 'A' : avg >= 3.2 ? 'B' : avg >= 2.4 ? 'C' : 'D';
   if (grade === 'S') S.coins += 40;
+  const secs = R.t0 ? (Date.now() - R.t0) / 1000 : 0; S.stats.playSec = (S.stats.playSec || 0) + Math.min(secs, 3 * 3600);
   save(); updateTop(); renderAll();
+  try { bcStatsShift(R, grade, avg, secs); } catch (e) {}
   openSheet(`<h2>Shift complete</h2><div class="grade">${grade}</div>
     <p class="note" style="text-align:center">${grade === 'S' ? 'Flawless service. +40 coin bonus.' : grade === 'A' ? 'A great shift.' : grade === 'B' ? 'Solid work. Watch the details.' : 'Tough shift. Start the machines early and keep them busy.'}</p>
     <div class="res"><div><b>${R.served}</b><span>guests served</span></div><div><b>${R.walkouts}</b><span>walked out</span></div><div><b>${avg ? avg.toFixed(1) : '–'}</b><span>average stars</span></div>

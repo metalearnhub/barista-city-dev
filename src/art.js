@@ -490,6 +490,7 @@ function artClose(res, skipped) {
     const B = S.stats.artBest = S.stats.artBest || {}, k = res.pattern, sp = res.spec;
     if (!B[k] || res.score > B[k].s) { B[k] = { s: Math.round(res.score * 100) / 100, sp: { kind: sp.kind, size: sp.size, rot: sp.rot, lop: sp.lop, layers: sp.layers, leaves: sp.leaves, pull: sp.pull, cx: sp.cx || 0, cy: 0 } }; save(); }
   }
+  if (res && res.art && !a.practice && G.res && G.res.arts) G.res.arts.push({ k: res.pattern, s: skipped ? 0 : Math.round(res.score * 100) / 100 });
   if (a.practice) { last = performance.now(); return; }
   const p = a.p; p.job = null;
   finishPour(p, skipped ? null : res, a.c);

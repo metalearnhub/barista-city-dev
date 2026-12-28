@@ -2,5 +2,5 @@
 # Builds game.js from the parts in src/. Usage: sh src/build.sh   (writes ./game.js in the repo root)
 cd "$(dirname "$0")"
 OUT="${1:-../game.js}"
-{ cat head.js reuse.js workflow.js progress.js people.js geo.js logic.js; sed '$ d' sheets.js; cat pause.js art.js about.js brag.js save_io.js; echo '}'; } > "$OUT"
+{ cat head.js reuse.js workflow.js progress.js people.js geo.js logic.js; sed '$ d' sheets.js; cat pause.js art.js about.js brag.js save_io.js telemetry.js; echo '}'; } > "$OUT"
 node -e "new Function(require('fs').readFileSync(process.argv[1],'utf8'))" "$OUT" && echo built "$OUT"

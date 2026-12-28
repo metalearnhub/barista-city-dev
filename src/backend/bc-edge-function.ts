@@ -1,4 +1,4 @@
-// Barista City Beta: consent log, one-time download links, CSAT, feedback, ratings and update emails.
+// Barista City Beta: consent log, one-time download links, CSAT, feedback, ratings, update emails and opt-in gameplay stats.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -108,6 +108,40 @@ Deno.serve(async (req) => {
       const { error } = await db.from("bc_emails").upsert({ email, source: clip(b.source, 30), version: clip(b.version, 30), consent_text: clip(b.consent_text, 300), ip, unsubscribed_at: null }, { onConflict: "email" });
       if (error) throw error;
       return json(req, { status: "ok" });
+    }
+    if (b.action === "stats" || b.action === "stats_delete") {        // gameplay stats, only sent after the player agreed in the game
+      const pid = clip(b.pid, 40) || "";
+      if (!/^[a-z0-9-]{16,40}$/.test(pid)) return json(req, { error: "bad id" }, 400);
+      if (b.action === "stats_delete") { await db.from("bc_players").delete().eq("id", pid); return json(req, { status: "ok" }); }
+      const evs = (Array.isArray(b.events) ? b.events : []).slice(0, 30).filter((e: any) => e && (e.kind === "open" || e.kind === "shift"));
+      if (!evs.length) return json(req, { status: "ok", n: 0 });
+      const { count } = await db.from("bc_player_events").select("id", { count: "exact", head: true }).eq("player_id", pid).gt("at", ago(36e5));
+      if ((count || 0) >= 120) return json(req, { error: "slow down" }, 429);
+      const num = (v: unknown, lo = -1e9, hi = 1e9) => { const x = Number(v); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : null; };
+      const int = (v: unknown, hi = 1e9) => { const x = num(v, 0, hi); return x == null ? null : Math.round(x); };
+      const small = (o: unknown) => { try { const t = JSON.stringify(o ?? null); return t.length <= 12000 ? JSON.parse(t) : null; } catch { return null; } };
+      const when = (v: unknown) => { const t = Date.parse(String(v || "")); return Number.isFinite(t) && t > Date.now() - 30 * 864e5 && t < Date.now() + 6e5 ? new Date(t).toISOString() : new Date().toISOString(); };
+      const rows = evs.map((e: any) => ({ player_id: pid, at: when(e.at), kind: e.kind, data: small({ snap: e.snap, shift: e.shift }) }));
+      const last = rows.reduce((a: any, r: any) => (r.at > a.at ? r : a), rows[0]), snap = (evs.find((e: any) => when(e.at) === last.at) || evs[evs.length - 1]).snap || {};
+      const st = snap.stats || {}, ab = st.artBest || {};
+      const { data: old } = await db.from("bc_players").select("id, country, opens").eq("id", pid).maybeSingle();
+      const g = old && old.country ? {} : await geo(ip);
+      const row: any = {
+        id: pid, name: clip(b.name, 40), env: clip(b.env, 10), version: clip(b.version, 30), build: int(b.build, 1e6), token: clip(b.token, 64) || undefined,
+        device: dev, tz, lang, ip, ...g, last_seen: last.at,
+        lvl: int(snap.lvl, 999), xp: int(snap.xp), coins: int(snap.coins), rep: num(snap.rep, 0, 5), mode: clip(snap.mode, 12),
+        shifts: int(st.shifts), served: int(st.served), five: int(st.five), walkouts: int(st.walkouts), best_shift: int(st.bestShift), best_streak: int(st.bestStreak),
+        best_combo: int(st.bestCombo), perfect_shots: int(st.perfectShots), quests: int(st.quests), clean_shifts: int(st.cleanShifts), play_sec: int(st.playSec),
+        art_heart: ab.heart ? int(ab.heart.s * 100, 100) : null, art_tulip: ab.tulip ? int(ab.tulip.s * 100, 100) : null, art_rosetta: ab.rosetta ? int(ab.rosetta.s * 100, 100) : null,
+        snap: small(snap), opens: ((old && old.opens) || 0) + rows.filter((r: any) => r.kind === "open").length,
+      };
+      if (row.token === undefined) delete row.token;
+      const { error: e1 } = await db.from("bc_players").upsert(row, { onConflict: "id" });
+      if (e1) throw e1;
+      const { error: e2 } = await db.from("bc_player_events").insert(rows);
+      if (e2) throw e2;
+      await db.from("bc_player_events").delete().lt("at", ago(365 * 864e5));
+      return json(req, { status: "ok", n: rows.length });
     }
     return json(req, { error: "unknown action" }, 400);
   } catch (e) {
