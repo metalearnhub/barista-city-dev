@@ -41,3 +41,20 @@ function saveImportUI() {
 }
 if (BC_ENV === 'dev') document.body.classList.add('devBuild');
 Object.assign(window.__bc, { saveCode, saveParse });
+
+// ---------------- Updates: an installed app checks for a newer build each time it opens or comes back ----------------
+const BC_BUILD = +(((document.querySelector('script[src*="game.js?v="]') || {}).src || '').match(/v=(\d+)/) || [])[1] || 0;
+function bcUpdateNow() { try { if (G.running && !G.ended && typeof saveShift === 'function') saveShift(); } catch (e) {} const u = new URL(location.href); u.searchParams.set('v', String(bcUpdateNow.to || '')); location.replace(u.href); }
+function bcCheckUpdate() {
+  if (!BC_BUILD || !window.fetch) return;
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !(+j.v > BC_BUILD)) return; bcUpdateNow.to = +j.v;
+    const key = 'bc-upd-' + j.v; let tried = false; try { tried = sessionStorage.getItem(key); sessionStorage.setItem(key, '1'); } catch (e) {}
+    if (!tried && !(G.running && !G.ended)) { bcUpdateNow(); return; }
+    if (document.getElementById('bcUpd')) return;
+    const b = document.createElement('button'); b.id = 'bcUpd'; b.className = 'bcUpd'; b.textContent = 'New version ready · tap to update';
+    b.onclick = bcUpdateNow; document.body.appendChild(b);
+  }).catch(() => {});
+}
+setTimeout(bcCheckUpdate, 1500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) bcCheckUpdate(); });

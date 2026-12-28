@@ -14,6 +14,7 @@ cp -r "$DEV/icons/." "$G/icons/"; cp -r "$DEV/audio/." "$G/audio/"
 grep -v 'DEV-ONLY' "$DEV/index.html" | sed -e 's#<title>Barista City Dev</title>#<title>Barista City</title>#' -e "s/?v=[0-9]*/?v=$N/g" > "$G/index.html"
 # sw.js: same file list, Beta cache name
 sed -e "s/^const PREFIX = 'bc-dev-';/const PREFIX = 'bc-game-';/" -e "s/^const VERSION = PREFIX + 'v[0-9]*';/const VERSION = PREFIX + 'v$N';/" "$DEV/sw.js" > "$G/sw.js"
+echo "{\"v\":$N}" > "$G/version.json"
 # Beta keeps its own manifest.json (name "Barista City"), get/ page and backend settings.
 grep -q DEV-ONLY "$G/index.html" && { echo "dev line still in beta index"; exit 1; }
 echo "Promoted to $G as v$N. Check it, then commit and push the beta repo."

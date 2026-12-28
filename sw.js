@@ -1,6 +1,6 @@
 // Barista City offline support. Bump VERSION on every release.
 const PREFIX = 'bc-dev-';
-const VERSION = PREFIX + 'v46';
+const VERSION = PREFIX + 'v47';
 const FILES = [
   './', 'index.html', 'style.css', 'data.js', 'audio.js', 'game.js', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png',
@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   const same = url.origin === self.location.origin;
   e.respondWith(
-    fetch(req).then(res => {
+    (same ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req)).then(res => {
       if (res && res.status === 200 && (same || /(gstatic|googleapis)\.com$/.test(url.hostname))) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)).catch(() => {}); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : undefined)))

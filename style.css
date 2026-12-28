@@ -300,3 +300,4 @@ canvas#artCv{width:100%;max-width:300px;aspect-ratio:1;touch-action:none;display
 .bragVs{width:100%;border-collapse:collapse;margin:6px 0}.bragVs td,.bragVs th{padding:7px 8px;border-bottom:1px solid #4a3326;text-align:left}.bragVs th{color:var(--muted);font-size:13px}.bragVs td.win{color:#8fe6d6;font-weight:800}
 
 body.devBuild::after{content:"DEV";position:fixed;left:6px;bottom:6px;z-index:9999;background:#c0392b;color:#fff;font:800 11px system-ui;padding:2px 6px;border-radius:6px;pointer-events:none;opacity:.85}
+.bcUpd{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:9998;background:#2a9d8f;color:#fff;border:0;border-radius:999px;padding:12px 20px;font:800 15px system-ui;box-shadow:0 6px 20px rgba(0,0,0,.4)}

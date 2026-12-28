@@ -2306,6 +2306,7 @@ Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artH
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: Beta 1.0, features, changelog, install, CSAT survey, update emails ----------------
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : 'Beta 1.0';
+const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
 const BC_HOME = window.BC_PUBLIC || new URL('./', location.href.split('#')[0].split('?')[0]).href, BC_GET = BC_HOME + 'get/';   // works on github.io and on apps.dijaedadula.com/games/barista-city/
 const BC_FEATURES = [
@@ -2345,7 +2346,7 @@ function openAbout(tab) {
     <p class="note">Share it with a friend: <a href="${BC_GET}" target="_blank" rel="noopener">${BC_GET.replace(/^https?:\/\//, '')}</a></p>
     <h3>Changelog</h3>${BC_CHANGES.map(([v, d, l]) => `<div class="bcLog"><b>${v}</b> <span class="note">${d}</span><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}
     <h3>Privacy</h3><p class="note">The game itself saves your progress only on your device. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
-    <p class="note bcVer">Version ${BC_VERSION}</p>`;
+    <p class="note bcVer">Version ${BC_VER_FULL()}</p>`;
   if (t === 'rate') body = `
     <p>How is Barista City so far? It takes under a minute.</p>
     <h3>Overall, how satisfied are you?</h3><div class="bcStars" id="bcStars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-s="${n}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
@@ -2585,4 +2586,21 @@ function saveImportUI() {
 }
 if (BC_ENV === 'dev') document.body.classList.add('devBuild');
 Object.assign(window.__bc, { saveCode, saveParse });
+
+// ---------------- Updates: an installed app checks for a newer build each time it opens or comes back ----------------
+const BC_BUILD = +(((document.querySelector('script[src*="game.js?v="]') || {}).src || '').match(/v=(\d+)/) || [])[1] || 0;
+function bcUpdateNow() { try { if (G.running && !G.ended && typeof saveShift === 'function') saveShift(); } catch (e) {} const u = new URL(location.href); u.searchParams.set('v', String(bcUpdateNow.to || '')); location.replace(u.href); }
+function bcCheckUpdate() {
+  if (!BC_BUILD || !window.fetch) return;
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !(+j.v > BC_BUILD)) return; bcUpdateNow.to = +j.v;
+    const key = 'bc-upd-' + j.v; let tried = false; try { tried = sessionStorage.getItem(key); sessionStorage.setItem(key, '1'); } catch (e) {}
+    if (!tried && !(G.running && !G.ended)) { bcUpdateNow(); return; }
+    if (document.getElementById('bcUpd')) return;
+    const b = document.createElement('button'); b.id = 'bcUpd'; b.className = 'bcUpd'; b.textContent = 'New version ready · tap to update';
+    b.onclick = bcUpdateNow; document.body.appendChild(b);
+  }).catch(() => {});
+}
+setTimeout(bcCheckUpdate, 1500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) bcCheckUpdate(); });
 }
