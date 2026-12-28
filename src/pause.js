@@ -1,0 +1,73 @@
+
+// ---------------- Pause, and keep the shift when the app is closed ----------------
+const SHIFT_KEY = 'barista-city-shift-v1';
+const LOOP_OF = { grind: 'grind', brew: 'brew', steam: 'steam', water: 'water', pour: 'pour' };
+function jobOut(j, owner) {
+  if (!j) return null;
+  const o = Object.assign({}, j); delete o.h;
+  if (j.layer) { const c = j.cup ? cupById(j.cup) : owner; o.layerIdx = c ? c.drink.layers.indexOf(j.layer) : -1; o.layerCup = c ? c.id : null; delete o.layer; }
+  return o;
+}
+function saveShift() {
+  try {
+    if (!G.running || G.ended) { localStorage.removeItem(SHIFT_KEY); return; }
+    const g = {}; for (const k of Object.keys(G)) if (!['floats', 'gfloats'].includes(k)) g[k] = G[k];
+    const w = {
+      nid: W.nid, selId: W.sel ? W.sel.id : null,
+      pfs: W.pfs.map(p => Object.assign({}, p, { job: jobOut(p.job, null) })),
+      cups: W.cups.map(c => Object.assign({}, c, { job: jobOut(c.job, c) })),
+      pits: W.pits.map(p => Object.assign({}, p, { job: jobOut(p.job, null) })),
+    };
+    localStorage.setItem(SHIFT_KEY, JSON.stringify({ v: 1, at: Date.now(), G: g, W: w }));
+  } catch (e) {}
+}
+function restoreShift() {
+  let d; try { d = JSON.parse(localStorage.getItem(SHIFT_KEY) || 'null'); } catch (e) { d = null; }
+  if (!d || d.v !== 1 || !d.G || !d.G.running || d.G.ended) return false;
+  try {
+    Object.assign(G, d.G, { floats: [], gfloats: [], paused: true });
+    W.nid = d.W.nid; W.pfs = d.W.pfs; W.cups = d.W.cups; W.pits = d.W.pits;
+    for (const o of [...W.pfs, ...W.cups, ...W.pits]) if (o.job && o.job.layerIdx != null) {
+      const c = cupById(o.job.layerCup); o.job.layer = c && o.job.layerIdx >= 0 ? c.drink.layers[o.job.layerIdx] : { ml: 0 };
+      delete o.job.layerIdx; delete o.job.layerCup;
+    }
+    for (const pt of W.pits) if (pt.job && pt.job.art) { pt.job.dur = 1.6; pt.job.t = 0; delete pt.job.art; }
+    G.artOpen = false;
+    W.sel = d.W.selId ? cupById(d.W.selId) : null; picked = null; drawer = null;
+    return true;
+  } catch (e) { localStorage.removeItem(SHIFT_KEY); resetWorld(); G.running = false; return false; }
+}
+function pauseGame(auto) {
+  if (!G.running || G.paused) { if (G.paused) showPaused(); return; }
+  G.paused = true; drag = null; pan = null; SFX.pause(); saveShift(); showPaused(auto);
+}
+function resumeGame() {
+  if (!G.paused) return;
+  G.paused = false; hidePaused(); SFX.init(); startAudio(); SFX.resume();
+  for (const o of [...W.pfs, ...W.cups, ...W.pits]) if (o.job && !o.job.h && LOOP_OF[o.job.k]) o.job.h = SFX.loop(LOOP_OF[o.job.k]);
+  last = performance.now(); renderAll();
+}
+function showPaused(auto) {
+  let el = $('pauseBox');
+  if (!el) { el = document.createElement('div'); el.id = 'pauseBox'; document.body.appendChild(el); }
+  const left = G.practice || G.tutorial ? '' : G.t >= G.dur ? 'Closing time: serve the last guests.' : `${Math.max(0, Math.ceil((G.dur - G.t) / G.dur * 240))} café minutes left in this shift.`;
+  const waiting = G.guests.filter(x => x.state === 'waiting').length;
+  el.innerHTML = `<div class="pcard"><h2>Paused</h2><p>${G.tutorial ? 'Your tutorial is on hold.' : G.practice ? 'Practice is on hold.' : 'Your shift is on hold.'} Guests, timers and the machine are frozen.</p>
+    ${left || waiting ? `<p class="note">${[left, waiting ? `${waiting} guest${waiting > 1 ? 's are' : ' is'} waiting.` : ''].filter(Boolean).join(' ')}</p>` : ''}
+    <button class="big" id="resumeBtn">Resume</button></div>`;
+  el.hidden = false;
+  $('resumeBtn').onclick = () => { SFX.init(); resumeGame(); };
+  updatePauseBtn();
+}
+function hidePaused() { const el = $('pauseBox'); if (el) el.hidden = true; updatePauseBtn(); }
+function updatePauseBtn() { const b = $('pauseBtn'); if (b) b.hidden = !G.running || !!G.paused; }
+(function () {
+  const sb = $('soundBtn'); if (!sb || $('pauseBtn')) return;
+  const b = document.createElement('button'); b.id = 'pauseBtn'; b.className = 'icon-btn'; b.setAttribute('aria-label', 'Pause the game');
+  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>'; b.hidden = true;
+  b.onclick = () => pauseGame(false);
+  sb.parentNode.insertBefore(b, sb);
+  setInterval(updatePauseBtn, 500);
+})();
+if (restoreShift()) { closeSheet(); renderAll(); showPaused(true); }
+Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift });

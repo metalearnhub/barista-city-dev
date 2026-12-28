@@ -1,0 +1,117 @@
+// Barista City Beta: consent log, one-time download links, CSAT, feedback, ratings and update emails.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const ORIGINS = ["https://apps.dijaedadula.com", "https://metalearnhub.github.io"];
+const GAMES: Record<string, string> = { "https://apps.dijaedadula.com": "https://apps.dijaedadula.com/games/barista-city/", "https://metalearnhub.github.io": "https://metalearnhub.github.io/barista-city/games/barista-city/" };
+const CONSENT = "bc-beta-1.0-2026-12-28";
+
+function cors(req: Request) {
+  const o = req.headers.get("origin") || "";
+  return { "Access-Control-Allow-Origin": ORIGINS.includes(o) ? o : ORIGINS[0], "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-client-info", "Vary": "Origin" };
+}
+const json = (req: Request, body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors(req), "Content-Type": "application/json" } });
+const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : null);
+function clientIp(req: Request) {
+  const f = req.headers.get("x-forwarded-for") || req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "";
+  return f.split(",")[0].trim().slice(0, 64) || null;
+}
+async function sha(s: string) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function cleanDevice(d: any) {
+  d = d && typeof d === "object" ? d : {};
+  return { ua: clip(d.ua, 300), platform: clip(d.platform, 60), screen: clip(d.screen, 30), dpr: typeof d.dpr === "number" ? d.dpr : null, mem: typeof d.mem === "number" ? d.mem : null, touch: !!d.touch, standalone: !!d.standalone };
+}
+const devKey = (d: any, tz: string | null, lang: string | null, ip: string | null) => sha([d.ua, d.platform, d.screen, d.dpr, tz, lang, ip].join("|"));
+async function geo(ip: string | null) {
+  if (!ip) return {};
+  try {
+    const r = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}?fields=success,country,city,region`, { signal: AbortSignal.timeout(2500) });
+    const j = await r.json();
+    return j && j.success ? { country: clip(j.country, 60), city: clip(j.city, 80), region: clip(j.region, 80) } : {};
+  } catch { return {}; }
+}
+function newToken() {
+  const b = crypto.getRandomValues(new Uint8Array(18));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  if (req.method !== "POST") return json(req, { error: "POST only" }, 405);
+  let b: any; try { b = await req.json(); } catch { return json(req, { error: "bad json" }, 400); }
+  const GAME = GAMES[req.headers.get("origin") || ""] || GAMES["https://apps.dijaedadula.com"];
+  const ip = clientIp(req), tz = clip(b.tz, 60), lang = clip(b.lang, 20), dev = cleanDevice(b.device);
+
+  try {
+    if (b.action === "consent") {
+      if (b.agree !== true) return json(req, { error: "You need to agree first." }, 400);
+      await db.from("bc_tokens").delete().lt("created_at", ago(365 * 864e5));          // keep 12 months at most
+      const { count } = await db.from("bc_tokens").select("id", { count: "exact", head: true }).eq("ip", ip).gt("created_at", ago(864e5));
+      if ((count || 0) >= 8) return json(req, { error: "Too many links from this network today. Try again tomorrow." }, 429);
+      const dh = await devKey(dev, tz, lang, ip);
+      const { data: prev } = await db.from("bc_tokens").select("token, opened_at, downloaded_at, created_at").eq("device_hash", dh).order("created_at", { ascending: false }).limit(1);
+      const p = prev && prev[0];
+      if (p && p.downloaded_at) return json(req, { status: "already", game: GAME });
+      if (p && !p.opened_at) return json(req, { status: "issued", token: p.token, again: true });
+      const g = await geo(ip), token = newToken();
+      const { error } = await db.from("bc_tokens").insert({ token, consent_version: CONSENT, ip, tz, lang, device: dev, device_hash: dh, ...g });
+      if (error) throw error;
+      return json(req, { status: "issued", token, country: g.country || null, city: g.city || null });
+    }
+
+    if (b.action === "open" || b.action === "downloaded") {
+      const token = clip(b.token, 64); if (!token) return json(req, { status: "invalid" }, 400);
+      const { data: rows } = await db.from("bc_tokens").select("*").eq("token", token).limit(1);
+      const t = rows && rows[0]; if (!t) return json(req, { status: "invalid" });
+      const dh = await devKey(dev, tz, lang, ip);
+      if (b.action === "downloaded") {
+        if (t.opened_device_hash !== dh) return json(req, { status: "used" });
+        if (!t.downloaded_at) await db.from("bc_tokens").update({ downloaded_at: new Date().toISOString() }).eq("id", t.id);
+        return json(req, { status: "ok" });
+      }
+      if (!t.opened_at) {
+        await db.from("bc_tokens").update({ opened_at: new Date().toISOString(), opened_ip: ip, opened_device_hash: dh, open_count: 1 }).eq("id", t.id);
+        return json(req, { status: "ok", game: GAME, token });
+      }
+      // already opened: the same device may come back for 15 minutes to finish the download, nobody else
+      const fresh = Date.now() - new Date(t.opened_at).getTime() < 15 * 6e4;
+      if (t.opened_device_hash === dh && fresh && !t.downloaded_at) {
+        await db.from("bc_tokens").update({ open_count: (t.open_count || 1) + 1 }).eq("id", t.id);
+        return json(req, { status: "ok", game: GAME, token });
+      }
+      return json(req, { status: "used", game: t.opened_device_hash === dh ? GAME : null });
+    }
+
+    if (b.action === "feedback") {
+      const kind = b.kind === "delete" ? "delete" : b.kind === "csat" ? "csat" : "feedback";
+      const Q: Record<string, string[]> = { ease: ["1", "2", "3", "4", "5"], art: ["1", "2", "3", "4", "5"], realism: ["1", "2", "3", "4", "5"], recommend: ["yes", "maybe", "no"], who: ["barista", "home brewer", "coffee lover", "just for fun"], device: ["phone", "tablet", "computer"] };
+      let csat: Record<string, string> | null = null;
+      if (kind === "csat" && b.csat && typeof b.csat === "object") { csat = {}; for (const k of Object.keys(Q)) { const v = String(b.csat[k] ?? ""); if (Q[k].includes(v)) csat[k] = v; } }
+      const rating = Number.isInteger(b.rating) && b.rating >= 1 && b.rating <= 5 ? b.rating : null;
+      const message = clip(b.message, 2000), email = clip(b.email, 200);
+      if (!rating && !message && kind !== "delete") return json(req, { error: "Pick a rating or write a note." }, 400);
+      const { count } = await db.from("bc_feedback").select("id", { count: "exact", head: true }).eq("ip", ip).gt("created_at", ago(864e5));
+      if ((count || 0) >= 20) return json(req, { error: "Thanks, that's plenty for today." }, 429);
+      const { error } = await db.from("bc_feedback").insert({ kind, rating, csat, message, email, version: clip(b.version, 30), device: dev, ip });
+      if (error) throw error;
+      return json(req, { status: "ok" });
+    }
+
+    if (b.action === "email") {
+      const email = (clip(b.email, 200) || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json(req, { error: "That email doesn't look right." }, 400);
+      if (b.agree !== true) return json(req, { error: "Tick the box to get update emails." }, 400);
+      const { error } = await db.from("bc_emails").upsert({ email, source: clip(b.source, 30), version: clip(b.version, 30), consent_text: clip(b.consent_text, 300), ip, unsubscribed_at: null }, { onConflict: "email" });
+      if (error) throw error;
+      return json(req, { status: "ok" });
+    }
+    return json(req, { error: "unknown action" }, 400);
+  } catch (e) {
+    console.error(e);
+    return json(req, { error: "Something went wrong. Please try again." }, 500);
+  }
+});

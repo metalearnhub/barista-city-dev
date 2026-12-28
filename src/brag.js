@@ -1,0 +1,149 @@
+// ---------------- Brag: a shareable achievement card and friend challenges ----------------
+const BRAG_ARTS = ['heart', 'tulip', 'rosetta'];
+const bragEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function bragStats() {
+  const st = S.stats, ab = st.artBest || {}, fav = Object.entries(st.drinks || {}).sort((a, b) => b[1] - a[1])[0];
+  return { name: (S.settings.name || '').trim() || 'A Barista City barista', lvl: S.lvl, rank: rankName(S.lvl), rep: S.rep, served: st.served || 0, five: st.five || 0, streak: st.bestStreak || 0,
+    combo: st.bestCombo || 0, shots: st.perfectShots || 0, quests: st.quests || 0, shifts: st.shifts || 0, menu: Object.keys(st.drinks || {}).length,
+    fav: fav && DRINK[fav[0]] ? DRINK[fav[0]].name : null, art: Object.fromEntries(BRAG_ARTS.map(k => [k, ab[k] ? Math.round(ab[k].s * 100) : 0])), artSp: ab };
+}
+function bragBadges(b) {
+  const L = [];
+  if (b.lvl >= 21) L.push('Coffee legend'); else if (b.lvl >= 18) L.push('Master barista');
+  if (BRAG_ARTS.every(k => b.art[k] >= 80)) L.push('Latte artist');
+  if (b.art.rosetta >= 95) L.push('Rosetta pro'); if (b.art.heart >= 100) L.push('Perfect heart');
+  if (b.streak >= 10) L.push(`${b.streak} five-stars in a row`); else if (b.streak >= 5) L.push('Five-star streak');
+  if (b.combo >= 5) L.push(`Combo ×${b.combo}`);
+  if (b.served >= 500) L.push('500 drinks'); else if (b.served >= 100) L.push('100 drinks'); else if (b.served >= 25) L.push('25 drinks');
+  if (b.shots >= 50) L.push('Shot master'); else if (b.shots >= 10) L.push('Dialed in');
+  if (b.menu >= 12) L.push('Menu explorer');
+  if ((S.stats.cleanShifts || 0) >= 3) L.push('No walkouts');
+  if (b.quests >= 20) L.push('Quest hunter');
+  if (!L.length) L.push('New on the bar');
+  return L.slice(0, 6);
+}
+// a short code a friend can open: the stats to beat
+function bragCode(b) {
+  const o = { n: b.name.slice(0, 24), l: b.lvl, s: b.served, f: b.five, k: b.streak, c: b.combo, p: b.shots, h: b.art.heart, t: b.art.tulip, r: b.art.rosetta };
+  return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function bragDecode(code) {
+  try { const o = JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g, '+').replace(/_/g, '/'))))); const n = v => Math.max(0, Math.min(99999, Math.round(+v || 0)));
+    return { name: String(o.n || 'A barista').slice(0, 24), lvl: Math.min(99, n(o.l)), served: n(o.s), five: n(o.f), streak: n(o.k), combo: n(o.c), shots: n(o.p), art: { heart: Math.min(100, n(o.h)), tulip: Math.min(100, n(o.t)), rosetta: Math.min(100, n(o.r)) } };
+  } catch (e) { return null; }
+}
+const bragLink = b => BC_GET + '?c=' + bragCode(b);
+let bragLogo = null;
+function bragLogoImg() { if (!bragLogo && typeof Image !== 'undefined') { bragLogo = new Image(); bragLogo.src = 'icons/icon-512.png'; } return bragLogo; }
+function bragRR(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+function bragCup(x, cx, cy, R, k, b) {
+  x.fillStyle = '#efe6d6'; x.beginPath(); x.arc(cx, cy, R * 1.28, 0, 7); x.fill();
+  x.fillStyle = '#fbf8f2'; x.beginPath(); x.arc(cx, cy, R * 1.1, 0, 7); x.fill();
+  x.beginPath(); x.ellipse(cx - R * 1.2, cy, R * 0.15, R * 0.3, 0, 0, 7); x.fill();
+  x.save(); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.clip();
+  const cg = x.createRadialGradient(cx, cy, R * 0.2, cx, cy, R); cg.addColorStop(0, '#8e5530'); cg.addColorStop(0.75, '#a46a3c'); cg.addColorStop(1, '#c49a6c'); x.fillStyle = cg; x.fillRect(cx - R, cy - R, R * 2, R * 2);
+  const B = b.artSp && b.artSp[k];
+  if (B) artPaint(x, { w: 0, h: 0, R, cx, cy }, Object.assign({ cx: 0, cy: 0 }, B.sp), 1);
+  else { x.fillStyle = 'rgba(255,248,235,0.35)'; x.font = `800 ${Math.round(R * 0.32)}px 'Baloo 2', sans-serif`; x.textAlign = 'center'; x.fillText('?', cx, cy + R * 0.12); }
+  x.restore();
+}
+function bragCard(b, story) {
+  const W = 1080, H = story ? 1920 : 1080, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); if (!x) return c;
+  const F = (w, s) => `${w} ${s}px 'Baloo 2', 'Nunito', system-ui, sans-serif`, B = (w, s) => `${w} ${s}px 'Nunito', system-ui, sans-serif`;
+  const bg = x.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#4a2a19'); bg.addColorStop(0.55, '#26150d'); bg.addColorStop(1, '#120a06'); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  // crema rings
+  for (let i = 0; i < 4; i++) { x.strokeStyle = `rgba(201,138,75,${0.12 - i * 0.025})`; x.lineWidth = 28; x.beginPath(); x.arc(W * 0.86, story ? 260 : 150, 170 + i * 70, 0, 7); x.stroke(); }
+  x.textAlign = 'left';
+  // logo
+  const lg = bragLogoImg(), top = story ? 120 : 56;
+  if (lg && lg.complete && lg.naturalWidth) { x.save(); bragRR(x, 70, top, 120, 120, 28); x.clip(); x.drawImage(lg, 70, top, 120, 120); x.restore(); }
+  x.fillStyle = '#fff6e6'; x.font = F(800, 64); x.fillText('BARISTA CITY', 214, top + 72);
+  x.fillStyle = '#f2c28a'; x.font = B(800, 30); x.fillText('Beta 1.0 · café game', 216, top + 112);
+  // name and rank
+  let y = top + (story ? 330 : 215);
+  x.fillStyle = '#c9b39a'; x.font = B(700, story ? 34 : 26); x.fillText('BARISTA', 70, y - (story ? 100 : 74));
+  x.fillStyle = '#fff6e6'; x.font = F(800, story ? 96 : 76); let nm = b.name; while (x.measureText(nm).width > W - 140 && nm.length > 4) nm = nm.slice(0, -2) + '…'; x.fillText(nm, 70, y);
+  y += story ? 80 : 62;
+  const rk = `${b.rank} · Level ${b.lvl}`; x.font = F(800, story ? 46 : 38); const rw = x.measureText(rk).width + 48;
+  x.fillStyle = '#2aa392'; bragRR(x, 70, y - (story ? 44 : 38), rw, story ? 64 : 54, 32); x.fill(); x.fillStyle = '#fff'; x.fillText(rk, 94, y + (story ? 6 : 4));
+  x.fillStyle = '#ffc44d'; x.font = F(800, story ? 46 : 38); x.fillText('★ ' + b.rep.toFixed(1), 70 + rw + 24, y + (story ? 6 : 4));
+  // stats grid
+  const stats = [[b.served, 'drinks served'], [b.five, 'five-star drinks'], [b.streak, 'best 5★ streak'], [b.combo ? '×' + b.combo : '–', 'best combo'], [b.shots, 'perfect shots'], [b.quests, 'quests done']];
+  y += story ? 90 : 52; const cols = 3, gw = (W - 140 - 2 * 24) / cols, gh = story ? 170 : 112;
+  stats.forEach(([v, l], i) => { const gx = 70 + (i % cols) * (gw + 24), gy = y + Math.floor(i / cols) * (gh + 22);
+    x.fillStyle = 'rgba(255,246,230,0.07)'; bragRR(x, gx, gy, gw, gh, 26); x.fill(); x.strokeStyle = 'rgba(242,194,138,0.25)'; x.lineWidth = 2; x.stroke();
+    x.fillStyle = '#fff6e6'; x.font = F(800, story ? 72 : 50); x.fillText(String(v), gx + 26, gy + (story ? 92 : 62)); x.fillStyle = '#c9b39a'; x.font = B(700, story ? 28 : 24); x.fillText(l, gx + 26, gy + gh - (story ? 30 : 22)); });
+  y += 2 * gh + 22 + (story ? 80 : 40);
+  // latte art
+  x.fillStyle = '#f2c28a'; x.font = B(800, story ? 32 : 26); x.fillText('BEST LATTE ART', 70, y); y += story ? 40 : 20;
+  const R = story ? 106 : 64, cw = (W - 140) / 3;
+  BRAG_ARTS.forEach((k, i) => { const cx = 70 + cw * i + cw / 2 + R * 0.12, cy = y + R * 1.35; bragCup(x, cx, cy, R, k, b);
+    x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, story ? 42 : 32); x.font = F(800, story ? 42 : 30); x.fillText(b.art[k] ? `${LATTE_ART[k].name} ${b.art[k]}%` : LATTE_ART[k].name, cx - R * 0.12, cy + R * 1.28 + (story ? 58 : 38)); x.textAlign = 'left'; });
+  y += R * 2.7 + (story ? 100 : 70);
+  // badges
+  if (story || H - y > 150) {
+    x.font = B(800, story ? 32 : 26); let bx = 70, by = y; const ph = story ? 62 : 50;
+    for (const t of bragBadges(b)) { const w = x.measureText(t).width + 50; if (bx + w > W - 70) { bx = 70; by += ph + 16; } if (by + ph > H - (story ? 225 : 120)) break;
+      x.fillStyle = 'rgba(201,138,75,0.22)'; bragRR(x, bx, by, w, ph, ph / 2); x.fill(); x.strokeStyle = '#c98a4b'; x.lineWidth = 2; x.stroke(); x.fillStyle = '#ffe2b8'; x.fillText(t, bx + 25, by + ph * 0.68); bx += w + 14; }
+  }
+  // footer
+  const fy = H - (story ? 150 : 70);
+  x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(0, fy - (story ? 70 : 52), W, story ? 220 : 122);
+  x.fillStyle = '#fff6e6'; x.font = F(800, story ? 52 : 40); x.fillText('Can you beat me?', 70, fy);
+  x.fillStyle = '#f2c28a'; x.font = B(800, story ? 30 : 26); x.fillText('Play free · ' + BC_HOME.replace(/^https?:\/\//, '').replace(/\/$/, ''), 70, fy + (story ? 52 : 40));
+  return c;
+}
+function bragVs(ch, b) {
+  const rows = [['Level', ch.lvl, b.lvl], ['Drinks served', ch.served, b.served], ['Five-star drinks', ch.five, b.five], ['Best 5★ streak', ch.streak, b.streak], ['Best combo', ch.combo, b.combo], ['Perfect shots', ch.shots, b.shots],
+    ['Heart', ch.art.heart, b.art.heart], ['Tulip', ch.art.tulip, b.art.tulip], ['Rosetta', ch.art.rosetta, b.art.rosetta]];
+  const won = rows.filter(r => r[2] > r[1]).length;
+  return { won, total: rows.length, html: `<table class="bragVs"><tr><th></th><th>${bragEsc(ch.name)}</th><th>You</th></tr>${rows.map(([l, a, m]) => `<tr><td>${l}</td><td>${a}${/Heart|Tulip|Rosetta/.test(l) ? '%' : ''}</td><td class="${m > a ? 'win' : ''}">${m}${/Heart|Tulip|Rosetta/.test(l) ? '%' : ''}${m > a ? ' ✓' : ''}</td></tr>`).join('')}</table>` };
+}
+function openBrag(fmt) {
+  const b = bragStats(), story = (fmt || S.settings.bragFmt || 'story') === 'story';
+  const ch = S.challenge, vs = ch ? bragVs(ch, b) : null;
+  openSheet(`<h2>Brag about your bar</h2>
+    <p class="note">Make your achievement card, post it, and dare your friends to beat it.</p>
+    <div class="bragName"><label for="bragName">Name on your card</label><input id="bragName" maxlength="24" value="${bragEsc(S.settings.name || '')}" placeholder="Your barista name"></div>
+    <div class="bcTabs"><button data-bf="story" class="${story ? 'on' : ''}">Story 9:16</button><button data-bf="square" class="${story ? '' : 'on'}">Square</button></div>
+    <div class="bragPrev"><img id="bragImg" alt="Your Barista City achievement card"></div>
+    <div class="pair"><button class="big" id="bragShare">Share</button><button class="big warm" id="bragSave">Save image</button></div>
+    <button class="big ghost bragGo" id="bragCopy">Copy challenge link</button><p class="note" id="bragTxt"></p>
+    ${ch ? `<h3>Your challenge from ${bragEsc(ch.name)}</h3><p class="note">${vs.won >= vs.total ? 'You beat every stat. Brag about it!' : `You beat ${vs.won} of ${vs.total} stats so far.`}</p>${vs.html}<button class="ghost wide bragGo" id="bragDrop">Drop this challenge</button>` : ''}
+    <h3>Badges</h3><div class="bragBadges">${bragBadges(b).map(t => `<span>${bragEsc(t)}</span>`).join('')}</div>`, false);
+  const draw = () => { const c = bragCard(bragStats(), story); try { $('bragImg').src = c.toDataURL('image/png'); } catch (e) {} return c; };
+  let cv = draw(); const lg = bragLogoImg(); if (lg && !lg.complete) lg.onload = () => { if ($('bragImg')) cv = draw(); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if ($('bragImg')) cv = draw(); });
+  $('bragName').onchange = $('bragName').onblur = () => { const v = $('bragName').value.trim().slice(0, 24); if (v !== (S.settings.name || '')) { S.settings.name = v; save(); cv = draw(); } };
+  document.querySelectorAll('[data-bf]').forEach(e => e.onclick = () => { S.settings.bragFmt = e.dataset.bf; save(); openBrag(e.dataset.bf); });
+  const msg = t => { $('bragTxt').textContent = t; };
+  const text = () => { const s = bragStats(); return `I'm a ${s.rank} (level ${s.lvl}) in Barista City with ${s.served} drinks served. Can you beat me?`; };
+  const blob = () => new Promise(r => cv.toBlob ? cv.toBlob(r, 'image/png') : r(null));
+  $('bragSave').onclick = async () => { const bl = await blob(); if (!bl) return msg('Could not make the image here.'); const a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = `barista-city-${story ? 'story' : 'square'}.png`; document.body.appendChild(a); a.click(); a.remove(); msg('Saved to your downloads.'); };
+  $('bragShare').onclick = async () => {
+    const link = bragLink(bragStats()), bl = await blob();
+    try {
+      const f = bl && typeof File !== 'undefined' ? new File([bl], 'barista-city.png', { type: 'image/png' }) : null;
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Barista City', text: text() + ' ' + link }); return; }
+      if (navigator.share) { await navigator.share({ title: 'Barista City', text: text(), url: link }); msg('Shared. Save the image too and post it with your link.'); return; }
+      $('bragSave').onclick(); await navigator.clipboard.writeText(text() + ' ' + link); msg('Image saved and your challenge link copied. Post them together.');
+    } catch (e) { if (e && e.name !== 'AbortError') msg('Sharing did not work here. Use Save image and Copy challenge link.'); }
+  };
+  $('bragCopy').onclick = async () => { const t = text() + ' ' + bragLink(bragStats()); try { await navigator.clipboard.writeText(t); msg('Challenge link copied. Paste it with your card.'); } catch (e) { msg(t); } };
+  if ($('bragDrop')) $('bragDrop').onclick = () => { S.challenge = null; save(); openBrag(); };
+}
+// a friend's challenge opened from a link
+function bragCheckChallenge() {
+  const code = new URLSearchParams(location.search).get('c'); if (!code) return;
+  const ch = bragDecode(code); if (!ch) return;
+  history.replaceState(null, '', location.pathname + location.search.replace(/([?&])c=[^&]*&?/, '$1').replace(/[?&]$/, ''));
+  S.challenge = ch; save();
+  const vs = bragVs(ch, bragStats());
+  openSheet(`<h2>${bragEsc(ch.name)} challenged you</h2>
+    <p>${bragEsc(ch.name)} is level ${ch.lvl} with ${ch.served} drinks served. Beat their stats, then brag about it.</p>${vs.html}
+    <button class="big" id="chGo">Accept the challenge</button>`, false);
+  $('chGo').onclick = () => { closeSheet(); toast(`Challenge on: beat ${ch.name}`, 'good'); };
+}
+{ const b = $('bragMenu'); if (b) b.onclick = () => { $('drawer').hidden = true; openBrag(); }; }
+setTimeout(bragCheckChallenge, 400);
+Object.assign(window.__bc, { openBrag, bragCard, bragStats, bragCode, bragDecode, bragCheckChallenge });

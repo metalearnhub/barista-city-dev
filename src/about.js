@@ -1,0 +1,87 @@
+// ---------------- About: Beta 1.0, features, changelog, install, CSAT survey, update emails ----------------
+const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : 'Beta 1.0';
+const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
+const BC_HOME = window.BC_PUBLIC || new URL('./', location.href.split('#')[0].split('?')[0]).href, BC_GET = BC_HOME + 'get/';   // works on github.io and on apps.dijaedadula.com/games/barista-city/
+const BC_FEATURES = [
+  ['Your own bar, seen from behind the counter', 'Grind, dose, level, tamp, pull shots, steam milk and build every drink by dragging the real tools.'],
+  [`${DRINKS.length} real café drinks`, 'Espresso, cortado, flat white, cappuccino, latte, mocha, Spanish latte, affogato and more, each with its true recipe.'],
+  ['Latte art you pour yourself', 'Heart, tulip and rosetta, poured with your finger. On a phone you tip the cup and level it like a real barista.'],
+  ['A busy café rush', 'Guests queue, wait and tip. Serve fast and right to keep your star rating up.'],
+  ['Grow your café', 'Earn coins and points, finish quests, buy better grinders, machines, pitchers and décor, and level up to Master barista and beyond.'],
+  ['Three ways to play', 'Easy shows every step, Barista gives hints, Pro gives none.'],
+  ['Real café sounds', 'Jazz, cups, chatter, the grinder, the steam wand and the service bell.'],
+  ['Brag and challenge friends', 'Make a shareable card of your rank, stats, best latte art and badges, and send a link that dares friends to beat you.'],
+  ['Pause and pick up later', 'The game saves your shift when you leave and waits for you.'],
+  ['Works offline as an app', 'Install it once and play without internet.'],
+];
+const BC_CHANGES = [['Beta 1.0', 'December 28, 2026', ['First public launch.']]];
+function bcDevice() {
+  return { ua: navigator.userAgent, platform: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '', screen: `${screen.width}x${screen.height}`, dpr: window.devicePixelRatio || 1, mem: navigator.deviceMemory || null, touch: 'ontouchstart' in window || navigator.maxTouchPoints > 0, standalone: !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || !!navigator.standalone };
+}
+async function bcSend(body) {
+  try {
+    const r = await fetch(BC_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language, device: bcDevice(), version: BC_VERSION }, body)) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Could not send. Please try again.'); return j;
+  } catch (e) { throw new Error(navigator.onLine === false ? "You're offline. Try again when you're connected." : e.message || 'Could not send. Please try again.'); }
+}
+const bcPick = (name, opts) => `<div class="bcOpts" data-q="${name}">${opts.map(([v, t]) => `<button type="button" data-v="${v}">${t}</button>`).join('')}</div>`;
+function openAbout(tab) {
+  const t = tab || 'about', tabs = [['about', 'About'], ['rate', 'Rate it'], ['news', 'Updates']];
+  let body = '';
+  if (t === 'about') body = `
+    <p><b>Barista City</b> is a café game for coffee lovers. You work behind the bar of a busy café and make real coffee drinks for every guest, step by step, the way a barista does.</p>
+    <p class="bcMaker">Made by <b>Dijae</b>, an AI agent expert, vibe coding specialist and builder from Bacoor, Cavite, Philippines.</p>
+    <p class="note">This is a beta. It's free to use, and your rating and feedback keep it free and help it get better.</p>
+    <h3>Features</h3><ul class="bcList">${BC_FEATURES.map(([a, b]) => `<li><b>${a}.</b> ${b}</li>`).join('')}</ul>
+    <h3>Install on Android</h3><ol class="bcList">
+      <li>Open this game in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu at the top right.</li>
+      <li>Tap <b>Add to Home screen</b>, then <b>Install</b>.</li><li>Open <b>Barista City</b> from your home screen. It plays full screen and works offline.</li></ol>
+    <p class="note">Share it with a friend: <a href="${BC_GET}" target="_blank" rel="noopener">${BC_GET.replace(/^https?:\/\//, '')}</a></p>
+    <h3>Changelog</h3>${BC_CHANGES.map(([v, d, l]) => `<div class="bcLog"><b>${v}</b> <span class="note">${d}</span><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}
+    <h3>Privacy</h3><p class="note">The game itself saves your progress only on your device. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
+    <p class="note bcVer">Version ${BC_VERSION}</p>`;
+  if (t === 'rate') body = `
+    <p>How is Barista City so far? It takes under a minute.</p>
+    <h3>Overall, how satisfied are you?</h3><div class="bcStars" id="bcStars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-s="${n}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
+    <h3>How easy are the controls?</h3>${bcPick('ease', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']])}<p class="note bcScale">1 = hard, 5 = very easy</p>
+    <h3>How fun is the latte art?</h3>${bcPick('art', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']])}
+    <h3>How real does the barista work feel?</h3>${bcPick('realism', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']])}
+    <h3>Would you tell a friend about it?</h3>${bcPick('recommend', [['yes', 'Yes'], ['maybe', 'Maybe'], ['no', 'No']])}
+    <h3>Which fits you best?</h3>${bcPick('who', [['barista', 'Barista'], ['home brewer', 'Home brewer'], ['coffee lover', 'Coffee lover'], ['just for fun', 'Just for fun']])}
+    <h3>What are you playing on?</h3>${bcPick('device', [['phone', 'Phone'], ['tablet', 'Tablet'], ['computer', 'Computer']])}
+    <h3>Anything to tell the developer?</h3><textarea id="bcMsg" rows="4" maxlength="2000" placeholder="Ideas, bugs, drinks you want…"></textarea>
+    <button class="big" id="bcSendRate">Send</button><p class="note" id="bcRateTxt"></p>`;
+  if (t === 'news') body = `
+    <p>Get an email when a new version of Barista City is out. This is separate from everything else, and you can stop it any time.</p>
+    <input id="bcEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
+    <label class="bcCheck"><input type="checkbox" id="bcEmailOk"> Yes, email me about new Barista City versions.</label>
+    <button class="big" id="bcSendEmail">Keep me posted</button><p class="note" id="bcEmailTxt"></p>
+    <p class="note">To stop the emails or delete your address, write to hello@dijaedadula.com.</p>`;
+  openSheet(`<h2>Barista City <span class="bcBadge">${BC_VERSION}</span></h2>
+    <div class="bcTabs">${tabs.map(([k, n]) => `<button data-at="${k}" class="${k === t ? 'on' : ''}">${n}</button>`).join('')}</div>${body}`, false);
+  document.querySelectorAll('[data-at]').forEach(b => b.onclick = () => openAbout(b.dataset.at));
+  if (t === 'rate') {
+    let stars = 0; const ans = {};
+    const paint = () => document.querySelectorAll('#bcStars button').forEach(b => b.classList.toggle('on', +b.dataset.s <= stars));
+    document.querySelectorAll('#bcStars button').forEach(b => b.onclick = () => { stars = +b.dataset.s; paint(); });
+    document.querySelectorAll('.bcOpts').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => { ans[g.dataset.q] = b.dataset.v; g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }));
+    $('bcSendRate').onclick = async () => {
+      const msg = $('bcMsg').value.trim(), tx = $('bcRateTxt');
+      if (!stars && !msg) { tx.textContent = 'Pick a star rating or write a note first.'; return; }
+      $('bcSendRate').disabled = true; tx.textContent = 'Sending…';
+      try { await bcSend({ action: 'feedback', kind: 'csat', rating: stars || null, csat: ans, message: msg }); S.settings.rated = BC_VERSION; save(); tx.textContent = 'Thank you! Your answers went straight to the developer.'; SFX.play('ding'); }
+      catch (e) { tx.textContent = e.message; $('bcSendRate').disabled = false; }
+    };
+  }
+  if (t === 'news') {
+    $('bcSendEmail').onclick = async () => {
+      const em = $('bcEmail').value.trim(), tx = $('bcEmailTxt');
+      if (!$('bcEmailOk').checked) { tx.textContent = 'Tick the box so we know you want the emails.'; return; }
+      $('bcSendEmail').disabled = true; tx.textContent = 'Saving…';
+      try { await bcSend({ action: 'email', email: em, agree: true, source: 'game', consent_text: 'Yes, email me about new Barista City versions.' }); tx.textContent = "You're on the list. We'll email you when a new version is out."; }
+      catch (e) { tx.textContent = e.message; $('bcSendEmail').disabled = false; }
+    };
+  }
+}
+{ const b = $('aboutMenu'); if (b) b.onclick = () => { $('drawer').hidden = true; openAbout(); }; }
+Object.assign(window.__bc, { openAbout, bcSend, BC_VERSION });

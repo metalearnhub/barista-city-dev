@@ -1,0 +1,47 @@
+// Barista City — a hands-on barista game. You stand behind the bar and drag the real tools:
+// portafilter, grinder, tamper, cups, pitcher, milk, syrups. Machines run by themselves while you juggle orders.
+'use strict';
+{
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt1 = v => (Math.round(v * 10) / 10).toFixed(1);
+const SAVE_KEY = 'barista-city-v1';
+
+// ---------------- Save ----------------
+const fresh = () => ({ v: 2, lvl: 1, xp: 0, coins: 40, rep: 3, gear: {}, quests: [],
+  stats: { served: 0, five: 0, shifts: 0, walkouts: 0, bestShift: 0, bestArt: 0, drinks: {} },
+  settings: { mode: 'easy', music: 0.5, amb: 0.6, sfx: 0.85, muted: false }, welcomed: false, tutDone: false });
+let S = fresh();
+try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(fresh(), JSON.parse(raw)); } catch (e) {}
+S.settings = Object.assign(fresh().settings, S.settings || {});
+S.stats = Object.assign(fresh().stats, S.stats || {});
+if (!S.settings.mode) S.settings.mode = S.settings.coach === false ? 'pro' : 'easy';
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+const tier = id => S.gear[id] || 0;
+const mode = () => G.tutorial ? 'easy' : (S.settings.mode || 'easy');
+const coachOn = () => mode() !== 'pro';
+const MODES = {
+  easy: { name: 'Easy', text: 'The item to drag glows with a path to where it goes. Machines start as soon as you load them. Patient guests. Coins ×0.9.', pay: 0.9 },
+  barista: { name: 'Barista', text: 'The hint bar tells you the next step, without the glow. You tap to start each machine and choose the foam.', pay: 1 },
+  pro: { name: 'Pro', text: 'No hints at all. Tap a guest to read the order. 15% more coins.', pay: 1.15 } };
+
+// ---------------- Runtime state ----------------
+const G = { running: false, practice: false, tutorial: false, t: 0, dur: 210, spawnIn: 2, guests: [], activeId: null, nextId: 1, res: null, ended: false };
+let jobs = [];             // running machine work
+let choice = null;         // open choice panel {g, key}
+let resultTimer = null;
+const newDrink = () => ({ cup: null, layers: [], shot: null, water: 0, waterBeforeShot: false, milk: null, pumps: {},
+  toppings: [], whip: false, ice: false, iceCream: false, art: null, shotAfterMilk: false });
+const active = () => G.guests.find(g => g.id === G.activeId && g.state !== 'leaving') || null;
+const capacity = () => 3 + tier('counter');
+const groupCount = () => [1, 2, 2, 3][tier('machine')];
+const wandCount = () => tier('machine') >= 1 || tier('pitcher') >= 2 ? 2 : 1;
+
+function toast(msg, cls = '') {
+  const d = document.createElement('div'); d.textContent = msg; if (cls) d.className = cls;
+  $('toast').appendChild(d); setTimeout(() => d.remove(), 2600);
+  while ($('toast').children.length > 3) $('toast').firstChild.remove();
+}
+function volume(d) { return d.layers.reduce((a, l) => a + l.ml, 0) + (d.milk && !d.milk.cold ? d.milk.ml * d.milk.foam / 100 : 0); }
