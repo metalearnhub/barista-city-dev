@@ -2314,7 +2314,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.1';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.1.1';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -2332,6 +2332,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.1.1', 'December 28, 2026', ['Shared gameplay stats now update right away when you change your card name or pour latte art (Practice included), and when you leave the game.', 'Play time now counts all the time the game is open on screen.']],
   ['Beta 1.1', 'December 28, 2026', ['Optional gameplay stats: choose to share your play stats to help tune the game, and turn it off anytime in Settings.', 'Export and import your progress in Settings, to move it to another phone or browser.', 'The installed app now updates itself when a new version is out.', 'Brag card: latte arts you haven\'t poured yet show faintly, and older saves fill in what they can.', 'The version and build number show in About.']],
   ['Beta 1.0', 'December 28, 2026', ['First public launch.']]];
 function bcDevice() {
