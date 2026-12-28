@@ -1,5 +1,6 @@
-// ---------------- About: Beta 1.0, features, changelog, install, CSAT survey, update emails ----------------
-const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : 'Beta 1.0';
+// ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
+const BC_PUB_VER = 'Beta 1.1';   // the public (Beta) version name; bump when promoting
+const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
 const BC_HOME = window.BC_PUBLIC || new URL('./', location.href.split('#')[0].split('?')[0]).href, BC_GET = BC_HOME + 'get/';   // works on github.io and on apps.dijaedadula.com/games/barista-city/
@@ -15,7 +16,9 @@ const BC_FEATURES = [
   ['Pause and pick up later', 'The game saves your shift when you leave and waits for you.'],
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
-const BC_CHANGES = [['Beta 1.0', 'December 28, 2026', ['First public launch.']]];
+const BC_CHANGES = [
+  ['Beta 1.1', 'December 28, 2026', ['Optional gameplay stats: choose to share your play stats to help tune the game, and turn it off anytime in Settings.', 'Export and import your progress in Settings, to move it to another phone or browser.', 'The installed app now updates itself when a new version is out.', 'Brag card: latte arts you haven\'t poured yet show faintly, and older saves fill in what they can.', 'The version and build number show in About.']],
+  ['Beta 1.0', 'December 28, 2026', ['First public launch.']]];
 function bcDevice() {
   return { ua: navigator.userAgent, platform: (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '', screen: `${screen.width}x${screen.height}`, dpr: window.devicePixelRatio || 1, mem: navigator.deviceMemory || null, touch: 'ontouchstart' in window || navigator.maxTouchPoints > 0, standalone: !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches) || !!navigator.standalone };
 }

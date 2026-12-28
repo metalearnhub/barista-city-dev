@@ -61,7 +61,7 @@ function bragCard(b, story) {
   const lg = bragLogoImg(), top = story ? 120 : 56;
   if (lg && lg.complete && lg.naturalWidth) { x.save(); bragRR(x, 70, top, 120, 120, 28); x.clip(); x.drawImage(lg, 70, top, 120, 120); x.restore(); }
   x.fillStyle = '#fff6e6'; x.font = F(800, 64); x.fillText('BARISTA CITY', 214, top + 72);
-  x.fillStyle = '#f2c28a'; x.font = B(800, 30); x.fillText('Beta 1.0 · café game', 216, top + 112);
+  x.fillStyle = '#f2c28a'; x.font = B(800, 30); x.fillText(BC_PUB_VER + ' · café game', 216, top + 112);
   // name and rank
   let y = top + (story ? 330 : 215);
   x.fillStyle = '#c9b39a'; x.font = B(700, story ? 34 : 26); x.fillText('BARISTA', 70, y - (story ? 100 : 74));
