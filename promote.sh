@@ -2,7 +2,7 @@
 # Promote the Dev build to the public Beta (apps.dijaedadula.com/games/barista-city/).
 # Usage: sh promote.sh <path to a clone of metalearnhub/barista-city> <new version number>
 # Example: sh promote.sh ../barista-city 44   then review, commit and push the beta repo.
-# Also: set BC_PUB_VER in src/about.js and add a BC_CHANGES entry; on Beta, update get/index.html (title, badge, VERSION, changelog) by hand.
+# Also: set BC_PUB_VER in src/about.js and add a BC_CHANGES entry; on Beta, update get/index.html (title, badge, VERSION, changelog) and the Apps hub badge in index.html by hand.
 set -e
 BETA="$1"; N="$2"
 [ -n "$BETA" ] && [ -n "$N" ] || { echo "usage: sh promote.sh <beta clone> <version>"; exit 1; }
@@ -16,6 +16,8 @@ grep -v 'DEV-ONLY' "$DEV/index.html" | sed -e 's#<title>Barista City Dev</title>
 # sw.js: same file list, Beta cache name
 sed -e "s/^const PREFIX = 'bc-dev-';/const PREFIX = 'bc-game-';/" -e "s/^const VERSION = PREFIX + 'v[0-9]*';/const VERSION = PREFIX + 'v$N';/" "$DEV/sw.js" > "$G/sw.js"
 echo "{\"v\":$N}" > "$G/version.json"
+# Download page pictures made from the Dev build (hero, bar, pour, upgrades, arts, share preview)
+[ -d "$DEV/landing/get/img" ] && cp "$DEV/landing/get/img/"*.jpg "$G/get/img/"
 # Privacy note on the download page: mention opt-in gameplay stats (once)
 if ! grep -q 'gameplay stats' "$G/get/index.html"; then
   python3 - "$G/get/index.html" <<'PY'
