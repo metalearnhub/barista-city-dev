@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* Download gate: a first visit that didn't come from the download page goes there first */(function(){try{var q=new URLSearchParams(location.search),ls=localStorage,k=q.get('k');
+var app=(window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: minimal-ui)').matches))||navigator.standalone;
+if(app||(k&&/^[A-Za-z0-9_-]{10,64}$/.test(k))||ls.getItem('barista-city-dltoken')||ls.getItem('barista-city-dlok')||ls.getItem('barista-city-v1')||ls.getItem('barista-city-shift-v1'))return;
+var get=/(^|\.)dijaedadula\.com$/.test(location.hostname)?new URL('get/',location.href.split('#')[0].split('?')[0]).href:'https://apps.dijaedadula.com/games/barista-city/get/',c=q.get('c');
+location.replace(get+(c&&/^[A-Za-z0-9_.~-]{1,400}$/.test(c)?'?c='+encodeURIComponent(c):''));}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Barista City Dev</title>
 <meta name="claude:search" content="Barista City is a mobile café game where you play the barista behind the counter with your own hands: drag the portafilter to the grinder, tamp, lock it in, pull espresso shots, steam milk and pour latte art for several guests at once before they run out of patience. It teaches real coffee recipes and ratios, with equipment upgrades, quests, levels, rush hours, café music and coffee machine sounds. A time-management cooking sim like a restaurant tycoon game, themed entirely around coffee.">
@@ -12,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=57">
+<link rel="stylesheet" href="style.css?v=58">
 </head>
 <body>
 <div id="app">
@@ -64,9 +69,9 @@
 <div id="toast" aria-live="polite"></div>
 
 <script>window.BC_ENV='dev';window.BC_PUBLIC='https://apps.dijaedadula.com/games/barista-city/';try{if(!localStorage.getItem('barista-city-v1-backup-dev')){var r=localStorage.getItem('barista-city-v1');if(r)localStorage.setItem('barista-city-v1-backup-dev',r);}}catch(e){}</script><!--DEV-ONLY-->
-<script src="data.js?v=57"></script>
-<script src="audio.js?v=57"></script>
-<script src="game.js?v=57"></script>
+<script src="data.js?v=58"></script>
+<script src="audio.js?v=58"></script>
+<script src="game.js?v=58"></script>
 <script>
 // Installable app + offline play
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

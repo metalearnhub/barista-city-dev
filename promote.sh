@@ -28,6 +28,22 @@ if o in s:
     open(p,'w').write(s)
 PY
 fi
+# Download page: remember on this device that it came through the download page, so the game's download gate lets it in (once)
+if ! grep -q 'barista-city-dlok' "$G/get/index.html"; then
+  python3 - "$G/get/index.html" <<'PY'
+import sys; p=sys.argv[1]; s=open(p).read()
+n=0
+def rep(a,b):
+    global s,n
+    if a in s: s=s.replace(a,b,1); n+=1
+rep("const withChal = u =>","const dlOk = t => { try { localStorage.setItem('barista-city-dlok', '1'); if (t) localStorage.setItem('barista-city-dltoken', t); } catch (e) {} };\nconst withChal = u =>")
+rep("if (j.status === 'already') {","if (j.status === 'already') { dlOk();")
+rep("  if (j.status === 'ok') {\n","  if (j.status === 'ok') {\n    dlOk(token);\n")
+rep("  if (j.status === 'used') {\n","  if (j.status === 'used') {\n    if (j.game) dlOk();\n")
+if n!=4: sys.exit('get/ gate patch: only %d of 4 spots found'%n)
+open(p,'w').write(s)
+PY
+fi
 # Beta keeps its own manifest.json (name "Barista City"), get/ page and backend settings.
 grep -q DEV-ONLY "$G/index.html" && { echo "dev line still in beta index"; exit 1; }
 echo "Promoted to $G as v$N. Check it, then commit and push the beta repo."
