@@ -2257,7 +2257,7 @@ function artIntro() {
   $('artCalBtn').onclick = () => openArtCalibration(artIntro);
 }
 function artIcon(k) {
-  const m = artTemplate(k), N = ART_N; let s = '';
+  const m = artTemplate(k, true), N = ART_N; let s = '';
   for (let y = 0; y < N; y += 4) for (let x = 0; x < N; x += 4) if (m[y * N + x]) s += `<rect x="${x}" y="${y}" width="4" height="4"/>`;
   return `<svg viewBox="0 0 ${N} ${N}" class="artIco"><circle cx="${N / 2}" cy="${N / 2}" r="${N / 2}" fill="#6b3d20"/><g fill="#fbf4e6">${s}</g></svg>`;
 }
@@ -2384,7 +2384,9 @@ function artDraw() {
   x.fillStyle = '#efe6d6'; x.beginPath(); x.arc(g.cx, g.cy, g.R * 1.32, 0, 7); x.fill();
   x.fillStyle = '#fbf8f2'; x.beginPath(); x.arc(g.cx, g.cy, g.R * 1.1, 0, 7); x.fill();
   x.strokeStyle = '#d9cfbf'; x.lineWidth = g.R * 0.03; x.stroke();
-  x.fillStyle = '#fbf8f2'; x.beginPath(); x.ellipse(g.cx - g.R * 1.22, g.cy, g.R * 0.16, g.R * 0.3, 0, 0, 7); x.fill(); x.stroke();
+  // the handle: left while you pour; when the art is revealed the cup turns to serve, art upright and handle on the right
+  const turnE = a.final ? (a.reveal == null ? 1 : a.reveal) : 0, phi = Math.PI * (1 - turnE);
+  x.fillStyle = '#fbf8f2'; x.beginPath(); x.ellipse(g.cx + Math.cos(phi) * g.R * 1.22, g.cy + Math.sin(phi) * g.R * 1.22, g.R * 0.16, g.R * 0.3, phi, 0, 7); x.fill(); x.stroke();
   // the drink surface: crema, then the milk shapes you have poured so far (or the final art)
   const lvl = 0.55 + a.fill * 0.45, sr = g.R * (0.78 + lvl * 0.22);
   x.save(); x.beginPath(); x.arc(g.cx, g.cy, sr, 0, 7); x.clip();
@@ -2399,6 +2401,7 @@ function artDraw() {
       const pg = x.createRadialGradient(px, py, 0, px, py, sr * 0.7); pg.addColorStop(0, `rgba(235,210,175,${Math.min(0.35, m * 0.5) * a.base})`); pg.addColorStop(1, 'rgba(235,210,175,0)'); x.fillStyle = pg; x.fillRect(g.cx - sr, g.cy - sr, sr * 2, sr * 2); } }
   const ox = a.slosh[0] * g.R * 0.13, oy = a.slosh[1] * g.R * 0.13;
   x.save(); x.translate(ox, oy);
+  if (turnE) { x.translate(g.cx, g.cy); x.rotate(-Math.PI / 2 * turnE); x.translate(-g.cx, -g.cy); }
   if (a.final) artPaint(x, g, a.final, a.reveal == null ? 1 : a.reveal);
   if (!a.final || a.reveal < 1) { x.globalAlpha = a.final ? 1 - a.reveal : 1; artLive(x, g, a); x.globalAlpha = 1; }
   x.restore();
@@ -2560,50 +2563,47 @@ function artPaint(x, g, sp, p) {
   x.save(); x.globalAlpha = p; x.translate(X, Y); x.rotate(sp.rot || 0); const sc = 0.9 + 0.1 * p; x.scale(sc, sc);
   x.fillStyle = ART_WHITE; x.strokeStyle = ART_WHITE; x.shadowColor = 'rgba(255,248,235,0.7)'; x.shadowBlur = R * 0.04; x.lineCap = 'round';
   const lop = sp.lop || 0, L = u => u < 0 ? u * (1 + lop) : u * (1 - lop);
-  const heart = (S, oy, round) => { x.beginPath(); for (let i = 0; i <= 64; i++) { const t = i / 64 * Math.PI * 2;
+  // a heart path (lobes up, tip down in the art's own upright frame); round = not pulled through yet, so an oval
+  const heartPath = (S, oy, round, rev) => { const m = sp.morph == null ? (round ? 0 : 1) : sp.morph;
+    for (let j = 0; j <= 64; j++) { const i = rev ? 64 - j : j, t = i / 64 * Math.PI * 2;
       let hx = 16 * Math.sin(t) ** 3, hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-      const m = sp.morph == null ? (round ? 0 : 1) : sp.morph;
-      hx = 15 * Math.sin(t) * (1 - m) + hx * m; hy = -15 * Math.cos(t) * (1 - m) + hy * m;
-      const px = L(hx) * S / 16, py = hy * S / 16 + oy; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); x.fill(); };
-  const crescent = (rx, ry, oy) => { x.beginPath(); x.ellipse(0, oy, rx * (1 - lop * 0.5), ry, 0, -0.2, Math.PI + 0.2); x.ellipse(0, oy - ry * 0.42, rx * 0.8, ry * 0.8, 0, Math.PI + 0.32, -0.32, true); x.closePath(); x.fill(); };
-  const S = sp.size * R;
+      hx = 15 * Math.sin(t) * (1 - m) + hx * m; hy = (-15 * Math.cos(t) + 2) * (1 - m) + hy * m;
+      const px = L(hx) * S / 16, py = hy * S / 16 + oy; j ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); };
+  const heart = (S, oy, round) => { x.beginPath(); heartPath(S, oy, round); x.fill(); };
+  const band = (So, oyo, Si, oyi, round) => { x.beginPath(); heartPath(So, oyo, round); heartPath(Si, oyi, round, true); x.fill('evenodd'); };
+  const S = sp.size * R, tr = sp.trail == null ? 0 : sp.trail;   // the pull-through line shows only while you drag
   if (sp.kind === 'sunk') {
     x.globalAlpha = p * 0.28; for (let i = 0; i < 6; i++) { x.beginPath(); x.arc(Math.sin(i * 2.3) * R * 0.35, Math.cos(i * 1.9) * R * 0.3, R * (0.07 + (i % 3) * 0.035), 0, 7); x.fill(); }
-  } else if (sp.kind === 'heart') {
-    heart(S, -S * 0.05, !sp.pull);
-    const tr = sp.trail == null ? (sp.pull ? 1 : 0) : sp.trail;
-    if (tr > 0) { x.shadowBlur = 0; x.lineWidth = R * 0.022; x.beginPath(); x.moveTo(0, -S * 0.55); x.quadraticCurveTo(L(S * 0.02), S * 0.4 * tr, 0, -S * 0.55 + S * 1.63 * tr); x.stroke(); }
-  } else if (sp.kind === 'tulip') {
-    const n = Math.max(1, sp.layers), step = S * 0.5, base = S * 0.25 * (n - 1);
-    for (let i = 0; i < n; i++) { const k = 1 - i * 0.14, oy = base + S * 0.1 - i * step;
-      if (i === n - 1) heart(S * 0.62 * k, oy - S * 0.12, !sp.pull); else crescent(S * 0.82 * k, S * 0.55 * k, oy); }
-    const tr = sp.trail == null ? (sp.pull ? 1 : 0) : sp.trail, y0 = base - (n - 1) * step - S * 0.45, y1 = base + S * 0.75;
-    if (tr > 0) { x.shadowBlur = 0; x.lineWidth = R * 0.02; x.beginPath(); x.moveTo(0, y0); x.lineTo(0, y0 + (y1 - y0) * tr); x.stroke(); }
-  } else if (sp.kind === 'rosetta') {
-    const n = Math.max(2, sp.leaves), len = S * 2.1, top = -len * 0.5;
-    for (let i = 0; i < n; i++) { const t = i / (n - 1), yy = top + t * len * 0.92, w = S * 0.75 * Math.sin(Math.PI * (0.12 + 0.8 * t)) * (0.55 + 0.45 * t);
-      x.lineWidth = R * (0.045 + 0.02 * t); x.beginPath(); const tr = sp.trail == null ? (sp.pull ? 1 : 0) : sp.trail, gap = R * 0.03 * (1 - tr);
-      x.moveTo(L(-w), yy - w * 0.25); x.quadraticCurveTo(-gap, yy + w * 0.35, -gap, yy + w * 0.12); x.stroke();
-      x.beginPath(); x.moveTo(gap, yy + w * 0.12); x.quadraticCurveTo(gap, yy + w * 0.35, L(w), yy - w * 0.25); x.stroke(); }
-    x.beginPath(); x.arc(0, top - S * 0.08, S * 0.13, 0, 7); x.fill();
-    const tr = sp.trail == null ? (sp.pull ? 1 : 0) : sp.trail;
-    if (tr > 0) { x.shadowBlur = 0; x.lineWidth = R * 0.02; x.beginPath(); x.moveTo(0, top - S * 0.08); x.lineTo(0, top - S * 0.08 + (len + S * 0.18) * tr); x.stroke(); }
+  } else if (sp.kind === 'heart') {          // one full, solid heart
+    heart(S, -S * 0.12, !sp.pull);
+    if (tr > 0 && tr < 1) { x.shadowBlur = 0; x.lineWidth = R * 0.018; x.globalAlpha = p * (1 - tr) * 0.8; x.beginPath(); x.moveTo(0, -S * 0.62); x.lineTo(0, -S * 0.62 + S * 1.6 * tr); x.stroke(); }
+  } else if (sp.kind === 'tulip') {          // a small heart on top, then a heart wrapped by stacked layers below it
+    const n = Math.max(1, sp.layers), round = !sp.pull;
+    heart(S * 0.4, -S * 0.12, round);
+    if (n >= 2) band(S * 0.7, S * 0.1, S * 0.53, -S * 0.04, round);
+    if (n >= 3) { band(S * 1.02, S * 0.34, S * 0.84, S * 0.18, round); heart(S * 0.34, -S * 1.12, round); }
+    if (tr > 0 && tr < 1) { x.shadowBlur = 0; x.lineWidth = R * 0.016; x.globalAlpha = p * (1 - tr) * 0.8; x.beginPath(); x.moveTo(0, -S * 1.15); x.lineTo(0, -S * 1.15 + S * 2.3 * tr); x.stroke(); }
+  } else if (sp.kind === 'rosetta') {        // a fern: a centre stem with paired leaves that widen toward the base
+    const n = Math.max(2, Math.round(Math.min(sp.leaves, 12) * 0.75)), joined = !!sp.pull || tr > 0.5, gap = joined ? 0 : R * 0.035;
+    const top = -S * 1.3, bot = S * 1.1;
+    for (let i = 0; i < n; i++) { const t = n === 1 ? 1 : i / (n - 1), yy = top + S * 0.16 + t * (bot - top - S * 0.5), w = S * (0.22 + 1.05 * Math.pow(t, 0.9));
+      x.lineWidth = R * (0.03 + 0.03 * t);
+      for (const sd of [-1, 1]) { x.beginPath(); x.moveTo(L(sd * w), yy - w * 0.42); x.quadraticCurveTo(L(sd * w * 0.35), yy + w * 0.22, sd * gap, yy + w * 0.36); x.stroke(); } }
+    if (joined) { x.shadowBlur = 0; x.lineWidth = R * 0.022; x.beginPath(); x.moveTo(0, top); x.lineTo(0, bot); x.stroke();   // the stem, pointed at both ends
+      x.beginPath(); x.moveTo(0, top - S * 0.08); x.quadraticCurveTo(S * 0.06, top + S * 0.06, 0, top + S * 0.16); x.quadraticCurveTo(-S * 0.06, top + S * 0.06, 0, top - S * 0.08); x.fill(); }
   }
   x.restore();
 }
-function artTemplate(k) {
+// a pixel mask of the clean art: upright (as served) or turned right (as poured: top to the right, tip to the left)
+function artTemplate(k, upright) {
   const N = ART_N, m = new Uint8Array(N * N);
+  const H = (u, v, cy, s) => { const X = u / s, Y = -(v - cy) / s; return Math.pow(X * X + Y * Y - 1, 3) - X * X * Y * Y * Y <= 0; };   // heart: lobes up
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const v = -((x / (N - 1)) * 2 - 1), u = (y / (N - 1)) * 2 - 1; let on = false;   // all three are poured sideways, tip to the left
-    if (k === 'heart') { const X = u / 0.58, Y = -(v - 0.08) / 0.58;
-      on = Math.pow(X * X + Y * Y - 1, 3) - X * X * Y * Y * Y <= 0; }
-    else if (k === 'tulip') {
-      const e = (cy, rx, ry) => (u * u) / (rx * rx) + ((v - cy) * (v - cy)) / (ry * ry) <= 1;
-      on = e(-0.38, 0.22, 0.17) || (e(-0.02, 0.4, 0.17) && !e(-0.12, 0.3, 0.12)) || (e(0.34, 0.5, 0.18) && !e(0.24, 0.38, 0.13)) || (Math.abs(u) < 0.04 && v > -0.5 && v < 0.6);
-    } else if (k === 'rosetta') {
-      const leaf = (u * u) / (0.36 * 0.36) + ((v - 0.02) * (v - 0.02)) / (0.66 * 0.66) <= 1, w = 0.36 * Math.sqrt(Math.max(0, 1 - ((v - 0.02) / 0.66) ** 2));
-      on = leaf && (Math.sin(v * 26) > -0.35 || Math.abs(u) < 0.05) && Math.abs(u) < w * (0.65 + 0.35 * ((v + 0.64) / 1.3)) || (Math.abs(u) < 0.035 && v > -0.7 && v < 0.75);
-    }
+    const sx = (x / (N - 1)) * 2 - 1, sy = (y / (N - 1)) * 2 - 1, u = upright ? sx : sy, v = upright ? sy : -sx; let on = false;
+    if (k === 'heart') on = H(u, v, -0.02, 0.6);
+    else if (k === 'tulip') on = H(u, v, -0.58, 0.18) || H(u, v, 0.0, 0.22) || (H(u, v, 0.14, 0.38) && !H(u, v, 0.06, 0.29)) || (H(u, v, 0.3, 0.55) && !H(u, v, 0.2, 0.45));
+    else if (k === 'rosetta') { const t = clamp((v + 0.62) / 1.18, 0, 1), w = 0.12 + 0.5 * Math.pow(t, 0.9);
+      on = (Math.abs(u) < 0.035 && v > -0.7 && v < 0.62) || (v > -0.62 && v < 0.58 && Math.abs(u) < w && Math.sin((v + Math.abs(u) * 0.75) * 24) > -0.15); }
     m[y * N + x] = on ? 1 : 0;
   }
   return m;
@@ -2862,12 +2862,12 @@ const BRAG_STD = { heart: { kind: 'heart', size: 0.56 }, tulip: { kind: 'tulip',
 function bragCup(x, cx, cy, R, k, b) {
   x.fillStyle = '#efe6d6'; x.beginPath(); x.arc(cx, cy, R * 1.28, 0, 7); x.fill();
   x.fillStyle = '#fbf8f2'; x.beginPath(); x.arc(cx, cy, R * 1.1, 0, 7); x.fill();
-  x.beginPath(); x.ellipse(cx - R * 1.2, cy, R * 0.15, R * 0.3, 0, 0, 7); x.fill();
+  x.beginPath(); x.ellipse(cx + R * 1.2, cy, R * 0.15, R * 0.3, 0, 0, 7); x.fill();   // served: handle on the right
   x.save(); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.clip();
   const cg = x.createRadialGradient(cx, cy, R * 0.2, cx, cy, R); cg.addColorStop(0, '#8e5530'); cg.addColorStop(0.75, '#a46a3c'); cg.addColorStop(1, '#c49a6c'); x.fillStyle = cg; x.fillRect(cx - R, cy - R, R * 2, R * 2);
   const B = b.artSp && b.artSp[k];
-  if (B) artPaint(x, { w: 0, h: 0, R, cx, cy }, Object.assign({ cx: 0, cy: 0 }, B.sp), 1);
-  else artPaint(x, { w: 0, h: 0, R, cx, cy }, Object.assign({ cx: 0, cy: 0, pull: true, rot: Math.PI / 2 }, BRAG_STD[k]), 0.26);   // not poured yet: the standard art, faint
+  if (B) artPaint(x, { w: 0, h: 0, R, cx, cy }, Object.assign({ cx: 0, cy: 0 }, B.sp, { rot: (B.sp.rot || 0) - Math.PI / 2 }), 1);   // shown upright, as served
+  else artPaint(x, { w: 0, h: 0, R, cx, cy }, Object.assign({ cx: 0, cy: 0, pull: true, rot: 0 }, BRAG_STD[k]), 0.26);   // not poured yet: the standard art, faint
   x.restore();
 }
 function bragCard(b, story) {
@@ -2900,9 +2900,9 @@ function bragCard(b, story) {
   // latte art
   x.fillStyle = '#f2c28a'; x.font = B(800, story ? 32 : 26); x.fillText(BRAG_ARTS.some(k => b.art[k]) || !S.stats.bestArt ? 'BEST LATTE ART' : `BEST LATTE ART · BEST POUR ${Math.round(S.stats.bestArt * 100)}%`, 70, y); y += story ? 40 : 20;
   const R = story ? 84 : 64, cw = (W - 140) / 3;
-  BRAG_ARTS.forEach((k, i) => { const cx = 70 + cw * i + cw / 2 + R * 0.12, cy = y + R * 1.35; bragCup(x, cx, cy, R, k, b);
-    x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, story ? 42 : 32); x.font = F(800, story ? 42 : 30); x.fillText(b.art[k] ? `${LATTE_ART[k].name} ${b.art[k]}%` : LATTE_ART[k].name, cx - R * 0.12, cy + R * 1.28 + (story ? 58 : 38));
-    if (!b.art[k]) { x.fillStyle = 'rgba(242,194,138,0.85)'; x.font = F(700, story ? 26 : 19); x.fillText('Not poured yet', cx - R * 0.12, cy + R * 1.28 + (story ? 92 : 60)); }
+  BRAG_ARTS.forEach((k, i) => { const cx = 70 + cw * i + cw / 2 - R * 0.12, cy = y + R * 1.35; bragCup(x, cx, cy, R, k, b);
+    x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, story ? 42 : 32); x.font = F(800, story ? 42 : 30); x.fillText(b.art[k] ? `${LATTE_ART[k].name} ${b.art[k]}%` : LATTE_ART[k].name, cx + R * 0.12, cy + R * 1.28 + (story ? 58 : 38));
+    if (!b.art[k]) { x.fillStyle = 'rgba(242,194,138,0.85)'; x.font = F(700, story ? 26 : 19); x.fillText('Not poured yet', cx + R * 0.12, cy + R * 1.28 + (story ? 92 : 60)); }
     x.textAlign = 'left'; });
   y += R * 2.7 + (story ? 100 : 70) + (BRAG_ARTS.every(k => b.art[k]) ? 0 : (story ? 30 : 22));
   // my bar: the player's own gear, with a shine on upgraded pieces (story card)

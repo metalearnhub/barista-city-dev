@@ -53,12 +53,12 @@ const BRAG_STD = { heart: { kind: 'heart', size: 0.56 }, tulip: { kind: 'tulip',
 function bragCup(x, cx, cy, R, k, b) {
   x.fillStyle = '#efe6d6'; x.beginPath(); x.arc(cx, cy, R * 1.28, 0, 7); x.fill();
   x.fillStyle = '#fbf8f2'; x.beginPath(); x.arc(cx, cy, R * 1.1, 0, 7); x.fill();
-  x.beginPath(); x.ellipse(cx - R * 1.2, cy, R * 0.15, R * 0.3, 0, 0, 7); x.fill();
+  x.beginPath(); x.ellipse(cx + R * 1.2, cy, R * 0.15, R * 0.3, 0, 0, 7); x.fill();   // served: handle on the right
   x.save(); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.clip();
   const cg = x.createRadialGradient(cx, cy, R * 0.2, cx, cy, R); cg.addColorStop(0, '#8e5530'); cg.addColorStop(0.75, '#a46a3c'); cg.addColorStop(1, '#c49a6c'); x.fillStyle = cg; x.fillRect(cx - R, cy - R, R * 2, R * 2);
   const B = b.artSp && b.artSp[k];
-  if (B) artPaint(x, { w: 0, h: 0, R, cx, cy }, Object.assign({ cx: 0, cy: 0 }, B.sp), 1);
-  else artPaint(x, { w: 0, h: 0, R, cx, cy }, Object.assign({ cx: 0, cy: 0, pull: true, rot: Math.PI / 2 }, BRAG_STD[k]), 0.26);   // not poured yet: the standard art, faint
+  if (B) artPaint(x, { w: 0, h: 0, R, cx, cy }, Object.assign({ cx: 0, cy: 0 }, B.sp, { rot: (B.sp.rot || 0) - Math.PI / 2 }), 1);   // shown upright, as served
+  else artPaint(x, { w: 0, h: 0, R, cx, cy }, Object.assign({ cx: 0, cy: 0, pull: true, rot: 0 }, BRAG_STD[k]), 0.26);   // not poured yet: the standard art, faint
   x.restore();
 }
 function bragCard(b, story) {
@@ -91,9 +91,9 @@ function bragCard(b, story) {
   // latte art
   x.fillStyle = '#f2c28a'; x.font = B(800, story ? 32 : 26); x.fillText(BRAG_ARTS.some(k => b.art[k]) || !S.stats.bestArt ? 'BEST LATTE ART' : `BEST LATTE ART · BEST POUR ${Math.round(S.stats.bestArt * 100)}%`, 70, y); y += story ? 40 : 20;
   const R = story ? 84 : 64, cw = (W - 140) / 3;
-  BRAG_ARTS.forEach((k, i) => { const cx = 70 + cw * i + cw / 2 + R * 0.12, cy = y + R * 1.35; bragCup(x, cx, cy, R, k, b);
-    x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, story ? 42 : 32); x.font = F(800, story ? 42 : 30); x.fillText(b.art[k] ? `${LATTE_ART[k].name} ${b.art[k]}%` : LATTE_ART[k].name, cx - R * 0.12, cy + R * 1.28 + (story ? 58 : 38));
-    if (!b.art[k]) { x.fillStyle = 'rgba(242,194,138,0.85)'; x.font = F(700, story ? 26 : 19); x.fillText('Not poured yet', cx - R * 0.12, cy + R * 1.28 + (story ? 92 : 60)); }
+  BRAG_ARTS.forEach((k, i) => { const cx = 70 + cw * i + cw / 2 - R * 0.12, cy = y + R * 1.35; bragCup(x, cx, cy, R, k, b);
+    x.textAlign = 'center'; x.fillStyle = '#fff6e6'; x.font = F(800, story ? 42 : 32); x.font = F(800, story ? 42 : 30); x.fillText(b.art[k] ? `${LATTE_ART[k].name} ${b.art[k]}%` : LATTE_ART[k].name, cx + R * 0.12, cy + R * 1.28 + (story ? 58 : 38));
+    if (!b.art[k]) { x.fillStyle = 'rgba(242,194,138,0.85)'; x.font = F(700, story ? 26 : 19); x.fillText('Not poured yet', cx + R * 0.12, cy + R * 1.28 + (story ? 92 : 60)); }
     x.textAlign = 'left'; });
   y += R * 2.7 + (story ? 100 : 70) + (BRAG_ARTS.every(k => b.art[k]) ? 0 : (story ? 30 : 22));
   // my bar: the player's own gear, with a shine on upgraded pieces (story card)
