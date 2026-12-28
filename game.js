@@ -1396,7 +1396,7 @@ function endShift() {
   S.stats.shifts++; S.stats.bestShift = Math.max(S.stats.bestShift, R.points); if (R.walkouts === 0 && R.served > 0) S.stats.cleanShifts = (S.stats.cleanShifts || 0) + 1;
   const grade = R.served === 0 ? 'D' : avg >= 4.6 && R.walkouts === 0 ? 'S' : avg >= 4 && R.walkouts <= 1 ? 'A' : avg >= 3.2 ? 'B' : avg >= 2.4 ? 'C' : 'D';
   if (grade === 'S') S.coins += 40;
-  const secs = R.t0 ? (Date.now() - R.t0) / 1000 : 0; S.stats.playSec = (S.stats.playSec || 0) + Math.min(secs, 3 * 3600);
+  const secs = R.t0 ? (Date.now() - R.t0) / 1000 : 0; bcPlayTick();   // play time is counted while the game is on screen
   save(); updateTop(); renderAll();
   try { bcStatsShift(R, grade, avg, secs); } catch (e) {}
   openSheet(`<h2>Shift complete</h2><div class="grade">${grade}</div>
@@ -2258,6 +2258,7 @@ function artClose(res, skipped) {
     const B = S.stats.artBest = S.stats.artBest || {}, k = res.pattern, sp = res.spec;
     if (!B[k] || res.score > B[k].s) { B[k] = { s: Math.round(res.score * 100) / 100, sp: { kind: sp.kind, size: sp.size, rot: sp.rot, lop: sp.lop, layers: sp.layers, leaves: sp.leaves, pull: sp.pull, cx: sp.cx || 0, cy: 0 } }; save(); }
   }
+  if (res && res.art && !skipped) bcStatsSync();               // send the new best art soon, Practice included
   if (res && res.art && !a.practice && G.res && G.res.arts) G.res.arts.push({ k: res.pattern, s: skipped ? 0 : Math.round(res.score * 100) / 100 });
   if (a.practice) { last = performance.now(); return; }
   const p = a.p; p.job = null;
@@ -2524,7 +2525,10 @@ function openBrag(fmt) {
   const draw = () => { const c = bragCard(bragStats(), story); try { $('bragImg').src = c.toDataURL('image/png'); } catch (e) {} return c; };
   let cv = draw(); const lg = bragLogoImg(); if (lg && !lg.complete) lg.onload = () => { if ($('bragImg')) cv = draw(); };
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if ($('bragImg')) cv = draw(); });
-  $('bragName').onchange = $('bragName').onblur = () => { const v = $('bragName').value.trim().slice(0, 24); if (v !== (S.settings.name || '')) { S.settings.name = v; save(); cv = draw(); } };
+  let bragT = 0;
+  const bragSetName = redraw => { const v = $('bragName').value.trim().slice(0, 24); if (v !== (S.settings.name || '')) { S.settings.name = v; save(); bcStatsSync(); } if (redraw) cv = draw(); };
+  $('bragName').oninput = () => { clearTimeout(bragT); bragT = setTimeout(() => bragSetName(true), 500); };
+  $('bragName').onchange = $('bragName').onblur = () => { clearTimeout(bragT); bragSetName(true); };
   document.querySelectorAll('[data-bf]').forEach(e => e.onclick = () => { S.settings.bragFmt = e.dataset.bf; save(); openBrag(e.dataset.bf); });
   const msg = t => { $('bragTxt').textContent = t; };
   const text = () => { const s = bragStats(); return `I'm a ${s.rank} (level ${s.lvl}) in Barista City with ${s.served} drinks served. Can you beat me?`; };
@@ -2640,6 +2644,7 @@ function bcSnap() {
 function bcQueue(ev) {
   if (S.settings.shareStats !== true) return;
   let q = []; try { q = JSON.parse(localStorage.getItem(BC_TQ) || '[]'); } catch (e) {}
+  if (ev.kind === 'sync') q = q.filter(e => e.kind !== 'sync');      // only the newest snapshot update matters
   q.push(Object.assign({ at: new Date().toISOString() }, ev)); q = q.slice(-40);
   try { localStorage.setItem(BC_TQ, JSON.stringify(q)); } catch (e) {}
   bcFlush();
@@ -2657,6 +2662,38 @@ function bcFlush() {
     .then(r => { if (r.ok) { let cur = []; try { cur = JSON.parse(localStorage.getItem(BC_TQ) || '[]'); } catch (e) {} localStorage.setItem(BC_TQ, JSON.stringify(cur.slice(batch.length))); } })
     .catch(() => {}).then(() => { bcFlushing = false; });
 }
+// a snapshot update a few seconds after a change (card name, a latte art pour), so the CRM doesn't wait for the next shift
+let bcSyncT = 0;
+function bcStatsSync(now) {
+  if (S.settings.shareStats !== true) return;
+  clearTimeout(bcSyncT);
+  if (now) { bcQueue({ kind: 'sync', snap: bcSnap() }); return; }
+  bcSyncT = setTimeout(() => bcQueue({ kind: 'sync', snap: bcSnap() }), 4000);
+}
+// play time = time the game is open and on screen (not only shifts), capped per stretch
+let bcActive = document.hidden ? 0 : Date.now();
+function bcPlayTick() {
+  if (!bcActive) return;
+  const now = Date.now(), add = Math.min((now - bcActive) / 1000, 3 * 3600);
+  bcActive = document.hidden ? 0 : now;
+  if (add > 0) { S.stats.playSec = (S.stats.playSec || 0) + add; save(); }
+}
+// leaving the app: send what's queued with sendBeacon, which survives the page closing
+function bcLeave() {
+  bcPlayTick(); clearTimeout(bcSyncT);
+  if (S.settings.shareStats !== true || bcFlushing || !navigator.sendBeacon) return;
+  let q = []; try { q = JSON.parse(localStorage.getItem(BC_TQ) || '[]').filter(e => e.kind !== 'sync'); } catch (e) {}
+  q.push({ at: new Date().toISOString(), kind: 'sync', snap: bcSnap() });
+  const batch = q.slice(-30);
+  let tok = null; try { tok = localStorage.getItem('barista-city-dltoken'); } catch (e) {}
+  const body = JSON.stringify({ action: 'stats', pid: bcPid(true), name: (S.settings.name || '').slice(0, 40), env: BC_ENV, version: BC_VERSION, build: BC_BUILD, token: tok,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language, device: bcDevice(), events: batch });
+  let ok = false; try { ok = navigator.sendBeacon(BC_API, new Blob([body], { type: 'text/plain' })); } catch (e) {}
+  try { localStorage.setItem(BC_TQ, JSON.stringify(ok ? [] : q)); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) bcLeave(); else bcActive = Date.now(); });
+window.addEventListener('pagehide', bcLeave);
+setInterval(() => { if (!document.hidden) bcPlayTick(); }, 60000);
 function bcStatsShift(R, grade, avg, secs) {
   bcQueue({ kind: 'shift', snap: bcSnap(), shift: { grade, points: R.points, served: R.served, walkouts: R.walkouts, avgStars: Math.round(avg * 100) / 100, stars: R.stars.slice(0, 60),
     coins: R.coins, tips: R.tips, xp: R.xp, combo: R.combos || 0, rush: R.rush, quests: R.quests, perfShots: R.perfShots || 0, perfMilks: R.perfMilks || 0, drinks: R.drinks || {},
@@ -2682,5 +2719,5 @@ const bcAskTimer = setInterval(() => {
   if (S.tutDone && !(G.running && !G.ended) && $('sheet').hidden && !G.artOpen && !document.querySelector('.pauseBox:not([hidden]), #pause:not([hidden])')) { clearInterval(bcAskTimer); bcStatsNotice(); }
 }, 5000);
 window.addEventListener('online', () => bcFlush());
-Object.assign(window.__bc, { bcSnap, bcQueue, bcFlush, bcStatsNotice, bcSetShare, bcPid });
+Object.assign(window.__bc, { bcSnap, bcQueue, bcFlush, bcStatsNotice, bcSetShare, bcPid, bcStatsSync, bcLeave, bcPlayTick });
 }

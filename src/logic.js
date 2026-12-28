@@ -445,7 +445,7 @@ function endShift() {
   S.stats.shifts++; S.stats.bestShift = Math.max(S.stats.bestShift, R.points); if (R.walkouts === 0 && R.served > 0) S.stats.cleanShifts = (S.stats.cleanShifts || 0) + 1;
   const grade = R.served === 0 ? 'D' : avg >= 4.6 && R.walkouts === 0 ? 'S' : avg >= 4 && R.walkouts <= 1 ? 'A' : avg >= 3.2 ? 'B' : avg >= 2.4 ? 'C' : 'D';
   if (grade === 'S') S.coins += 40;
-  const secs = R.t0 ? (Date.now() - R.t0) / 1000 : 0; S.stats.playSec = (S.stats.playSec || 0) + Math.min(secs, 3 * 3600);
+  const secs = R.t0 ? (Date.now() - R.t0) / 1000 : 0; bcPlayTick();   // play time is counted while the game is on screen
   save(); updateTop(); renderAll();
   try { bcStatsShift(R, grade, avg, secs); } catch (e) {}
   openSheet(`<h2>Shift complete</h2><div class="grade">${grade}</div>

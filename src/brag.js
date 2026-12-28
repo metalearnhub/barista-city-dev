@@ -119,7 +119,10 @@ function openBrag(fmt) {
   const draw = () => { const c = bragCard(bragStats(), story); try { $('bragImg').src = c.toDataURL('image/png'); } catch (e) {} return c; };
   let cv = draw(); const lg = bragLogoImg(); if (lg && !lg.complete) lg.onload = () => { if ($('bragImg')) cv = draw(); };
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if ($('bragImg')) cv = draw(); });
-  $('bragName').onchange = $('bragName').onblur = () => { const v = $('bragName').value.trim().slice(0, 24); if (v !== (S.settings.name || '')) { S.settings.name = v; save(); cv = draw(); } };
+  let bragT = 0;
+  const bragSetName = redraw => { const v = $('bragName').value.trim().slice(0, 24); if (v !== (S.settings.name || '')) { S.settings.name = v; save(); bcStatsSync(); } if (redraw) cv = draw(); };
+  $('bragName').oninput = () => { clearTimeout(bragT); bragT = setTimeout(() => bragSetName(true), 500); };
+  $('bragName').onchange = $('bragName').onblur = () => { clearTimeout(bragT); bragSetName(true); };
   document.querySelectorAll('[data-bf]').forEach(e => e.onclick = () => { S.settings.bragFmt = e.dataset.bf; save(); openBrag(e.dataset.bf); });
   const msg = t => { $('bragTxt').textContent = t; };
   const text = () => { const s = bragStats(); return `I'm a ${s.rank} (level ${s.lvl}) in Barista City with ${s.served} drinks served. Can you beat me?`; };

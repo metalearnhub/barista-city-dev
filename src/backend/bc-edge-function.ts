@@ -113,10 +113,14 @@ Deno.serve(async (req) => {
       const pid = clip(b.pid, 40) || "";
       if (!/^[a-z0-9-]{16,40}$/.test(pid)) return json(req, { error: "bad id" }, 400);
       if (b.action === "stats_delete") { await db.from("bc_players").delete().eq("id", pid); return json(req, { status: "ok" }); }
-      const evs = (Array.isArray(b.events) ? b.events : []).slice(0, 30).filter((e: any) => e && (e.kind === "open" || e.kind === "shift"));
+      // open and shift are kept as events; sync only refreshes the player's latest snapshot (name change, a latte art pour, leaving the app)
+      const evs = (Array.isArray(b.events) ? b.events : []).slice(0, 30).filter((e: any) => e && (e.kind === "open" || e.kind === "shift" || e.kind === "sync"));
       if (!evs.length) return json(req, { status: "ok", n: 0 });
-      const { count } = await db.from("bc_player_events").select("id", { count: "exact", head: true }).eq("player_id", pid).gt("at", ago(36e5));
-      if ((count || 0) >= 120) return json(req, { error: "slow down" }, 429);
+      const keep = evs.filter((e: any) => e.kind !== "sync");
+      if (keep.length) {
+        const { count } = await db.from("bc_player_events").select("id", { count: "exact", head: true }).eq("player_id", pid).gt("at", ago(36e5));
+        if ((count || 0) >= 120) return json(req, { error: "slow down" }, 429);
+      }
       const num = (v: unknown, lo = -1e9, hi = 1e9) => { const x = Number(v); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : null; };
       const int = (v: unknown, hi = 1e9) => { const x = num(v, 0, hi); return x == null ? null : Math.round(x); };
       const small = (o: unknown) => { try { const t = JSON.stringify(o ?? null); return t.length <= 12000 ? JSON.parse(t) : null; } catch { return null; } };
@@ -124,7 +128,8 @@ Deno.serve(async (req) => {
       const rows = evs.map((e: any) => ({ player_id: pid, at: when(e.at), kind: e.kind, data: small({ snap: e.snap, shift: e.shift }) }));
       const last = rows.reduce((a: any, r: any) => (r.at > a.at ? r : a), rows[0]), snap = (evs.find((e: any) => when(e.at) === last.at) || evs[evs.length - 1]).snap || {};
       const st = snap.stats || {}, ab = st.artBest || {};
-      const { data: old } = await db.from("bc_players").select("id, country, opens").eq("id", pid).maybeSingle();
+      const { data: old } = await db.from("bc_players").select("id, country, opens, last_seen").eq("id", pid).maybeSingle();
+      if (!keep.length && old && old.last_seen && Date.parse(old.last_seen) > Date.now() - 1000) return json(req, { status: "ok", n: 0, skipped: true });
       const g = old && old.country ? {} : await geo(ip);
       const row: any = {
         id: pid, name: clip(b.name, 40), env: clip(b.env, 10), version: clip(b.version, 30), build: int(b.build, 1e6), token: clip(b.token, 64) || undefined,
@@ -138,10 +143,10 @@ Deno.serve(async (req) => {
       if (row.token === undefined) delete row.token;
       const { error: e1 } = await db.from("bc_players").upsert(row, { onConflict: "id" });
       if (e1) throw e1;
-      const { error: e2 } = await db.from("bc_player_events").insert(rows);
-      if (e2) throw e2;
+      const save = rows.filter((r: any) => r.kind !== "sync");
+      if (save.length) { const { error: e2 } = await db.from("bc_player_events").insert(save); if (e2) throw e2; }
       await db.from("bc_player_events").delete().lt("at", ago(365 * 864e5));
-      return json(req, { status: "ok", n: rows.length });
+      return json(req, { status: "ok", n: rows.length, kept: save.length });
     }
     return json(req, { error: "unknown action" }, 400);
   } catch (e) {

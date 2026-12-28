@@ -21,6 +21,7 @@ function bcSnap() {
 function bcQueue(ev) {
   if (S.settings.shareStats !== true) return;
   let q = []; try { q = JSON.parse(localStorage.getItem(BC_TQ) || '[]'); } catch (e) {}
+  if (ev.kind === 'sync') q = q.filter(e => e.kind !== 'sync');      // only the newest snapshot update matters
   q.push(Object.assign({ at: new Date().toISOString() }, ev)); q = q.slice(-40);
   try { localStorage.setItem(BC_TQ, JSON.stringify(q)); } catch (e) {}
   bcFlush();
@@ -38,6 +39,38 @@ function bcFlush() {
     .then(r => { if (r.ok) { let cur = []; try { cur = JSON.parse(localStorage.getItem(BC_TQ) || '[]'); } catch (e) {} localStorage.setItem(BC_TQ, JSON.stringify(cur.slice(batch.length))); } })
     .catch(() => {}).then(() => { bcFlushing = false; });
 }
+// a snapshot update a few seconds after a change (card name, a latte art pour), so the CRM doesn't wait for the next shift
+let bcSyncT = 0;
+function bcStatsSync(now) {
+  if (S.settings.shareStats !== true) return;
+  clearTimeout(bcSyncT);
+  if (now) { bcQueue({ kind: 'sync', snap: bcSnap() }); return; }
+  bcSyncT = setTimeout(() => bcQueue({ kind: 'sync', snap: bcSnap() }), 4000);
+}
+// play time = time the game is open and on screen (not only shifts), capped per stretch
+let bcActive = document.hidden ? 0 : Date.now();
+function bcPlayTick() {
+  if (!bcActive) return;
+  const now = Date.now(), add = Math.min((now - bcActive) / 1000, 3 * 3600);
+  bcActive = document.hidden ? 0 : now;
+  if (add > 0) { S.stats.playSec = (S.stats.playSec || 0) + add; save(); }
+}
+// leaving the app: send what's queued with sendBeacon, which survives the page closing
+function bcLeave() {
+  bcPlayTick(); clearTimeout(bcSyncT);
+  if (S.settings.shareStats !== true || bcFlushing || !navigator.sendBeacon) return;
+  let q = []; try { q = JSON.parse(localStorage.getItem(BC_TQ) || '[]').filter(e => e.kind !== 'sync'); } catch (e) {}
+  q.push({ at: new Date().toISOString(), kind: 'sync', snap: bcSnap() });
+  const batch = q.slice(-30);
+  let tok = null; try { tok = localStorage.getItem('barista-city-dltoken'); } catch (e) {}
+  const body = JSON.stringify({ action: 'stats', pid: bcPid(true), name: (S.settings.name || '').slice(0, 40), env: BC_ENV, version: BC_VERSION, build: BC_BUILD, token: tok,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: navigator.language, device: bcDevice(), events: batch });
+  let ok = false; try { ok = navigator.sendBeacon(BC_API, new Blob([body], { type: 'text/plain' })); } catch (e) {}
+  try { localStorage.setItem(BC_TQ, JSON.stringify(ok ? [] : q)); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) bcLeave(); else bcActive = Date.now(); });
+window.addEventListener('pagehide', bcLeave);
+setInterval(() => { if (!document.hidden) bcPlayTick(); }, 60000);
 function bcStatsShift(R, grade, avg, secs) {
   bcQueue({ kind: 'shift', snap: bcSnap(), shift: { grade, points: R.points, served: R.served, walkouts: R.walkouts, avgStars: Math.round(avg * 100) / 100, stars: R.stars.slice(0, 60),
     coins: R.coins, tips: R.tips, xp: R.xp, combo: R.combos || 0, rush: R.rush, quests: R.quests, perfShots: R.perfShots || 0, perfMilks: R.perfMilks || 0, drinks: R.drinks || {},
@@ -63,4 +96,4 @@ const bcAskTimer = setInterval(() => {
   if (S.tutDone && !(G.running && !G.ended) && $('sheet').hidden && !G.artOpen && !document.querySelector('.pauseBox:not([hidden]), #pause:not([hidden])')) { clearInterval(bcAskTimer); bcStatsNotice(); }
 }, 5000);
 window.addEventListener('online', () => bcFlush());
-Object.assign(window.__bc, { bcSnap, bcQueue, bcFlush, bcStatsNotice, bcSetShare, bcPid });
+Object.assign(window.__bc, { bcSnap, bcQueue, bcFlush, bcStatsNotice, bcSetShare, bcPid, bcStatsSync, bcLeave, bcPlayTick });
