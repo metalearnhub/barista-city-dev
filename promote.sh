@@ -12,12 +12,14 @@ sh "$DEV/src/build.sh" "$DEV/game.js"
 cp "$DEV/style.css" "$DEV/data.js" "$DEV/audio.js" "$DEV/game.js" "$DEV/CREDITS.md" "$G/"
 cp -r "$DEV/icons/." "$G/icons/"; cp -r "$DEV/audio/." "$G/audio/"
 # index.html: drop the dev-only line, Beta title, new version
-grep -v 'DEV-ONLY' "$DEV/index.html" | sed -e 's#<title>Barista City Dev</title>#<title>Barista City</title>#' -e "s/?v=[0-9]*/?v=$N/g" > "$G/index.html"
+grep -v 'DEV-ONLY' "$DEV/index.html" | sed -e 's#<title>Barista City Dev</title>#<title>Barista City</title>#' -e "s/?v=[0-9]*/?v=$N/g" -e 's#https://metalearnhub.github.io/barista-city-dev/landing/get/img/#https://apps.dijaedadula.com/games/barista-city/get/img/#g' -e 's#https://metalearnhub.github.io/barista-city-dev/#https://apps.dijaedadula.com/games/barista-city/#g' > "$G/index.html"
 # sw.js: same file list, Beta cache name
 sed -e "s/^const PREFIX = 'bc-dev-';/const PREFIX = 'bc-game-';/" -e "s/^const VERSION = PREFIX + 'v[0-9]*';/const VERSION = PREFIX + 'v$N';/" "$DEV/sw.js" > "$G/sw.js"
 echo "{\"v\":$N}" > "$G/version.json"
 # Download page pictures made from the Dev build (hero, bar, pour, upgrades, arts, share preview)
 [ -d "$DEV/landing/get/img" ] && cp "$DEV/landing/get/img/"*.jpg "$G/get/img/"
+# Share preview (title, description, Open Graph image) on the download page and the Apps hub
+python3 "$DEV/landing/og/beta_share.py" "$BETA"
 # Privacy note on the download page: mention opt-in gameplay stats (once)
 if ! grep -q 'gameplay stats' "$G/get/index.html"; then
   python3 - "$G/get/index.html" <<'PY'
@@ -46,4 +48,5 @@ PY
 fi
 # Beta keeps its own manifest.json (name "Barista City"), get/ page and backend settings.
 grep -q DEV-ONLY "$G/index.html" && { echo "dev line still in beta index"; exit 1; }
+grep -q 'barista-city-dev' "$G/index.html" && { echo "dev URL still in beta index"; exit 1; }
 echo "Promoted to $G as v$N. Check it, then commit and push the beta repo."
