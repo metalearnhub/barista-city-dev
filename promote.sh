@@ -15,6 +15,16 @@ grep -v 'DEV-ONLY' "$DEV/index.html" | sed -e 's#<title>Barista City Dev</title>
 # sw.js: same file list, Beta cache name
 sed -e "s/^const PREFIX = 'bc-dev-';/const PREFIX = 'bc-game-';/" -e "s/^const VERSION = PREFIX + 'v[0-9]*';/const VERSION = PREFIX + 'v$N';/" "$DEV/sw.js" > "$G/sw.js"
 echo "{\"v\":$N}" > "$G/version.json"
+# Privacy note on the download page: mention opt-in gameplay stats (once)
+if ! grep -q 'gameplay stats' "$G/get/index.html"; then
+  python3 - "$G/get/index.html" <<'PY'
+import sys; p=sys.argv[1]; s=open(p).read()
+o='<p><b>Why:</b>'
+if o in s:
+    s=s.replace(o,'<p><b>Gameplay stats, only if you turn them on:</b> inside the game you can choose to share your play stats (level, coins, drinks, scores, latte art, shift results, game settings, your Brag card name, device type, language and approximate city and country). They are tied to a random player id, not your email. Turning the switch off in Settings deletes them.</p>\n    '+o,1)
+    open(p,'w').write(s)
+PY
+fi
 # Beta keeps its own manifest.json (name "Barista City"), get/ page and backend settings.
 grep -q DEV-ONLY "$G/index.html" && { echo "dev line still in beta index"; exit 1; }
 echo "Promoted to $G as v$N. Check it, then commit and push the beta repo."
