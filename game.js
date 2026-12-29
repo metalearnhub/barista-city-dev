@@ -3135,14 +3135,26 @@ function campOpen(c) { return S.lvl >= campLv(c) && (!c.needGrad || campGradCoun
 function campWhy(c) { return S.lvl < campLv(c) ? `Opens at level ${campLv(c)}` : c.needCup ? 'Opens after you win the City Cup' : `Opens after ${c.needGrad} camp certificates`; }
 
 // ---------- the pour ----------
+// Every camp art pours like the heart, tulip and rosetta (his ask): same cup, fill the base in the centre, tip the phone
+// toward the pitcher while you pour and bring it back to level on the finishing move. Only the pattern and the moment you
+// level change. The face arts (bear, elephant) and the full-cup arts (ripple web, 3D foam art) pour into a level cup.
+const CAMP_FLAT = ['bear', 'elephant'];
+function campNoTilt(k) { const d = CART[k]; return !d || !!d.full || CAMP_FLAT.includes(k); }
+function campLevelAt(d) { const pi = d.moves.findIndex(m => m.k === 'pull'); if (pi >= 0) return pi; const p = d.moves.map((m, i) => !m.tool ? i : -1).filter(i => i >= 0);
+  const tr = p.find(i => d.moves[i].k === 'trace' && i > 0); return tr != null ? tr : p[p.length - 1]; }
+function campLastPour(d) { let L = -1; d.moves.forEach((m, i) => { if (!m.tool) L = i; }); return L; }
+function campTiltNow() { return artSensor.rg; }                   // phone upright, right side down = tipped toward the pitcher
 // called by artStart (art.js) when the chosen art is a camp art
 function campPourStart() {
   const a = art, el = $('artBox'), d = CART[a.target];
   a.camp = { k: a.target, def: d, ph: 'base', mi: 0, res: d.moves.map(() => ({ c: 0, s: 0 })), fill: 0, baseRel: null, t: 0, mt: 0, idle: 0, inp: { down: false, u: 0, v: 0 }, prev: false,
-    pullOk: false, ghost: mode() === 'easy', pro: mode() === 'pro', msg: '', trail: [], img: {}, lastImg: null, wasDown: false };
+    pullOk: false, ghost: mode() === 'easy', pro: mode() === 'pro', msg: '', trail: [], img: {}, lastImg: null, wasDown: false,
+    tilt: !campNoTilt(a.target), sensor: artSensor.has, tiltT: 0, tiltGood: 0, tiltPeak: 0, tiltNow: null, t0: null, t1: null, lvAt: campLevelAt(d), lastPour: campLastPour(d) };
+  a.knocks = 0; a.settle = 0; a.slosh = [0, 0];
   a.stage = 'pour'; a.final = null; a.reveal = null;
   el.innerHTML = `<div class="artHud"><div><b>${d.n}</b> <span id="artStep"></span></div><div class="artFill"><i id="artFillBar"></i></div></div>
-    <canvas id="artCv2"></canvas><div class="artBtns"><span class="note" id="cpTool"></span></div>`;
+    <canvas id="artCv2"></canvas><div class="artBtns"><button id="artTap" class="ghost">Tap the cup</button><span class="note" id="cpTool"></span></div>`;
+  $('artTap').onclick = () => artKnock();
   const cv = $('artCv2'), dpr = Math.min(2, window.devicePixelRatio || 1);
   const r = cv.getBoundingClientRect(); cv.width = Math.max(200, r.width * dpr); cv.height = Math.max(200, r.height * dpr);
   a.cv = cv; a.dpr = dpr;
@@ -3160,6 +3172,11 @@ const cDist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 function campBaseZone(d) { return d.full ? [0.6, 0.78] : ART_BASE; }
 function campStep(dt) {
   const a = art, C = a.camp, d = C.def, I = C.inp, went = I.down && !C.prev, left = !I.down && C.prev; C.prev = I.down; C.t += dt; C.mt += dt;
+  a.slosh[0] += (artSensor.tx - a.slosh[0]) * Math.min(1, dt * 5); a.slosh[1] += (artSensor.ty - a.slosh[1]) * Math.min(1, dt * 5); if (a.settle > 0) a.settle = Math.max(0, a.settle - dt * 1.5);
+  if (!C.sensor && artSensor.has) C.sensor = true;
+  if (C.tilt && C.sensor && artSensor.has) { const tl = campTiltNow(); C.tiltNow = tl; C.tiltPeak = Math.max(tl, (C.tiltPeak || 0) - dt * 20);   // short grace, like the classic arts
+    const pouring = I.down && (C.ph === 'base' || (C.ph === 'move' && !d.moves[C.mi].tool && C.mi < C.lvAt));
+    if (pouring) { C.tiltT += dt; if (tl >= ART_TIP[0] && tl <= ART_TIP[1]) C.tiltGood += dt; } }
   let msg = '';
   if (C.ph === 'base') {
     const Z = campBaseZone(d);
@@ -3216,7 +3233,10 @@ function campStep(dt) {
 }
 function campDense(path) { const o = []; for (let i = 0; i < path.length - 1; i++) { const a = path[i], b = path[i + 1], n = Math.max(2, Math.ceil(cDist(a, b) / 0.05)); for (let j = 0; j < n; j++) o.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); } o.push(path[path.length - 1]); return o; }
 function campNext() {
-  const a = art, C = a.camp; if (C.ph === 'base') { C.ph = 'move'; C.mi = 0; } else C.mi++;
+  const a = art, C = a.camp;
+  if (C.tilt && C.sensor && C.ph === 'move' && C.mi === C.lastPour) C.t1 = artSensor.has ? campTiltNow() : null;   // level by the end of the last pour
+  if (C.ph === 'base') { C.ph = 'move'; C.mi = 0; } else C.mi++;
+  if (C.tilt && C.sensor && C.mi === C.lvAt && C.t0 == null) C.t0 = C.tiltPeak;                                      // still tipped as the finishing move starts
   C.mt = 0; C.idle = 0; C.beat = 0; C.beatT = null; C.beatHit = false; C.flip = null; C.wdir = 0; C.lane = 0; C.tr = null; C.trHit = null; C.trail = []; C.pStart = null; C.dStart = null; C.prev = false;
   C.inp.down = false;                                       // every move starts with a fresh press
   if (C.mi >= C.def.moves.length) campFinish();
@@ -3229,6 +3249,13 @@ function campScore(a) {
   const hasPull = d.moves.some(m => m.k === 'pull'); if (hasPull && !C.pullOk) flaws.push([0.55, 'No pull-through, so it stayed blurry and round. Drag from right to left at the end.']);
   const avg = scores.length ? scores.reduce((x, y) => x + y, 0) / scores.length : 1;
   let score = avg * (baseOk ? 1 : 0.85) * (hasPull && !C.pullOk ? 0.6 : 1);
+  if (C.tilt && C.sensor && C.tiltT > 0.8) {                // the tilt, scored like the heart, tulip and rosetta
+    const fr = C.tiltGood / C.tiltT, fin = hasPull ? 'pull-through' : 'last pour';
+    if (fr < 0.35) { score *= 0.8; flaws.push([0.78, 'The cup stayed level while you poured, so the milk never pooled and the art came out thin. Tip the phone toward the pitcher (right side down) as you pour.']); }
+    else if (C.t0 != null && C.t0 < ART_LEVEL) { score *= 0.92; flaws.push([0.85, `You levelled the cup too early, so the art spread flat. Keep it tipped until the ${fin}, then level it.`]); }
+    else if (C.t1 != null && C.t1 > Math.max(ART_LEVEL, (C.t0 || 0) * 0.5)) { score *= 0.9; flaws.push([0.8, `The cup was still tipped at the end of the ${fin}, so the art slid to one side. Bring the phone back to level as you finish.`]); }
+  }
+  score += (a.knocks > 0 ? 0.02 : 0) + (gpPitcher() ? 2 : tier('pitcher')) * 0.02;   // tapping the cup and a better pitcher help, like the classic arts
   if (mode() === 'easy') score = Math.min(1, score * 1.06 + 0.03);
   score = clamp(score, 0.05, 1);
   const worst = flaws.sort((x, y) => x[0] - y[0])[0], ok = score >= 0.35 && scores.every(s => s > 0);
@@ -3284,10 +3311,14 @@ function campDraw() {
   const cg = x.createRadialGradient(g.cx, g.cy, sr * 0.2, g.cx, g.cy, sr);
   cg.addColorStop(0, `rgb(${110 + b0 * 40},${62 + b0 * 30},${34 + b0 * 22})`); cg.addColorStop(0.75, `rgb(${128 + b0 * 30},${76 + b0 * 24},${40 + b0 * 18})`); cg.addColorStop(1, '#c49a6c');
   x.fillStyle = cg; x.fillRect(g.cx - sr, g.cy - sr, sr * 2, sr * 2);
+  const sl = a.slosh || [0, 0], sg2 = x.createLinearGradient(g.cx - sl[0] * sr, g.cy - sl[1] * sr, g.cx + sl[0] * sr, g.cy + sl[1] * sr);
+  sg2.addColorStop(0, 'rgba(0,0,0,0.22)'); sg2.addColorStop(1, 'rgba(255,255,255,0.1)'); x.fillStyle = sg2; x.fillRect(g.cx - sr, g.cy - sr, sr * 2, sr * 2);
+  if (C.sensor && C.tilt && !a.final && b0 > 0.05) { const m = Math.hypot(sl[0], sl[1]); if (m > 0.05) { const px = g.cx + sl[0] / m * sr * 0.55, py = g.cy + sl[1] / m * sr * 0.55;   // milk pooling on the low side
+    const pg = x.createRadialGradient(px, py, 0, px, py, sr * 0.7); pg.addColorStop(0, `rgba(235,210,175,${Math.min(0.35, m * 0.5) * b0})`); pg.addColorStop(1, 'rgba(235,210,175,0)'); x.fillStyle = pg; x.fillRect(g.cx - sr, g.cy - sr, sr * 2, sr * 2); } }
   // the art: upright frame, turned so its top points right while pouring
   const rot = Math.PI / 2 * (1 - turnE), res = a.final ? a.res.res : C.res, svg = campSvg(C.def.paint(res)), im = campImgFor(svg);
   if (im && im.ok) C.lastImg = im; const use = C.lastImg;
-  x.save(); x.translate(g.cx, g.cy); x.rotate(rot);
+  x.save(); x.translate(g.cx + (a.final ? 0 : sl[0] * R * 0.13), g.cy + (a.final ? 0 : sl[1] * R * 0.13)); x.rotate(rot);
   const S2 = sr * 84 / 33 * 0.98;
   if (a.final && a.res && !a.res.spec.pull && C.def.moves.some(m => m.k === 'pull') && 'filter' in x) x.filter = 'blur(2px)';
   if (use) x.drawImage(use, -S2 / 2, -S2 / 2, S2, S2);
@@ -3295,7 +3326,16 @@ function campDraw() {
   if (C.ghost && !a.final) { const gi = campImgFor(campSvg(C.def.paint(campPerfect(C.k)))); if (gi && gi.ok) { x.globalAlpha = 0.18; x.drawImage(gi, -S2 / 2, -S2 / 2, S2, S2); x.globalAlpha = 1; } }
   x.restore();
   if (!a.final) campGuides(x, g, sr);
+  if (a.settle > 0) { x.strokeStyle = `rgba(255,255,255,${a.settle * 0.5})`; x.lineWidth = 3; x.beginPath(); x.arc(g.cx, g.cy, sr * (1 - a.settle * 0.3), 0, 7); x.stroke(); }
   x.restore();
+  if (C.sensor && !a.final && (C.tilt ? C.tiltNow != null : artSensor.has)) {   // the level gauge, as on the classic arts
+    const tn = C.tilt ? C.tiltNow : campTiltNow(), yb = g.cy - R * 1.5, bw = R * 1.6, bx = g.cx - bw / 2, bh = R * 0.07, lo = -10, hi = 45, X = dd => bx + bw * clamp((dd - lo) / (hi - lo), 0, 1);
+    const lev = !C.tilt || (C.ph === 'move' && C.mi >= C.lvAt), z = lev ? [-ART_LEVEL, ART_LEVEL] : ART_TIP, okk = tn >= z[0] && tn <= z[1];
+    x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(bx, yb, bw, bh); x.fillStyle = '#3fd0a0'; x.fillRect(X(z[0]), yb, X(z[1]) - X(z[0]), bh);
+    x.fillStyle = okk ? '#3fd0a0' : '#ffd27a'; x.beginPath(); x.arc(X(tn), yb + bh / 2, bh * 1.1, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2; x.stroke();
+    x.font = `${Math.round(R * 0.1)}px sans-serif`; x.textAlign = 'center'; x.fillStyle = okk ? '#a8f0d4' : '#fff6e6';
+    x.fillText(!C.tilt ? (okk ? 'Cup level ✓' : 'Keep the cup level for this one') : lev ? (okk ? 'Level ✓' : 'Level the phone as you finish') : okk ? 'Cup tipped ✓' : 'Tip the phone: right side down', g.cx, yb - bh * 0.9); x.textAlign = 'start';
+  }
   if (C.ph === 'base' && !a.final) {                         // where to let go of the base
     const Z = campBaseZone(C.def), yb = g.cy + R * 1.45, bw = R * 1.6, bx = g.cx - bw / 2, bh = R * 0.09;
     x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(bx, yb, bw, bh); x.fillStyle = '#3fd0a0'; x.fillRect(bx + bw * Z[0] / 0.85, yb, bw * (Z[1] - Z[0]) / 0.85, bh);
@@ -3402,6 +3442,7 @@ function openCampWatch(k) {
   openSheet(`<button class="ghost" id="cpBack">‹ ${c.n}</button><div class="cpCoach">${campFace(c.face)}<p>Coach ${c.coach} pours the ${d.n.toLowerCase()} for you, one move at a time.</p></div>
     <div class="cpDemo" id="cpDemo"></div><ol class="cpHow">${d.how.map(s => `<li>${s}</li>`).join('')}</ol>
     <p class="note">While you pour, the cup is turned with its top to the right, like the classic arts. It turns upright when served.</p>
+    <p class="note">${campNoTilt(k) ? 'This one pours into a level cup: keep the phone flat the whole time.' : `On a phone, tip it toward the pitcher (right side down) while you fill the centre and pour, then bring it back to level on the ${d.moves.some(m => m.k === 'pull') ? 'pull-through' : 'last pour'}.`}</p>
     <button class="big" id="cpDrill">Drill it now</button>`, false);
   campDemo($('cpDemo'), k, true);
   $('cpBack').onclick = () => openCampPage(c.id); $('cpDrill').onclick = () => campPour(k, { camp: c.id, k });
@@ -3410,6 +3451,7 @@ function openCampWatch(k) {
 function campPour(k, ctx) {
   if (featInShift()) { toast('Drills and tests open between shifts.'); return; }
   if (!campsUnlocked()) { openCamps(); return; }
+  try { artAskMotion(); } catch (e) {}                    // tilt sensors on, as the art intro does (asks on iPhone)
   closeSheet(); openArt(null, null, k, true); art.campCtx = ctx; art.target = k; artStart();
 }
 function campTestDone(ctx) {
@@ -3504,7 +3546,7 @@ CAMP_READY = true;
 document.querySelectorAll('[data-go="camps"]').forEach(b => { b.style.display = featOn('camps') ? '' : 'none'; });
 function campExpose() {                                           // test hooks (pause.js calls this after window.__bc exists)
   try { Object.defineProperty(window.__bc || (window.__bc = {}), 'art', { get: () => art, configurable: true }); } catch (e) {}
-  Object.assign(window.__bc || (window.__bc = {}), { CAMPS, CART, campPourStart, campStep, campInput, campNext, campScore, campFinish, openCamps, openCampPage, campEnroll, campPour, campTestDone, campTip, campOrderArts, campCanPour, campPerfect, campSnap, campInit, campGate, campsUnlocked });
+  Object.assign(window.__bc || (window.__bc = {}), { CAMPS, CART, campPourStart, campStep, campInput, campNext, campScore, campNoTilt, campLevelAt, campFinish, openCamps, openCampPage, campEnroll, campPour, campTestDone, campTip, campOrderArts, campCanPour, campPerfect, campSnap, campInit, campGate, campsUnlocked });
 }
 // ---------------- The Golden Pitcher Cup: an invented latte art competition against invented rival baristas ----------------
 // Phase 2 of the camps (same early access as the camps: featOn('camps')). Four cup levels, six rivals, three rounds,
@@ -4360,7 +4402,7 @@ function artIntro() {
     ${a.need ? '' : `<div class="artPats">${pats}</div>`}
     ${CART[a.target] ? '<div class="cpDemo" id="artDemoC"></div>' : '<canvas id="artDemo" width="220" height="220"></canvas>'}
     <ol class="artHow">${artSteps(a.target).map(s => `<li>${s}</li>`).join('')}</ol>
-    <p class="artTiltTip">On a phone, tilt is part of it: tip the phone toward the pitcher (right side down) while you pour, then bring it back to level as you drag left. Computers skip this.</p>
+    <p class="artTiltTip">${CART[a.target] && campNoTilt(a.target) ? 'This one pours into a level cup: keep the phone flat the whole time. Tap the cup to settle the milk.' : CART[a.target] && !CART[a.target].moves.some(m => m.k === 'pull') ? 'On a phone, tilt is part of it: tip the phone toward the pitcher (right side down) while you fill the centre and pour, then bring it back to level on the last pour. Computers skip this.' : 'On a phone, tilt is part of it: tip the phone toward the pitcher (right side down) while you pour, then bring it back to level as you drag left. Computers skip this.'}</p>
     <button class="big" id="artGo">Start pouring</button>
     <button class="ghost wide" id="artSkip">${a.practice ? 'Close' : a.need ? 'Pour without art' : 'Just pour'}</button>
     <button class="ghost wide" id="artCalBtn">Controls</button></div>`;

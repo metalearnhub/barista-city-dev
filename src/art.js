@@ -79,7 +79,7 @@ function artIntro() {
     ${a.need ? '' : `<div class="artPats">${pats}</div>`}
     ${CART[a.target] ? '<div class="cpDemo" id="artDemoC"></div>' : '<canvas id="artDemo" width="220" height="220"></canvas>'}
     <ol class="artHow">${artSteps(a.target).map(s => `<li>${s}</li>`).join('')}</ol>
-    <p class="artTiltTip">On a phone, tilt is part of it: tip the phone toward the pitcher (right side down) while you pour, then bring it back to level as you drag left. Computers skip this.</p>
+    <p class="artTiltTip">${CART[a.target] && campNoTilt(a.target) ? 'This one pours into a level cup: keep the phone flat the whole time. Tap the cup to settle the milk.' : CART[a.target] && !CART[a.target].moves.some(m => m.k === 'pull') ? 'On a phone, tilt is part of it: tip the phone toward the pitcher (right side down) while you fill the centre and pour, then bring it back to level on the last pour. Computers skip this.' : 'On a phone, tilt is part of it: tip the phone toward the pitcher (right side down) while you pour, then bring it back to level as you drag left. Computers skip this.'}</p>
     <button class="big" id="artGo">Start pouring</button>
     <button class="ghost wide" id="artSkip">${a.practice ? 'Close' : a.need ? 'Pour without art' : 'Just pour'}</button>
     <button class="ghost wide" id="artCalBtn">Controls</button></div>`;
