@@ -2,7 +2,7 @@
 // The tab bar shows on the menu screens (the café hub and everything opened from it). It never shows on the bar
 // during a shift, so the whole bar stays on one screen. Invite-only places (farms, camps, cup) only show with featOn.
 var NAV = { tab: 'home', root: false, hub: false };
-const NAV_ORDER = ['home', 'journey', 'play', 'shop', 'more'];
+const NAV_ORDER = ['home', 'journey', 'shop', 'more'];
 const NAV_ICON = {
   home: '<svg viewBox="0 0 32 32"><path class="f1" d="M5 14h22v13a2 2 0 01-2 2H7a2 2 0 01-2-2z"/><path class="f2" d="M3 13l3-8h20l3 8c0 2.2-1.8 3.5-3.6 3.5S22 15 22 13c0 2-1.6 3.5-3.6 3.5S15 15 15 13c0 2-1.7 3.5-3.6 3.5S8 15 8 13c0 2-1.6 3.5-3.4 3.5S1.5 15 3 13z"/><rect class="f3" x="13" y="20" width="6" height="9" rx="1"/></svg>',
   journey: '<svg viewBox="0 0 32 32"><path class="f1" d="M4 7l7-3 10 3 7-3v21l-7 3-10-3-7 3z"/><path class="ln" d="M8 22c3-1 3-6 7-6s4 5 8-1"/><path class="f2" d="M23 5c-2.8 0-5 2.1-5 4.8 0 3.5 5 8.2 5 8.2s5-4.7 5-8.2C28 7.1 25.8 5 23 5z"/><circle class="f3" cx="23" cy="9.8" r="1.9"/></svg>',
@@ -22,7 +22,10 @@ function navGoals() { return { home: () => openHome(), journey: () => openJourne
   farms: () => openPantry(), camps: () => { campTab = 'camps'; openCamps(); }, cup: () => { gpTab = 'cup'; openCup(); },
   recipes: () => openRecipes(), quests: () => openQuests(), settings: () => openSettings(), brag: () => openBrag(),
   practice: () => openArtPractice(), controls: () => openArtCalibration(null), about: () => openAbout(), rate: () => openAbout('rate'),
-  install: () => { if (window.bcInstall) window.bcInstall(); } }; }
+  install: () => { if (window.bcInstall) window.bcInstall(); },
+  coins: () => navStat(openCoins), rating: () => navStat(openRating), fame: () => navStat(openFame) }; }
+// a top-bar number opens its guide; during a shift it opens over the bar like the menu does
+function navStat(f) { if (G.running && !G.ended) NAV.hub = true; f(); }
 function navGo(k) {
   const f = navGoals()[k]; if (!f) return;
   if (k === 'farms' || k === 'camps' || k === 'cup') { S.navSeen = S.navSeen || {}; if (!S.navSeen[k]) { S.navSeen[k] = 1; save(); } }
@@ -71,7 +74,6 @@ function navPaint() {
   navBadge('journey', jnClaimable() ? '!' : '');
   const af = navAffordable(); navBadge('shop', af ? String(af) : '');
   navBadge('home', NAV.tab !== 'home' && navPlaces().some(p => navNew(p.k)) ? true : '');
-  const pl = $('nvPlayL'); if (pl) pl.textContent = navRunning() ? 'Back to bar' : S.tutDone ? 'Play' : 'Tutorial';
   const hub = document.body.classList.contains('hubOn');
   const fs = $('fameStat'); if (fs) { const on = hub && typeof gpOn === 'function' && gpOn() && S.gpc; fs.hidden = !on; if (on) $('fame').textContent = S.gpc.fame || 0; }
   const cs = $('clockStat'); if (cs) cs.classList.toggle('nvAway', hub && !G.running);
@@ -115,4 +117,64 @@ function openMore() {
     <h3>Game</h3><div class="nvRows">${navRow('settings', NAV_RI.settings, 'Settings & tutorial', 'Sound, reminders, early access, progress')}${navRow('controls', NAV_RI.controls, 'Latte art controls', 'Tune how the pour feels')}${window.bcCanInstall && window.bcCanInstall() ? navRow('install', NAV_RI.install, 'Install the app', 'Full screen, plays offline') : ''}</div>
     <h3>Barista City</h3><div class="nvRows">${navRow('rate', NAV_RI.rate, 'Rate it', 'Under a minute, keeps it free')}${navRow('about', NAV_RI.about, 'About', BC_VERSION)}</div>`, false);
   bindModePicker(openMore); navSet('more');
+}
+
+// ---- guides behind the top-bar numbers: what it is, where you stand, how to get more ----
+function gdWay(ic, t, sub, val, on) { return `<div class="gdWay${on ? ' on' : ''}"><i>${ic}</i><span><b>${t}</b><small>${sub}</small></span>${val != null && val !== '' ? `<em>${val}</em>` : ''}</div>`; }
+const GD_BEAN = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="7" ry="9.5" fill="#c98a4b"/><path d="M12 3c-3 5 3 13 0 18" stroke="#5a3320" stroke-width="1.6" fill="none"/></svg>';
+const GD_STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="#f2b632"/></svg>';
+const GD_TRO = '<svg viewBox="0 0 24 24"><path d="M7 4h10v3a5 5 0 01-10 0z" fill="#f2b632"/><path d="M7 5H4.5a2.5 2.5 0 005 2.5M17 5h2.5a2.5 2.5 0 01-5 2.5" stroke="#f2b632" stroke-width="1.6" fill="none"/><path d="M10.5 12h3v4h-3zM8 17h8v3H8z" fill="#f2b632"/></svg>';
+function navNextGear() {
+  let best = null; for (const g of GEAR) { if (g.group === 'Farm stall') continue; const nx = g.tiers[tier(g.id) + 1]; if (nx && (!best || nx.cost < best.cost)) best = { g, cost: nx.cost, name: nx.name }; } return best;
+}
+function openCoins() {
+  fillQuests();
+  const st = S.stats, af = navAffordable(), nx = navNextGear(), qc = (S.quests || []).reduce((a, q) => a + (q.prog < q.need ? q.coins : 0), 0);
+  const jn = S.jn ? jnCur().m.map(jnMis).filter(m => !S.jn.claimed[m.id]).reduce((a, m) => a + (m.c || 0), 0) : 0, jReady = typeof jnClaimable === 'function' && jnClaimable();
+  const jar = tier('tipjar') > 0;
+  openSheet(`<div class="gdHero c-amber"><span class="gdIc">${GD_BEAN}</span><span><span class="gdBig">${S.coins}</span><small>coins to spend · ${st.served} drinks served over ${st.shifts} shifts</small></span></div>
+    ${nx ? `<p class="note" style="margin-top:12px!important">${af ? `You can buy <b style="color:var(--gold)">${af} upgrade${af > 1 ? 's' : ''}</b> right now.` : `Next upgrade: <b>${nx.g.name}</b> (${nx.name}) for ${nx.cost}. You need <b style="color:var(--gold)">${nx.cost - S.coins} more</b>.`}</p>
+      ${!af ? `<div class="gdBar"><i style="width:${Math.min(100, S.coins / nx.cost * 100)}%"></i></div>` : ''}` : '<p class="note">Every upgrade is maxed. Coins now go to the farm stall and the cups.</p>'}
+    <h3>How to earn more</h3><div class="gdWays">
+      ${gdWay('1', 'Make each drink right', 'A perfect drink pays up to 1.4 times its price. A sloppy one pays about half.')}
+      ${gdWay('2', 'Serve fast for tips', 'Tips grow with quality and how much patience the guest has left.' + (jar ? ' Your tip jar adds 20%.' : ' The tip jar upgrade adds 20%.'), '', jar)}
+      ${gdWay('3', 'Pour latte art', 'Art on a drink that didn\u2019t ask for it earns an extra art tip.')}
+      ${gdWay('4', 'Chain drinks into combos', 'Serve the next guest within 12 seconds. Each link adds coins.')}
+      ${gdWay('5', 'Finish an S shift', 'No walkouts and 4.6 stars or more: +40 coins.')}
+      ${gdWay('6', 'Daily quests', 'Finish a quest and a new one takes its place.', qc ? '+' + qc : '')}
+      ${gdWay('7', 'Journey missions and chests', jReady ? 'You have a reward ready to claim.' : 'Claim each mission, then open the stage chest.', jn ? '+' + jn : '', jReady)}
+    </div>
+    <div class="gdAct"><button class="big warm" data-go="shop">Upgrades</button><button class="big" data-go="${jReady ? 'journey' : 'quests'}">${jReady ? 'Claim reward' : 'Daily quests'}</button></div>`, false);
+}
+function openRating() {
+  const st = S.stats, r = S.rep, after = s => Math.min(5, r * 0.9 + s * 0.1).toFixed(2), goal = 4.5, toGoal = r >= goal ? 0 : Math.ceil(Math.log((5 - goal) / (5 - r)) / Math.log(0.9));
+  const pct = st.served ? Math.round(st.five / st.served * 100) : 0;
+  openSheet(`<div class="gdHero c-gold"><span class="gdIc">${GD_STAR}</span><span><span class="gdBig">${r.toFixed(1)}</span><small>café rating out of 5 · ${pct}% of your drinks were five-star</small></span></div>
+    <p class="note" style="margin-top:12px!important">Your rating follows your recent drinks. Each drink pulls it a little toward that drink's stars.</p>
+    <div class="gdWays">
+      ${gdWay('5★', 'Next drink at five stars', 'Your rating goes to ' + after(5) + '.', '+' + (after(5) - r).toFixed(2), true)}
+      ${gdWay('3★', 'Next drink at three stars', 'Your rating goes to ' + after(3) + '.', (after(3) - r).toFixed(2))}
+      ${r < goal ? gdWay('4.5', 'The Master barista goal', `About ${toGoal} five-star drink${toGoal > 1 ? 's' : ''} in a row gets you to 4.5.`) : gdWay('4.5', 'Master barista goal', 'You\u2019re above 4.5. Keep it there as you level up.', '', true)}
+    </div>
+    <h3>How to raise it</h3><div class="gdWays">
+      ${gdWay('1', 'Match the order exactly', 'Right cup, right shot, right milk and foam. Check the ticket before you serve.')}
+      ${gdWay('2', 'Serve before patience runs out', 'A guest who walks out pulls a high rating down. You\u2019ve had ' + st.walkouts + ' walkout' + (st.walkouts === 1 ? '' : 's') + '.')}
+      ${gdWay('3', 'Pull perfect shots and steam well', 'The shot and milk meters on the bar show the sweet spot.')}
+      ${gdWay('4', 'Pour the art they asked for', 'A clean heart, tulip or rosetta lifts the stars.')}
+    </div>
+    <div class="res" style="margin-top:12px"><div><b>${st.five}</b><span>five-star drinks</span></div><div><b>${st.bestStreak || 0}</b><span>best five-star streak</span></div><div><b>${st.walkouts}</b><span>walkouts</span></div></div>
+    <div class="gdAct"><button class="big warm" data-go="recipes">Recipe book</button><button class="big" data-go="practice">Practice latte art</button></div>`, false);
+}
+function openFame() {
+  if (!(typeof gpOn === 'function' && gpOn() && S.gpc)) { openHome(); return; }
+  const c = S.gpc, next = GP_LV.find(l => !c.won[l.id]), won = GP_LV.filter(l => c.won[l.id]);
+  openSheet(`<div class="gdHero c-violet"><span class="gdIc">${GD_TRO}</span><span><span class="gdBig">${c.fame || 0}</span><small>fame · ${won.length} of ${GP_LV.length} cups won · ${c.roundsWon || 0} rounds won</small></span></div>
+    <p class="note" style="margin-top:12px!important">Fame comes from the Golden Pitcher Cup. It shows how well known your café is, and the Journey asks for it.</p>
+    <h3>Each cup's fame</h3><div class="gdWays">${GP_LV.map(l => gdWay(c.won[l.id] ? '✓' : l.lv, l.n, c.won[l.id] ? 'Won' : `Opens at level ${l.lv} · ${l.fee} coins to enter · win ${l.win} coins`, '+' + l.fame, !!c.won[l.id])).join('')}</div>
+    <h3>How to earn more</h3><div class="gdWays">
+      ${gdWay('1', 'Graduate from a camp', 'The cup opens once you graduate from a Barista camp.')}
+      ${gdWay('2', 'Win cup rounds', 'Set art, free pour and the mirror pair. The judges score each one.')}
+      ${gdWay('3', 'Hang plaques', 'Plaques on your wall add tips to every latte art drink.')}
+    </div>
+    <div class="gdAct"><button class="big warm" data-go="camps">Barista camps</button><button class="big" data-go="cup">${next ? 'Open the cup' : 'Your trophies'}</button></div>`, false);
 }

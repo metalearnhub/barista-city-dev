@@ -608,7 +608,7 @@ body.devBuild::after{content:"DEV";position:fixed;left:6px;bottom:6px;z-index:99
 @media (max-width:370px){#lvlBar{display:none}#top .stat{padding-right:7px}#top{gap:4px;padding:6px 6px}}
 /* menu screens fill the space under the top bar, with the tab bar below */
 #sheet.hub{top:calc(56px + env(safe-area-inset-top,0px));background:var(--bg);align-items:stretch}
-#sheet.hub #sheetBox{max-height:none;height:100%;border-radius:0;background:radial-gradient(120% 60% at 50% 0%,#3b2419 0%,var(--bg) 70%);padding:14px 14px calc(104px + env(safe-area-inset-bottom,0px));animation:hubIn .22s ease-out}
+#sheet.hub #sheetBox{max-height:none;height:100%;border-radius:0;background:radial-gradient(120% 60% at 50% 0%,#3b2419 0%,var(--bg) 70%);padding:14px 14px calc(96px + env(safe-area-inset-bottom,0px));animation:hubIn .22s ease-out}
 @keyframes hubIn{from{opacity:0}}
 #sheetClose.nvHide{display:none}
 #sheetBody.swap{animation:nvSwap .2s ease-out}
@@ -617,7 +617,7 @@ body.devBuild::after{content:"DEV";position:fixed;left:6px;bottom:6px;z-index:99
 @keyframes nvSwap{from{opacity:0;transform:translateY(8px)}}
 @keyframes nvSlR{from{opacity:0;transform:translateX(28px)}}
 @keyframes nvSlL{from{opacity:0;transform:translateX(-28px)}}
-#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:46;width:min(620px,100%);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;
+#nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:46;width:min(620px,100%);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;
   padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(36,21,14,0),rgba(26,15,10,.92) 26%,#1a0f0a 60%);animation:nvUp .3s cubic-bezier(.2,.8,.2,1)}
 @keyframes nvUp{from{transform:translate(-50%,100%)}}
 #nav::before{content:'';position:absolute;left:8px;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));height:66px;border-radius:22px;background:linear-gradient(180deg,#3a2318,#24140d);border:1.5px solid rgba(242,182,50,.22);box-shadow:0 -6px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);z-index:-1}
@@ -685,3 +685,23 @@ body.devBuild::after{content:"DEV";position:fixed;left:6px;bottom:6px;z-index:99
 .nvChev{width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){#nav,#nav *,.nvTile,.nvTag,#sheetBody{animation:none!important;transition:none!important}}
 body.devBuild.hubOn::after{bottom:auto;top:calc(62px + env(safe-area-inset-top,0px));left:8px}
+body.hubOn #menuBtn{display:none}
+body.hubOn #top{padding-left:12px}
+button.stat{cursor:pointer;color:var(--cream);font:inherit}
+button.stat:active{transform:scale(.94)}
+body.hubOn #top button.stat{border-color:rgba(242,182,50,.34)}
+body.hubOn #top button.stat::after{content:'';width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--muted);margin-left:1px}
+/* stat guides */
+.gdHero{display:flex;align-items:center;gap:14px;padding:16px;border-radius:20px;background:linear-gradient(155deg,var(--t1),var(--t2));box-shadow:0 5px 0 var(--t3),0 10px 18px rgba(0,0,0,.3);margin-top:4px}
+.gdHero .gdBig{font:800 44px/1 var(--display);color:#fff;padding-top:4px}
+.gdHero .gdIc{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.25)}
+.gdHero .gdIc svg{width:38px;height:38px}
+.gdHero small{display:block;font-size:13px;font-weight:700;color:rgba(255,255,255,.88)}
+.gdWays{display:flex;flex-direction:column;gap:8px}
+.gdWay{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:16px;background:var(--panel2);border:1px solid var(--line)}
+.gdWay i{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-style:normal;font:800 18px/1 var(--display);background:rgba(242,182,50,.16);color:var(--gold)}
+.gdWay b{font:800 16px/1.15 var(--display)}.gdWay small{display:block;font-size:13px;color:var(--muted);line-height:1.3}
+.gdWay em{font-style:normal;font:800 14px/1 var(--display);color:var(--gold);white-space:nowrap}
+.gdWay.on{border-color:rgba(42,163,146,.6);background:rgba(42,163,146,.12)}
+.gdBar{height:12px;border-radius:7px;background:rgba(0,0,0,.3);overflow:hidden;margin-top:6px}.gdBar i{display:block;height:100%;background:var(--gold);border-radius:7px}
+.gdAct{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
