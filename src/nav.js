@@ -36,8 +36,8 @@ function navPlay() { if (navRunning()) { closeSheet(); return; } startShift(); }
 function navPlaces() {
   const out = [];
   if (featOn('farms')) out.push({ k: 'farms', t: 'Farm partners', s: () => { const n = typeof farmPartners === 'function' ? farmPartners().length : 0; return n ? `${n} of ${FARMS.length} partners · beans` : 'Win your first farm'; }, art: () => beanArt(BEAN[FARMS[0].id], 60), c: 'green' });
-  if (featOn('camps')) out.push({ k: 'camps', t: 'Barista camps', s: () => !campsUnlocked() ? 'For seasoned baristas' : `${campGradCount()} of ${CAMPS.length} graduated`, art: () => campFace('nena', 'nvFace'), c: 'violet' });
-  if (featOn('camps')) out.push({ k: 'cup', t: 'Golden Pitcher Cup', s: () => !gpUnlocked() ? 'Graduate a camp to enter' : `Fame ${S.gpc.fame}`, art: () => gpTrophySVG(GP_LV[3], 46), c: 'gold' });
+  if (featOn('camps')) out.push({ k: 'camps', t: 'Barista camps', s: () => { const enr = CAMPS.find(c => S.camps.enr[c.id] && !S.camps.grad[c.id]); return !campsUnlocked() ? 'For seasoned baristas' : enr ? `Studying at ${enr.n}` : `${campGradCount()} of ${CAMPS.length} graduated`; }, art: () => campFace('nena', 'nvFace'), c: 'violet', id: 'cpHomeBtn' });
+  if (featOn('camps')) out.push({ k: 'cup', t: 'Golden Pitcher Cup', s: () => { const nx = GP_LV.find(l => !S.gpc.won[l.id]); return !gpUnlocked() ? 'Graduate a camp to enter' : nx ? `Next: ${nx.n} · fame ${S.gpc.fame}` : `Champion · fame ${S.gpc.fame}`; }, art: () => gpTrophySVG(GP_LV[3], 46), c: 'gold', id: 'gpHomeBtn' });
   return out;
 }
 function navNew(k) { return !(S.navSeen && S.navSeen[k]); }
@@ -46,7 +46,7 @@ function navQuestNear() { return (S.quests || []).filter(q => q.prog / q.need >=
 function navTile(o) {
   const sub = typeof o.s === 'function' ? o.s() : o.s, art = typeof o.art === 'function' ? o.art() : o.art;
   const tag = o.badge ? `<i class="nvTag${o.badge === 'NEW' ? ' new' : ''}">${o.badge}</i>` : '';
-  return `<button class="nvTile c-${o.c}${o.wide ? ' wide' : ''}" data-go="${o.k}"><span class="nvArt">${art}</span><span class="nvTx"><b>${o.t}</b><small>${sub}</small></span>${tag}</button>`;
+  return `<button class="nvTile c-${o.c}${o.wide ? ' wide' : ''}" data-go="${o.k}"${o.id ? ` id="${o.id}"` : ''}><span class="nvArt">${art}</span><span class="nvTx"><b>${o.t}</b><small>${sub}</small></span>${tag}</button>`;
 }
 // the tiles on the café hub
 function navHubTiles() {

@@ -18,18 +18,18 @@ function openHome() {
   fillQuests(); if (!S.jn) jnInit();
   const goalDone = S.lvl >= GOAL_LEVEL && S.rep >= 4.5;
   const running = navRunning(), H = navHubTiles();
-  const events = [farmHome(), campHome(), gpHome()].join('');
+  const events = farmHome();
   openSheet(`<div class="jnStreet hbHero">${JN_STREET}<span class="jnWho"><b>${S.lvl}</b>${rankName(S.lvl)}</span>
       <button class="hbGear" data-go="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z"/><path d="M19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 01-2 1.2l-.3 2h-4l-.3-2a7.6 7.6 0 01-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.7 7.7 0 010-2.9L2.6 9.4l2-3.4 1.9.7a7.6 7.6 0 012-1.2l.3-2h4l.3 2a7.6 7.6 0 012 1.2l1.9-.7 2 3.4-1.6 1.2a7.7 7.7 0 010 2.9z"/></svg></button></div>
     ${running ? '<button class="big hbGo" id="resumeBtn">Back to the bar</button>' : `<button class="big hbGo" id="openBtn">${S.tutDone ? 'Open the café' : 'Start the tutorial'}</button>`}
     <p class="note hbGoal">${goalDone ? 'You did it: Master barista with a 5-star café. Keep going for Coffee legend.' : `Goal: reach Master barista (level ${GOAL_LEVEL}) with a café rating of 4.5+ stars.`}</p>
-    ${S.tutDone ? jnBoard() : ''}
+    <h3 class="hbH">Your café</h3><div class="nvGrid">${H.tiles.map(navTile).join('')}</div>
     ${H.places.length ? `<h3 class="hbH">Early access <span class="hbPill">invite</span></h3><div class="nvGrid">${H.places.map(navTile).join('')}</div>` : ''}
     ${events ? `<div class="hbEvents">${events}</div>` : ''}
-    <h3 class="hbH">Your café</h3><div class="nvGrid">${H.tiles.map(navTile).join('')}</div>`, false);
+    ${S.tutDone ? `<h3 class="hbH">Barista journey</h3>${jnBoard()}` : ''}`, false);
   if ($('openBtn')) $('openBtn').onclick = startShift;
   if ($('resumeBtn')) $('resumeBtn').onclick = closeSheet;
-  jnBind(openHome); farmBindHome(openHome); campBindHome(); gpBindHome(); jnDot(); navSet('home');
+  jnBind(openHome); farmBindHome(openHome); jnDot(); navSet('home');
   if (!S.welcomed) welcome();
 }
 function welcome() {

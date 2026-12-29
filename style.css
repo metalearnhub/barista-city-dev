@@ -684,3 +684,4 @@ body.devBuild::after{content:"DEV";position:fixed;left:6px;bottom:6px;z-index:99
 .nvRow .nvTx{flex:1}.nvRow b{font:800 17px/1.15 var(--display)}.nvRow small{font-size:13px;color:var(--muted)}
 .nvChev{width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){#nav,#nav *,.nvTile,.nvTag,#sheetBody{animation:none!important;transition:none!important}}
+body.devBuild.hubOn::after{bottom:auto;top:calc(62px + env(safe-area-inset-top,0px));left:8px}
