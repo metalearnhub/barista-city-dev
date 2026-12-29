@@ -37,17 +37,18 @@ location.replace(get+(c&&/^[A-Za-z0-9_.~-]{1,400}$/.test(c)?'?c='+encodeURICompo
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=88">
+<link rel="stylesheet" href="style.css?v=89">
 </head>
 <body>
 <div id="app">
   <header id="top">
-    <button id="menuBtn" class="icon-btn" aria-label="Open menu">
-      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    <button id="menuBtn" class="icon-btn" aria-label="Café menu">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
     </button>
     <div id="lvlBadge"><b id="lvlNum">1</b><span id="lvlBar"><i id="lvlFill"></i></span></div>
     <div class="stat" id="coinStat"><svg viewBox="0 0 24 24" class="bean"><ellipse cx="12" cy="12" rx="7" ry="9.5"/><path d="M12 3c-3 5 3 13 0 18"/></svg><b id="coins">0</b></div>
     <div class="stat" id="repStat"><svg viewBox="0 0 24 24" class="star"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg><b id="rep">3.0</b></div>
+    <div class="stat" id="fameStat" hidden><svg viewBox="0 0 24 24" class="tro"><path d="M7 4h10v3a5 5 0 01-10 0z"/><path d="M7 5H4.5a2.5 2.5 0 005 2.5M17 5h2.5a2.5 2.5 0 01-5 2.5" fill="none"/><path d="M10.5 12h3v4h-3zM8 17h8v3H8z"/></svg><b id="fame">0</b></div>
     <div class="stat" id="clockStat"><b id="clock">7:00</b><span id="rushTag" hidden>Rush</span></div>
     <button id="soundBtn" class="icon-btn" aria-label="Sound on or off">
       <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="soundWave" d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12"/></svg>
@@ -61,26 +62,13 @@ location.replace(get+(c&&/^[A-Za-z0-9_.~-]{1,400}$/.test(c)?'?c='+encodeURICompo
   </section>
 </div>
 
-<div id="drawer" hidden>
-  <div id="drawerBg"></div>
-  <aside id="drawerBox">
-    <h2>Barista City</h2>
-    <button data-go="home">Café home</button>
-    <button data-go="journey">Barista journey</button>
-    <button data-go="farms">Farm partners &amp; beans</button>
-    <button data-go="camps">Barista camps</button>
-    <button data-go="cup">Golden Pitcher Cup</button>
-    <button data-go="recipes">Recipe book</button>
-    <button data-go="shop">Equipment &amp; upgrades</button>
-    <button data-go="quests">Daily quests</button>
-    <button id="bragMenu">Brag &amp; challenge friends</button>
-    <button data-go="settings">Settings &amp; tutorial</button>
-    <button id="artPracMenu">Practice latte art</button>
-    <button id="artCalMenu">Latte art controls</button>
-    <button id="installBtn" hidden>Install the app</button>
-    <button id="aboutMenu">About · Rate it · Beta 1.1.1</button>
-  </aside>
-</div>
+<nav id="nav" hidden aria-label="Main menu">
+  <button data-go="home"><span class="nvI"><svg viewBox="0 0 32 32"><path class="f1" d="M5 14h22v13a2 2 0 01-2 2H7a2 2 0 01-2-2z"/><path class="f2" d="M3 13l3-8h20l3 8c0 2.2-1.8 3.5-3.6 3.5S22 15 22 13c0 2-1.6 3.5-3.6 3.5S15 15 15 13c0 2-1.7 3.5-3.6 3.5S8 15 8 13c0 2-1.6 3.5-3.4 3.5S1.5 15 3 13z"/><rect class="f3" x="13" y="20" width="6" height="9" rx="1"/></svg></span><span class="nvL">Café</span><i class="nvB" hidden></i></button>
+  <button data-go="journey"><span class="nvI"><svg viewBox="0 0 32 32"><path class="f1" d="M4 7l7-3 10 3 7-3v21l-7 3-10-3-7 3z"/><path class="ln" d="M8 22c3-1 3-6 7-6s4 5 8-1"/><path class="f2" d="M23 5c-2.8 0-5 2.1-5 4.8 0 3.5 5 8.2 5 8.2s5-4.7 5-8.2C28 7.1 25.8 5 23 5z"/><circle class="f3" cx="23" cy="9.8" r="1.9"/></svg></span><span class="nvL">Journey</span><i class="nvB" hidden></i></button>
+  <button data-go="play" class="nvPlay"><span class="nvI"><svg viewBox="0 0 32 32"><path class="f1" d="M5 11h17v8a8 8 0 01-8 8h-1a8 8 0 01-8-8z"/><path class="ln w" d="M22 13h2.5a3.5 3.5 0 010 7H21"/><ellipse class="f2" cx="13.5" cy="11" rx="8.5" ry="2.2"/><path class="ln w" d="M10 6c0-1.5 1.5-1.5 1.5-3M15 6c0-1.5 1.5-1.5 1.5-3"/></svg></span><span class="nvL" id="nvPlayL">Play</span></button>
+  <button data-go="shop"><span class="nvI"><svg viewBox="0 0 32 32"><rect class="f1" x="5" y="4" width="22" height="9" rx="2.5"/><rect class="f2" x="7" y="13" width="18" height="15" rx="2"/><path class="f3" d="M12 15h8v3a4 4 0 01-8 0z"/><circle class="f3" cx="10" cy="8.5" r="1.8"/><circle class="f3" cx="22" cy="8.5" r="1.8"/><rect class="f1" x="12" y="23" width="8" height="3" rx="1"/></svg></span><span class="nvL">Upgrades</span><i class="nvB" hidden></i></button>
+  <button data-go="more"><span class="nvI"><svg viewBox="0 0 32 32"><circle class="f2" cx="16" cy="11" r="6"/><path class="f1" d="M5 28c0-6 5-10 11-10s11 4 11 10z"/><path class="f3" d="M12.5 10.5c1.5 1.4 5.5 1.4 7 0" /></svg></span><span class="nvL">Me</span><i class="nvB" hidden></i></button>
+</nav>
 
 <div id="sheet" hidden>
   <div id="sheetBox">
@@ -93,16 +81,17 @@ location.replace(get+(c&&/^[A-Za-z0-9_.~-]{1,400}$/.test(c)?'?c='+encodeURICompo
 <div id="toast" aria-live="polite"></div>
 
 <script>window.BC_ENV='dev';window.BC_PUBLIC='https://apps.dijaedadula.com/games/barista-city/';try{if(!localStorage.getItem('barista-city-v1-backup-dev')){var r=localStorage.getItem('barista-city-v1');if(r)localStorage.setItem('barista-city-v1-backup-dev',r);}}catch(e){}</script><!--DEV-ONLY-->
-<script src="data.js?v=88"></script>
-<script src="audio.js?v=88"></script>
-<script src="game.js?v=88"></script>
+<script src="data.js?v=89"></script>
+<script src="audio.js?v=89"></script>
+<script src="game.js?v=89"></script>
 <script>
 // Installable app + offline play
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 let installEv = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; document.getElementById('installBtn').hidden = false; });
-document.getElementById('installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice; installEv = null; document.getElementById('installBtn').hidden = true; };
-window.addEventListener('appinstalled', () => { document.getElementById('installBtn').hidden = true; });
+window.bcCanInstall = () => !!installEv;
+window.bcInstall = async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice; installEv = null; };
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
+window.addEventListener('appinstalled', () => { installEv = null; });
 </script>
 </body>
 </html>

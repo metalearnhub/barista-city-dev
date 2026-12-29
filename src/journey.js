@@ -117,7 +117,7 @@ function jnCheck() {
   if (any) save();
   jnDot();
 }
-function jnDot() { const b = $('menuBtn'); if (b) b.classList.toggle('jnDot', jnClaimable()); const j = document.querySelector('[data-go="journey"]'); if (j) j.classList.toggle('jnDot', jnClaimable()); }
+function jnDot() { const b = $('menuBtn'); if (b) b.classList.toggle('jnDot', jnClaimable()); navPaint(); }
 setInterval(jnCheck, 1000);
 
 // ---------- mission rows ----------
@@ -238,10 +238,10 @@ function openJourney(focus) {
   }).join('');
   openSheet(`<div class="jnMapHd"><span class="k">THE BARISTA JOURNEY</span><h2>Stage ${Math.min(cur, n)} of ${n}</h2><p class="note">Tap a stage to see its missions, chest and what it unlocks.</p></div>
     <div class="jnMapWrap" id="jnMapWrap"><svg viewBox="0 0 ${W} ${H}" class="jnMapSvg" aria-label="Journey map">
-      <path d="${d}" class="jnRoad"/><path d="${done}" class="jnRoadDone"/>${nodes}</svg></div>
-    <button class="big warm" id="jnHome">Back to the café</button>`, false);
+      <path d="${d}" class="jnRoad"/><path d="${done}" class="jnRoadDone"/>${nodes}</svg></div>`, false);
+  navSet('journey');
   document.querySelectorAll('[data-jst]').forEach(g => { const go = () => { SFX.play('pop'); openStage(+g.dataset.jst); }; g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(); }; });
-  $('jnHome').onclick = () => openHome();
+  if ($('jnHome')) $('jnHome').onclick = () => openHome();
   const wrap = $('jnMapWrap'), focusN = focus || cur;
   requestAnimationFrame(() => { try { const [, fy] = pos(focusN), sv = wrap.querySelector('svg'), sc = (sv && sv.clientWidth || wrap.clientWidth) / W; wrap.scrollTop = Math.max(0, fy * sc - wrap.clientHeight / 2); } catch (e) {} });
 }

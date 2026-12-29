@@ -1,11 +1,12 @@
 
 // ---------------- Sheets ----------------
 function openSheet(html, modal) {
+  const prevOpen = !$('sheet').hidden;
   $('sheetBody').innerHTML = html; $('sheet').hidden = false; $('sheet').style.display = 'flex'; $('sheet').dataset.modal = modal ? '1' : '';
-  $('sheetBox').scrollTop = 0;
+  $('sheetBox').scrollTop = 0; navSheet(modal, prevOpen);
 }
 function closeSheet() {
-  $('sheet').hidden = true; $('sheet').style.display = 'none'; clearTimeout(resultTimer);
+  $('sheet').hidden = true; $('sheet').style.display = 'none'; clearTimeout(resultTimer); navClosed();
   if (G.practice && !G.guests.some(g => g.state !== 'leaving')) endPractice();
 }
 function heroCup() { const s = specFor(DRINK.cappuccino, 20, false), d = idealDrink(s); return cupSVG('cap', d); }
@@ -16,21 +17,19 @@ function bindModePicker(reopen) { document.querySelectorAll('[data-mode]').forEa
 function openHome() {
   fillQuests(); if (!S.jn) jnInit();
   const goalDone = S.lvl >= GOAL_LEVEL && S.rep >= 4.5;
-  const running = G.running && !G.practice && !G.tutorial;
-  openSheet(`<div class="jnStreet">${JN_STREET}<span class="jnWho"><b>${S.lvl}</b>${rankName(S.lvl)}</span></div>
+  const running = navRunning(), H = navHubTiles();
+  const events = [farmHome(), campHome(), gpHome()].join('');
+  openSheet(`<div class="jnStreet hbHero">${JN_STREET}<span class="jnWho"><b>${S.lvl}</b>${rankName(S.lvl)}</span>
+      <button class="hbGear" data-go="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z"/><path d="M19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.6 7.6 0 01-2 1.2l-.3 2h-4l-.3-2a7.6 7.6 0 01-2-1.2l-1.9.7-2-3.4 1.6-1.2a7.7 7.7 0 010-2.9L2.6 9.4l2-3.4 1.9.7a7.6 7.6 0 012-1.2l.3-2h4l.3 2a7.6 7.6 0 012 1.2l1.9-.7 2 3.4-1.6 1.2a7.7 7.7 0 010 2.9z"/></svg></button></div>
+    ${running ? '<button class="big hbGo" id="resumeBtn">Back to the bar</button>' : `<button class="big hbGo" id="openBtn">${S.tutDone ? 'Open the café' : 'Start the tutorial'}</button>`}
+    <p class="note hbGoal">${goalDone ? 'You did it: Master barista with a 5-star café. Keep going for Coffee legend.' : `Goal: reach Master barista (level ${GOAL_LEVEL}) with a café rating of 4.5+ stars.`}</p>
     ${S.tutDone ? jnBoard() : ''}
-    ${farmHome()}
-    ${campHome()}
-    ${gpHome()}
-    ${running ? '<button class="big" id="resumeBtn">Back to the bar</button>' : `<button class="big" id="openBtn">${S.tutDone ? 'Open the café' : 'Start the tutorial'}</button>`}
-    <div class="res"><div><b>${S.coins}</b><span>coins</span></div><div><b>${S.rep.toFixed(1)}</b><span>café rating</span></div><div><b>${S.stats.served}</b><span>drinks served</span></div></div>
-    <p class="note">${goalDone ? 'You did it: Master barista with a 5-star café. Keep going for Coffee legend.' : `Goal: reach Master barista (level ${GOAL_LEVEL}) with a café rating of 4.5+ stars.`}</p>
-    <h3>Daily quests</h3><div class="list">${S.quests.map(questCard).join('')}</div>
-    <h3>Difficulty</h3>${modePicker()}
-    <div class="pair" style="margin-top:14px"><button class="big warm" id="recBtn">Recipe book</button><button class="big warm" id="shopBtn">Upgrades</button></div>`, false);
+    ${H.places.length ? `<h3 class="hbH">Early access <span class="hbPill">invite</span></h3><div class="nvGrid">${H.places.map(navTile).join('')}</div>` : ''}
+    ${events ? `<div class="hbEvents">${events}</div>` : ''}
+    <h3 class="hbH">Your café</h3><div class="nvGrid">${H.tiles.map(navTile).join('')}</div>`, false);
   if ($('openBtn')) $('openBtn').onclick = startShift;
   if ($('resumeBtn')) $('resumeBtn').onclick = closeSheet;
-  $('recBtn').onclick = openRecipes; $('shopBtn').onclick = openShop; bindModePicker(openHome); jnBind(openHome); farmBindHome(openHome); campBindHome(); gpBindHome(); jnDot();
+  jnBind(openHome); farmBindHome(openHome); campBindHome(); gpBindHome(); jnDot(); navSet('home');
   if (!S.welcomed) welcome();
 }
 function welcome() {
@@ -93,6 +92,7 @@ function openShop() {
       return `<div class="card gaCard"><button class="gaThumb" data-look="${g.id}" aria-label="See ${L[show][0]} big">${gaPic(g.id, show)}<span class="gaZoom">${nx ? 'Next' : 'Yours'} · tap to see</span></button>
         <div class="gaInfo"><b>${g.name}</b>${nx ? `<button class="buy" data-buy="${g.id}" ${S.coins < nx.cost ? 'disabled' : ''}>${nx.cost} coins</button>` : '<span class="pill">Maxed</span>'}
         <div class="sub">Now: <b style="color:var(--cream)">${L[t][0]}</b> · ${cur.name}${tierText(g.id, t) ? '. ' + tierText(g.id, t) : ''}${nx ? `<br>Next: <b style="color:var(--cream)">${L[t + 1][0]}</b> · ${nx.name}. ${tierText(g.id, t + 1)}` : ''}</div></div></div>`; }).join('')}</div>`, false);
+  navSet('shop');
   document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => openGearLook(b.dataset.look));
   document.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { shopTab = b.dataset.sg; openShop(); });
   document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
@@ -136,6 +136,7 @@ function openSettings() {
     <div class="pair"><button class="big warm" id="expBtn">Export progress</button><button class="big warm" id="impBtn">Import progress</button></div>
     <div id="saveBox"></div>
     <button class="big red" id="resetBtn" style="margin-top:12px">Reset all progress</button>`, false);
+  navSet('more', false);
   $('remindOn').onchange = async e => { if (e.target.checked) { const ok = await pushOn(); e.target.checked = ok; if (ok) toast('Reminders are on.', 'good'); } else { await pushOff(); toast('Reminders are off.'); } };
   $('shareStats').onchange = e => { bcSetShare(e.target.checked); toast(e.target.checked ? 'Thanks! Your stats will help tune the game.' : 'Stats sharing is off. What was sent is being deleted.'); };
   $('shareWhat').onclick = e => { e.preventDefault(); bcStatsNotice(openSettings); };
@@ -169,13 +170,8 @@ function startAudio() {
 for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) document.addEventListener(ev, () => startAudio(), { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { SFX.pause(); if (G.running) pauseGame(true); saveShift(); } else if (!G.paused) SFX.resume(); });
 window.addEventListener('pagehide', () => { if (G.running) { pauseGame(true); } saveShift(); });
-$('menuBtn').onclick = () => { $('drawer').hidden = false; };
-$('drawerBg').onclick = () => { $('drawer').hidden = true; };
-document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
-  $('drawer').hidden = true;
-  ({ home: openHome, journey: () => openJourney(), farms: () => openPantry(), camps: () => { campTab = 'camps'; openCamps(); }, cup: () => { gpTab = 'cup'; openCup(); }, recipes: openRecipes, shop: openShop, quests: openQuests, settings: openSettings })[b.dataset.go]();
-});
-$('sheetClose').onclick = () => closeSheet();
+$('menuBtn').onclick = () => { NAV.hub = true; try { SFX.play('tap'); } catch (e) {} openHome(); };
+$('sheetClose').onclick = () => { if (!navBack()) closeSheet(); };
 $('soundBtn').onclick = () => { S.settings.muted = !S.settings.muted; SFX.mute(S.settings.muted); save(); updateTop(); };
 $('goBtn').onclick = startShift;
 

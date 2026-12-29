@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Barista City Dev · phone preview</title>
+<style>body{margin:0;background:#111;color:#ddd;font:14px system-ui;display:flex;gap:16px;padding:12px;align-items:flex-start;flex-wrap:wrap}figure{margin:0}figcaption{margin:4px 0}iframe{border:0;border-radius:18px;background:#000;display:block}</style></head><body>
+<script>
+// Dev-only preview: the game at two phone sizes. ?demo=1 loads a sample level 9 save on this browser (only when it has no save yet).
+var q = new URLSearchParams(location.search), w = +(q.get('w') || 390), h = +(q.get('h') || 844), go = q.get('go') || '';
+try { if (q.get('demo') && !localStorage.getItem('barista-city-v1')) localStorage.setItem('barista-city-v1', JSON.stringify({ v: 2, lvl: 9, xp: 40, coins: 1309, rep: 4.3, gear: { tipjar: 1, decor: 1 }, quests: [], welcomed: true, tutDone: true,
+  stats: { served: 145, five: 60, shifts: 15, walkouts: 3, bestShift: 900, bestArt: 0.8, drinks: { latte: 20, cappuccino: 15 }, perfectShots: 30, bestStreak: 5, cleanShifts: 9, quests: 12 },
+  settings: { mode: 'easy', music: 0.5, amb: 0.6, sfx: 0.85, muted: true, shareSeen: true } })); localStorage.setItem('barista-city-dlok', '1'); } catch (e) {}
+var src = './?k=phonepreview' + (q.get('feat') ? '&feat=' + encodeURIComponent(q.get('feat')) : '') + (go ? '#' + go : '');
+document.write('<figure><figcaption>' + w + ' × ' + h + '</figcaption><iframe src="' + src + '" width="' + w + '" height="' + h + '"></iframe></figure>');
+</script></body></html>
