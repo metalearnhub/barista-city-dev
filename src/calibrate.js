@@ -19,7 +19,7 @@ function calTarget(bag) {
 // One test shot. Finer grind, a bigger dose or a longer yield all slow the shot down.
 function calPull(bag, set) {
   const T = calTarget(bag);
-  const t = Math.round((CAL_TIME + (T.g - set.g) * 2.4 + (set.d - T.d) * 1.6 + (set.y - T.y) * 0.22) * 10) / 10;
+  const t = Math.round(clamp(CAL_TIME + (T.g - set.g) * 2.4 + (set.d - T.d) * 1.6 + (set.y - T.y) * 0.22, 9, 60) * 10) / 10;
   const ratio = set.y / set.d;
   const e = 0.55 * (t - CAL_TIME) / 5 + 0.45 * (ratio - T.r) / 0.3;      // + over-extracted (bitter), − under (sour)
   const body = (set.d - T.d) / 1.2;                                     // + heavy, − thin
@@ -121,7 +121,7 @@ function calDoShot() {
   const box = $('calShot'), clock = $('calClock'), btn = $('calPull'); if (btn) btn.disabled = true;
   if (!box || window.__bcFastCal) { calAfterShot(); return; }
   box.hidden = false; const t0 = performance.now(), dur = 1600;
-  const step = now => { const k = Math.min(1, (now - t0) / dur); clock.textContent = (p.t * k).toFixed(1) + ' s'; box.style.setProperty('--fill', k);
+  const step = now => { const k = clamp((now - t0) / dur, 0, 1); clock.textContent = (p.t * k).toFixed(1) + ' s'; box.style.setProperty('--fill', k);
     if (k < 1) requestAnimationFrame(step); else setTimeout(calAfterShot, 250); };
   requestAnimationFrame(step);
 }
