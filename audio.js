@@ -77,9 +77,12 @@ const SFX = (() => {
     chest: () => { shot('fanfare', { gain: 0.7 }); shot('popper', { gain: 0.55, at: 0.4 }); },
     unlock: () => shot('unlock', { gain: 0.55 }),
     pop: () => shot('pop', { gain: 0.6 }),
-    swoosh: () => shot('swoosh', { gain: 0.6 })
+    swoosh: () => shot('swoosh', { gain: 0.6 }),
+    nav: () => shot('pop', { gain: 0.32, rate: 1.45 }),          // tab bar: a soft, high pop of its own
+    ui: () => shot('click', { gain: 0.42, rate: 1.2 })           // any other button that has no sound of its own
   };
-  function play(name) { if (!ctx) return; try { (MAP[name] || MAP.tap)(); } catch (e) {} }
+  let played = 0;
+  function play(name) { played++; if (!ctx) return; try { (MAP[name] || MAP.tap)(); } catch (e) {} }
 
   // Machine sounds that run for as long as the machine does.
   const LOOPS = { grind: ['grind', 0.75], brew: ['pump', 0.55], steam: ['steam', 0.7], water: ['water', 0.6], pour: ['pour', 0.6], milk: ['pour', 0.5] };
@@ -151,5 +154,5 @@ const SFX = (() => {
   function resumeLoops() { startMedia(); }
   function stopAll() { [...live].forEach(h => h.stop()); }
 
-  return { init, pause, resume, play, loop, ambience, music, scene, setVol, mute, resumeLoops, stopAll, get ready() { return !!ctx; }, get muted() { return muted; }, get scn() { return scn; }, vols };
+  return { init, pause, resume, play, loop, ambience, music, scene, setVol, mute, resumeLoops, stopAll, get ready() { return !!ctx; }, get muted() { return muted; }, get scn() { return scn; }, get played() { return played; }, vols };
 })();

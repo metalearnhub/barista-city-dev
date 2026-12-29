@@ -29,10 +29,25 @@ function navStat(f) { if (G.running && !G.ended) NAV.hub = true; f(); }
 function navGo(k) {
   const f = navGoals()[k]; if (!f) return;
   if (k === 'farms' || k === 'camps' || k === 'cup') { S.navSeen = S.navSeen || {}; if (!S.navSeen[k]) { S.navSeen[k] = 1; save(); } }
-  try { SFX.play('tap'); } catch (e) {}
+  try { SFX.play(navIsTab() ? 'nav' : 'ui'); } catch (e) {}
   f();
 }
-document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-go]'); if (!b || b.disabled) return; e.preventDefault(); navGo(b.dataset.go); });
+function navIsTab() { return !!NAV.tabTap; }
+document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-go]'); if (!b || b.disabled) return; e.preventDefault(); NAV.tabTap = !!b.closest('#nav'); navGo(b.dataset.go); NAV.tabTap = false; });
+// ---- every button sounds, and every tap lands ----
+// A button whose own code plays no sound gets a light click. A tap that the browser drops (a finger lifted on the
+// same button, with no click following) is turned into a click, so buttons on pop-ups never feel dead.
+const UI_SEL = 'button, a[href], [role="button"], label.stRow, label.bcCheck, .jnNode';
+let uiClick = null, uiDown = null;
+document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest(UI_SEL); uiClick = { el: b, t: performance.now() }; if (b) b.__uiN = SFX.played; }, true);
+window.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest(UI_SEL); if (!b || b.disabled || b.closest('#scene')) return; if (SFX.played === b.__uiN) SFX.play('ui'); });
+document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; const b = e.target && e.target.closest && e.target.closest('button'); uiDown = b && !b.disabled && !b.closest('#scene') ? { el: b, x: e.clientX, y: e.clientY, t: performance.now() } : null; }, true);
+document.addEventListener('pointerup', e => {
+  const d = uiDown; uiDown = null; if (!d || e.pointerType === 'mouse') return;
+  const b = e.target && e.target.closest && e.target.closest('button');
+  if (b !== d.el || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14 || performance.now() - d.t > 900) return;
+  setTimeout(() => { if (!document.contains(b) || b.disabled) return; if (uiClick && uiClick.el === b && uiClick.t >= d.t) return; b.click(); }, 320);
+}, true);
 function navRunning() { return G.running && !G.practice && !G.tutorial && !G.ended; }
 function navPlay() { if (navRunning()) { closeSheet(); return; } startShift(); }
 // invite-only places this player can see (exactly the featOn gates the old menu used)

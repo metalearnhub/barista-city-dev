@@ -3948,10 +3948,25 @@ function navStat(f) { if (G.running && !G.ended) NAV.hub = true; f(); }
 function navGo(k) {
   const f = navGoals()[k]; if (!f) return;
   if (k === 'farms' || k === 'camps' || k === 'cup') { S.navSeen = S.navSeen || {}; if (!S.navSeen[k]) { S.navSeen[k] = 1; save(); } }
-  try { SFX.play('tap'); } catch (e) {}
+  try { SFX.play(navIsTab() ? 'nav' : 'ui'); } catch (e) {}
   f();
 }
-document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-go]'); if (!b || b.disabled) return; e.preventDefault(); navGo(b.dataset.go); });
+function navIsTab() { return !!NAV.tabTap; }
+document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-go]'); if (!b || b.disabled) return; e.preventDefault(); NAV.tabTap = !!b.closest('#nav'); navGo(b.dataset.go); NAV.tabTap = false; });
+// ---- every button sounds, and every tap lands ----
+// A button whose own code plays no sound gets a light click. A tap that the browser drops (a finger lifted on the
+// same button, with no click following) is turned into a click, so buttons on pop-ups never feel dead.
+const UI_SEL = 'button, a[href], [role="button"], label.stRow, label.bcCheck, .jnNode';
+let uiClick = null, uiDown = null;
+document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest(UI_SEL); uiClick = { el: b, t: performance.now() }; if (b) b.__uiN = SFX.played; }, true);
+window.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest(UI_SEL); if (!b || b.disabled || b.closest('#scene')) return; if (SFX.played === b.__uiN) SFX.play('ui'); });
+document.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; const b = e.target && e.target.closest && e.target.closest('button'); uiDown = b && !b.disabled && !b.closest('#scene') ? { el: b, x: e.clientX, y: e.clientY, t: performance.now() } : null; }, true);
+document.addEventListener('pointerup', e => {
+  const d = uiDown; uiDown = null; if (!d || e.pointerType === 'mouse') return;
+  const b = e.target && e.target.closest && e.target.closest('button');
+  if (b !== d.el || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14 || performance.now() - d.t > 900) return;
+  setTimeout(() => { if (!document.contains(b) || b.disabled) return; if (uiClick && uiClick.el === b && uiClick.t >= d.t) return; b.click(); }, 320);
+}, true);
 function navRunning() { return G.running && !G.practice && !G.tutorial && !G.ended; }
 function navPlay() { if (navRunning()) { closeSheet(); return; } startShift(); }
 // invite-only places this player can see (exactly the featOn gates the old menu used)
@@ -4110,7 +4125,8 @@ function closeSheet() {
 }
 function heroCup() { const s = specFor(DRINK.cappuccino, 20, false), d = idealDrink(s); return cupSVG('cap', d); }
 function modePicker() {
-  return `<div class="list">${Object.entries(MODES).map(([k, m]) => `<button class="toggle${(S.settings.mode || 'easy') === k ? ' on' : ''}" data-mode="${k}"><span><b>${m.name}</b><br><small class="note">${m.text}</small></span><span class="sw"></span></button>`).join('')}</div>`;
+  const cur = S.settings.mode || 'easy', ic = { easy: '<path d="M5 12l4 4 10-10"/>', barista: '<path d="M4 9h13v5a6 6 0 01-6 6h-1a6 6 0 01-6-6z"/><path d="M17 11h1.5a2.5 2.5 0 010 5H17"/>', pro: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>' };
+  return `<div class="mdSeg" role="radiogroup" aria-label="Difficulty">${Object.entries(MODES).map(([k, m]) => `<button class="mdOpt${cur === k ? ' on' : ''}" data-mode="${k}" role="radio" aria-checked="${cur === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic[k]}</svg><b>${m.name}</b><small>${m.pay === 1 ? 'Coins ×1' : m.pay > 1 ? 'Coins +15%' : 'Coins ×0.9'}</small></button>`).join('')}</div><p class="mdTxt">${MODES[cur].text}</p>`;
 }
 function bindModePicker(reopen) { document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { S.settings.mode = b.dataset.mode; save(); reopen(); applyHint(); }); }
 function openHome() {
@@ -4218,22 +4234,24 @@ function openGearLook(id, show) {
 let resetArmed = false;
 function openSettings() {
   const st = S.settings;
-  openSheet(`<h2>Settings</h2><h3>Difficulty</h3>${modePicker()}
-    ${machNew() && tier('machine') === 3 ? `<h3>Smart group screens</h3><div class="setrow wide"><span>Show each shot's weight and time, and the cup on the tray</span><input type="checkbox" id="smartOn" ${S.settings.smartScreen !== false ? 'checked' : ''} style="width:26px;height:26px"></div><p class="note">On your Brevora Tre. Easy and Barista always show them. On Pro you can turn them off to keep it a pure skill test.</p>` : ''}
-    <h3>Sound</h3>
-    <div class="setrow"><span>Music</span><input type="range" id="vMusic" min="0" max="1" step="0.05" value="${st.music}"></div>
-    <div class="setrow"><span>Café sounds</span><input type="range" id="vAmb" min="0" max="1" step="0.05" value="${st.amb}"></div>
-    <div class="setrow"><span>Machines</span><input type="range" id="vSfx" min="0" max="1" step="0.05" value="${st.sfx}"></div>
-    <h3>Learn</h3><button class="big warm" id="tutBtn">Replay the tutorial</button>
-    <h3>Game stats</h3><div class="setrow wide"><span>Share gameplay stats with the developer</span><input type="checkbox" id="shareStats" ${S.settings.shareStats === true ? 'checked' : ''} style="width:26px;height:26px"></div>
-    <p class="note">Sends your level, coins, drinks, scores, latte art, shift results, farm partners, beans, calibration and certificates, device and approximate location so the game can be tuned. Turning it off also deletes what was sent. <a href="#" id="shareWhat">What's sent</a></p>
-    <h3>Reminders</h3><div class="setrow wide"><span>Remind me after a day away</span><input type="checkbox" id="remindOn" ${S.settings.remind === true ? 'checked' : ''} style="width:26px;height:26px"></div>
-    <p class="note">${pushOk() ? 'One friendly notification about your next mission or reward when you haven\u2019t played for a day. Never at night, at most one per time away.' : pushIos() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on.' : 'This browser can\u2019t show game reminders.'}</p>
-    ${featSettingsHtml()}
-    <h3>Progress</h3><p class="note">Move your progress to another copy of Barista City, like Dev and Beta, or another phone.</p>
-    <div class="pair"><button class="big warm" id="expBtn">Export progress</button><button class="big warm" id="impBtn">Import progress</button></div>
-    <div id="saveBox"></div>
-    <button class="big red" id="resetBtn" style="margin-top:12px">Reset all progress</button>`, false);
+  const SI = { mode: '<path d="M4 20h16M6 16l4-9 4 6 3-4 3 7"/>', sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/>', learn: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>', stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>', save: '<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>', smart: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20h6"/>' };
+  const hd = (k, t) => `<h3 class="stH"><span class="stI"><svg viewBox="0 0 24 24" aria-hidden="true">${SI[k]}</svg></span>${t}</h3>`;
+  const sw = (id, on, label) => `<label class="stRow"><span>${label}</span><input type="checkbox" class="stSw" id="${id}" ${on ? 'checked' : ''}></label>`;
+  const vol = (id, label, v) => `<label class="stVol"><span>${label}</span><input type="range" id="${id}" min="0" max="1" step="0.05" value="${v}"><em>${Math.round(v * 100)}</em></label>`;
+  openSheet(`<h2>Settings</h2>
+    <section class="stCard">${hd('mode', 'Difficulty')}${modePicker()}</section>
+    ${machNew() && tier('machine') === 3 ? `<section class="stCard">${hd('smart', 'Smart group screens')}${sw('smartOn', S.settings.smartScreen !== false, 'Show each shot\'s weight and time, and the cup on the tray')}<p class="note">On your Brevora Tre. Easy and Barista always show them. On Pro you can turn them off to keep it a pure skill test.</p></section>` : ''}
+    <section class="stCard">${hd('sound', 'Sound')}${vol('vMusic', 'Music', st.music)}${vol('vAmb', 'Café sounds', st.amb)}${vol('vSfx', 'Machines and buttons', st.sfx)}</section>
+    <section class="stCard">${hd('learn', 'Learn')}<button class="big warm" id="tutBtn">Replay the tutorial</button></section>
+    <section class="stCard">${hd('bell', 'Reminders')}${sw('remindOn', S.settings.remind === true, 'Remind me after a day away')}
+      <p class="note">${pushOk() ? 'One friendly notification about your next mission or reward when you haven\u2019t played for a day. Never at night, at most one per time away.' : pushIos() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on.' : 'This browser can\u2019t show game reminders.'}</p></section>
+    <section class="stCard">${hd('stats', 'Game stats')}${sw('shareStats', S.settings.shareStats === true, 'Share gameplay stats with the developer')}
+      <p class="note">Sends your level, coins, drinks, scores, latte art, shift results, farm partners, beans, calibration and certificates, device and approximate location so the game can be tuned. Turning it off also deletes what was sent. <a href="#" id="shareWhat">What's sent</a></p></section>
+    <section class="stCard stFeat">${featSettingsHtml()}</section>
+    <section class="stCard">${hd('save', 'Progress')}<p class="note">Move your progress to another copy of Barista City, like Dev and Beta, or another phone.</p>
+      <div class="pair"><button class="big warm" id="expBtn">Export progress</button><button class="big warm" id="impBtn">Import progress</button></div>
+      <div id="saveBox"></div>
+      <button class="big red" id="resetBtn" style="margin-top:12px">Reset all progress</button></section>`, false);
   navSet('more', false);
   $('remindOn').onchange = async e => { if (e.target.checked) { const ok = await pushOn(); e.target.checked = ok; if (ok) toast('Reminders are on.', 'good'); } else { await pushOff(); toast('Reminders are off.'); } };
   $('shareStats').onchange = e => { bcSetShare(e.target.checked); toast(e.target.checked ? 'Thanks! Your stats will help tune the game.' : 'Stats sharing is off. What was sent is being deleted.'); };
@@ -4241,8 +4259,8 @@ function openSettings() {
   $('expBtn').onclick = saveExportUI; $('impBtn').onclick = saveImportUI; featSettingsBind();
   if ($('smartOn')) $('smartOn').onchange = e => { S.settings.smartScreen = e.target.checked; save(); if ($('dyn')) liveScene(); toast(e.target.checked ? 'Smart screens on.' : mode() === 'pro' ? 'Smart screens off. Trust your eyes.' : 'Smart screens off for Pro. Easy and Barista still show them.'); };
   bindModePicker(openSettings);
-  const vol = (id, k) => $(id).oninput = e => { st[k] = +e.target.value; SFX.setVol(k, st[k]); save(); };
-  vol('vMusic', 'music'); vol('vAmb', 'amb'); vol('vSfx', 'sfx');
+  const vol2 = (id, k) => $(id).oninput = e => { st[k] = +e.target.value; SFX.setVol(k, st[k]); save(); const em = e.target.parentNode.querySelector('em'); if (em) em.textContent = Math.round(st[k] * 100); };
+  vol2('vMusic', 'music'); vol2('vAmb', 'amb'); vol2('vSfx', 'sfx');
   $('tutBtn').onclick = () => { if (G.running && !G.practice && !G.tutorial) { toast('Finish the shift first'); return; } closeSheet(); SFX.init(); startAudio(); startTutorial(); };
   $('resetBtn').onclick = () => {
     if (!resetArmed) { resetArmed = true; $('resetBtn').textContent = 'Tap again to erase everything'; setTimeout(() => resetArmed = false, 3000); return; }
