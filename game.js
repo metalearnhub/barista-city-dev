@@ -2511,12 +2511,12 @@ function openStall() {
     const row = (b, need, extra) => { const ok = L >= need, pr = beanPrice(b), left = b.ex ? exLeft(b) : 9;
       return `<div class="fmStallRow${ok ? '' : ' locked'}">${beanArt(b, 40)}<span><b>${b.name}</b><small>${BAG_G} g · about ${Math.floor(BAG_G / DOSE_G)} cups · +${b.tip} origin tip${extra || ''}</small></span>
         ${ok ? (left > 0 ? `<button class="buy" data-fmbuy="${b.id}" ${S.coins < pr ? 'disabled' : ''}>${pr} coins</button>` : '<span class="pill">Sold out this week</span>') : `<span class="pill">Trust ${need}</span>`}</div>`; };
-    return `<div class="fmStallFarm"><div class="fmCbHd"><b>${f.name}</b><span class="pill xpP">Trust ${L}</span></div>${row(reg, 3, L >= 5 ? ' · 10% off' : '')}${row(ex, 8, ` · ${exLeft(ex)} of ${EX_WEEK} left this week`)}</div>`;
+    return `<div class="fmStallFarm"><div class="fmCbHd"><b>${f.name}</b><span class="pill xpP">Trust ${L}</span></div>${row(reg, 3, L >= 5 ? ' · 10% off' : '')}${row(ex, 8, L >= 8 ? ` · ${exLeft(ex)} of ${EX_WEEK} left this week` : '')}</div>`;
   }).join('') : '<p class="note">The stall opens when your first farm partner says yes.</p>';
   openSheet(`<h2>Upgrades</h2><p class="note">You have <b style="color:var(--gold)">${S.coins}</b> coins.</p>
     <div class="tabs">${['Espresso', 'Milk', 'Café', 'Farm stall'].map(g => `<button data-stg="${g}" class="${g === 'Farm stall' ? 'on' : ''}">${g}</button>`).join('')}</div>
     <p class="note">Bags arrive freshly roasted and taste best from day 7 to 21. Each shift is one day.</p><div class="list">${items}</div>
-    <div class="pair" style="margin-top:10px"><button class="big warm" id="fmToPantry">Bean pantry</button></div>`, false);
+    <button class="big warm" id="fmToPantry" style="margin-top:10px">Bean pantry</button>`, false);
   document.querySelectorAll('[data-stg]').forEach(b => b.onclick = () => { if (b.dataset.stg === 'Farm stall') return; shopTab = b.dataset.stg; openShop(); });
   $('fmToPantry').onclick = () => openPantry();
   document.querySelectorAll('[data-fmbuy]').forEach(x => x.onclick = () => {
