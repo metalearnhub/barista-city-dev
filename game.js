@@ -2950,7 +2950,7 @@ function openSettings() {
     <div class="setrow"><span>Machines</span><input type="range" id="vSfx" min="0" max="1" step="0.05" value="${st.sfx}"></div>
     <h3>Learn</h3><button class="big warm" id="tutBtn">Replay the tutorial</button>
     <h3>Game stats</h3><div class="setrow wide"><span>Share gameplay stats with the developer</span><input type="checkbox" id="shareStats" ${S.settings.shareStats === true ? 'checked' : ''} style="width:26px;height:26px"></div>
-    <p class="note">Sends your level, coins, drinks, scores, latte art, shift results, device and approximate location so the game can be tuned. Turning it off also deletes what was sent. <a href="#" id="shareWhat">What's sent</a></p>
+    <p class="note">Sends your level, coins, drinks, scores, latte art, shift results, farm partners, beans, calibration and certificates, device and approximate location so the game can be tuned. Turning it off also deletes what was sent. <a href="#" id="shareWhat">What's sent</a></p>
     <h3>Reminders</h3><div class="setrow wide"><span>Remind me after a day away</span><input type="checkbox" id="remindOn" ${S.settings.remind === true ? 'checked' : ''} style="width:26px;height:26px"></div>
     <p class="note">${pushOk() ? 'One friendly notification about your next mission or reward when you haven\u2019t played for a day. Never at night, at most one per time away.' : pushIos() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on.' : 'This browser can\u2019t show game reminders.'}</p>
     ${featSettingsHtml()}
@@ -3105,7 +3105,7 @@ function updatePauseBtn() { const b = $('pauseBtn'); if (b) b.hidden = !G.runnin
 })();
 if (restoreShift()) { closeSheet(); renderAll(); showPaused(true); }
 Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift, showPaused, endShiftEarly, jnCheck, jnClaim, jnOpenChest, jnCatchup, jnInit, openJourney, openStage, jnBoard, JN, jnCur, jnClaimable });
-Object.assign(window.__bc, { featOn, featSet, featClaimUI, featCelebrate, featRefresh, openShop, openSettings, openHome, openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });
+Object.assign(window.__bc, { bcSnap, featOn, featSet, featClaimUI, featCelebrate, featRefresh, openShop, openSettings, openHome, openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });
 
 // =====================================================================
 // Latte art. The phone is the cup (tilt it, knock it on the table),
@@ -4008,9 +4008,25 @@ function bcPid(make) {
   }
   return id;
 }
+// Farm partners, beans, calibration and certificates for the developer's CRM (only sent with Share gameplay stats on).
+function bcFarmSnap() {
+  const f = S.farm; if (!f) return null;
+  try {
+    const partners = {}; for (const id in f.partners) partners[id] = { name: FARM[id] ? FARM[id].name : id, trust: farmTrust(id), pts: f.partners[id].pts || 0 };
+    const beans = {};
+    const touch = id => beans[id] || (beans[id] = { name: BEAN[id] ? BEAN[id].name : id, grams: 0, bags: 0 });
+    f.bags.forEach(x => { if (x.g > 0) { const b = touch(x.b); b.grams += x.g; b.bags++; const fr = freshOf(x); if (fr && fr.t && !b.fresh) b.fresh = fr.t; if (x.cal && x.cal.best != null) b.calNow = x.cal.best; } });
+    for (const id in f.rec) { const r = f.rec[id], b = touch(id); b.cups = r.cups || 0; b.good = r.good || 0; b.avg = r.last && r.last.length ? Math.round(r.last.reduce((a, c) => a + c, 0) / r.last.length * 100) / 100 : null; b.calBest = r.calBest || 0; b.cal95 = r.cal95 || 0; }
+    for (const id in f.certs) { const b = touch(id); b.certs = Object.assign({}, f.certs[id]); }
+    for (const id in (f.recipe || {})) { const b = touch(id); b.recipe = f.recipe[id]; }
+    return { partners, beans, active: f.active || null, letters: Object.assign({}, f.letters), mastery: farmMastery(), certs: farmCertCount(1) };
+  } catch (e) { return null; }
+}
 function bcSnap() {
   const st = S.stats, ab = st.artBest || {};
-  return { jn: S.jn ? { stage: S.jn.stage, cleared: S.jn.cleared.length, claimed: Object.values(S.jn.claimed).filter(v => v === 1).length } : null, lvl: S.lvl, xp: S.xp, coins: S.coins, rep: Math.round(S.rep * 100) / 100, mode: S.settings.mode, gear: S.gear, tutDone: !!S.tutDone,
+  let jc = null; try { jc = S.jn ? jnCur() : null; } catch (e) {}
+  return { jn: S.jn ? { stage: S.jn.stage, cleared: S.jn.cleared.length, claimed: Object.values(S.jn.claimed).filter(v => v === 1).length, total: JN.length, name: jc ? jc.name : null } : null,
+    feat: Object.keys(BC_FEATS).filter(featOn), farm: bcFarmSnap(), lvl: S.lvl, xp: S.xp, coins: S.coins, rep: Math.round(S.rep * 100) / 100, mode: S.settings.mode, gear: S.gear, tutDone: !!S.tutDone,
     quests: (S.quests || []).map(q => ({ kind: q.kind, need: q.need, prog: q.prog })),
     stats: { served: st.served, five: st.five, shifts: st.shifts, walkouts: st.walkouts, bestShift: st.bestShift, bestArt: st.bestArt, bestStreak: st.bestStreak || 0, bestCombo: st.bestCombo || 0,
       perfectShots: st.perfectShots || 0, quests: st.quests || 0, cleanShifts: st.cleanShifts || 0, playSec: Math.round(st.playSec || 0), drinks: st.drinks || {}, est: st.est || null,
@@ -4077,7 +4093,7 @@ function bcStatsShift(R, grade, avg, secs) {
 function bcStatsNotice(after) {
   openSheet(`<h2>Help improve Barista City</h2>
     <p>Can the game send your play stats to the developer? He uses them to see how players do and to tune the game.</p>
-    <p class="note">It sends your level, coins, drinks served, star ratings, shift results, latte art scores, game settings, the name on your Brag card if you set one, your device type, language, and your approximate city and country from your connection. No email, contacts or photos. You can turn this off anytime in Settings, and that also deletes what was sent.</p>
+    <p class="note">It sends your level, coins, drinks served, star ratings, shift results, latte art scores, farm partners, beans, calibration scores, recipes and certificates, game settings, the name on your Brag card if you set one, your device type, language, and your approximate city and country from your connection. No email, contacts or photos. You can turn this off anytime in Settings, and that also deletes what was sent.</p>
     <div class="pair"><button class="big" id="shareYes">Share my stats</button><button class="big warm" id="shareNo">No thanks</button></div>`, false);
   const done = v => { bcSetShare(v); closeSheet(); if (after) after(); };
   $('shareYes').onclick = () => done(true); $('shareNo').onclick = () => done(false);
