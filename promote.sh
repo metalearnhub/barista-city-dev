@@ -11,6 +11,8 @@ DEV="$(cd "$(dirname "$0")" && pwd)"; G="$BETA/games/barista-city"
 sh "$DEV/src/build.sh" "$DEV/game.js"
 cp "$DEV/style.css" "$DEV/data.js" "$DEV/audio.js" "$DEV/game.js" "$DEV/CREDITS.md" "$G/"
 cp -r "$DEV/icons/." "$G/icons/"; cp -r "$DEV/audio/." "$G/audio/"
+# Pictures the game loads (camp coaches and portraits)
+[ -d "$DEV/img" ] && mkdir -p "$G/img" && cp -r "$DEV/img/." "$G/img/"
 # index.html: drop the dev-only line, Beta title, new version
 grep -v 'DEV-ONLY' "$DEV/index.html" | sed -e 's#<title>Barista City Dev</title>#<title>Barista City</title>#' -e "s/?v=[0-9]*/?v=$N/g" -e 's#https://metalearnhub.github.io/barista-city-dev/landing/get/img/#https://apps.dijaedadula.com/games/barista-city/get/img/#g' -e 's#https://metalearnhub.github.io/barista-city-dev/#https://apps.dijaedadula.com/games/barista-city/#g' > "$G/index.html"
 # sw.js: same file list, Beta cache name

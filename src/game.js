@@ -48,6 +48,17 @@ const newDrink = () => ({ cup: null, layers: [], shot: null, water: 0, waterBefo
 const active = () => G.guests.find(g => g.id === G.activeId && g.state !== 'leaving') || null;
 const capacity = () => 3 + tier('counter');
 const groupCount = () => [1, 2, 2, 3][tier('machine')];
+// Espresso machine tiers (Dev build 82, his ask): speed you can feel, steadier milk and shots on better machines,
+// smart group screens on the top tier (shown on Easy and Barista; Pro can switch them off in Settings).
+// steam/brew = seconds; foam = foam spread (± % points); temp = milk temperature spread (± °C), th = how much each
+// thermometer tier narrows it; shot = shot yield/time spread multiplier (the scale sets the base); q = shot quality bonus.
+// Build 83 (his ask: new things go only to players with an invite): the new machines ride on the early-access grant
+// (featOn('farms')); every other player keeps the old machine values (MACH_OLD), exactly as before.
+const MACH = { steam: [7, 5.8, 4.8, 4], brew: [9.5, 8.2, 7, 6], foam: [4.2, 3.2, 2.2, 1.2], temp: [5, 4, 3, 2], th: [1, 0.5, 0.2], shot: [1.25, 1, 0.8, 0.6], q: [0, 0.03, 0.06, 0.09] };
+const MACH_OLD = { steam: [7, 6, 5.5, 5], brew: [9.5, 8.5, 8, 7.5], foam: [2, 2, 2, 2], temp: [4, 4, 4, 4], th: [1, 0.5, 0.25], shot: [1, 1, 1, 1], q: [0, 0.03, 0.06, 0.09] };
+const machNew = () => featOn('farms');
+const mach = k => (machNew() ? MACH : MACH_OLD)[k][k === 'th' ? tier('thermo') : tier('machine')];
+const smartScreens = () => machNew() && tier('machine') === 3 && (mode() !== 'pro' || S.settings.smartScreen !== false);
 const wandCount = () => tier('machine') >= 1 || tier('pitcher') >= 2 ? 2 : 1;
 
 function toast(msg, cls = '') {
@@ -56,6 +67,164 @@ function toast(msg, cls = '') {
   while ($('toast').children.length > 3) $('toast').firstChild.remove();
 }
 function volume(d) { return d.layers.reduce((a, l) => a + l.ml, 0) + (d.milk && !d.milk.cold ? d.milk.ml * d.milk.foam / 100 : 0); }
+// ---------------- Early access: new features unlock per device after the player accepts an emailed invite ----------------
+// The code ships to everyone; a feature only shows when this device holds a grant from the server (bc edge function:
+// features / invite / claim). The grant list is cached in localStorage so the game starts offline with the right features.
+// Not a hard lock: the code is in the page. It decides what the game shows, not who can read the code.
+const BC_FEATK = 'barista-city-feat-v1', BC_UNLOCKK = 'barista-city-unlock', BC_FEATDEV = 'barista-city-feat-dev';
+const BC_FEATS = {
+  farms: { name: 'Farm partners & bean calibration', short: 'Farm partners',
+    pts: ['Partner with three Philippine coffee farms and read their letters', 'Keep a bean pantry, buy bags at your Farm stall and earn origin tips', 'Dial in each new bag in 3 test shots: grind, dose, yield and taste', 'Earn bean certificates and two new Journey stages', 'Faster espresso machines with steadier milk, and smart drip-tray screens on the Brevora Tre'] },
+  camps: { name: 'Barista camps & 16 new latte arts', short: 'Barista camps',
+    pts: ['Enroll in six barista camps, each with its own coach', 'Learn 16 new latte arts: swan, crown, 8-layer tulip, bear, unicorn, 3D foam art and more', 'Pass three-cup tests to graduate Bronze, Silver or Gold', 'Earn camp certificates, camp-only portraits and latte cups', 'Guests order your new arts and tip more for them'] } };
+let BC_FEAT = {};
+try { BC_FEAT = JSON.parse(localStorage.getItem(BC_FEATK) || '{}') || {}; } catch (e) { BC_FEAT = {}; }
+// Dev only: ?feat=all turns every feature on for testing on this device, ?feat=off turns that back off.
+let BC_FEAT_ALL = false;
+try {
+  if (window.BC_ENV === 'dev') {
+    const f = new URLSearchParams(location.search).get('feat');
+    if (f === 'all') localStorage.setItem(BC_FEATDEV, 'all'); else if (f === 'off') localStorage.removeItem(BC_FEATDEV);
+    BC_FEAT_ALL = localStorage.getItem(BC_FEATDEV) === 'all';
+  }
+} catch (e) {}
+// First open on this device (for the "update waiting" notice in a player's first 7 days). Devices from before this build start counting now.
+const BC_FIRSTK = 'barista-city-first', BC_NUDGEK = 'barista-city-ftnudge', BC_ASKEDK = 'barista-city-early-asked';
+try { if (!localStorage.getItem(BC_FIRSTK)) localStorage.setItem(BC_FIRSTK, String(Date.now())); } catch (e) {}
+function featOn(id) { return BC_FEAT_ALL || !!BC_FEAT[id]; }
+function featSet(list) {
+  const nx = {}; (list || []).forEach(id => { if (BC_FEATS[id]) nx[id] = 1; });
+  const gained = Object.keys(nx).filter(id => !BC_FEAT[id]), lost = Object.keys(BC_FEAT).filter(id => !nx[id]);
+  BC_FEAT = nx; try { localStorage.setItem(BC_FEATK, JSON.stringify(nx)); } catch (e) {}
+  return { gained, lost };
+}
+const featInShift = () => typeof G !== 'undefined' && G.running && !G.ended && !G.practice;
+// A change of hash alone doesn't reload the page, so set the address first, then reload for real.
+function featReload(hash) {
+  const u = new URL(location.href); u.searchParams.delete('unlock'); u.hash = hash || '';
+  try { history.replaceState(null, '', u.href); } catch (e) {}
+  location.reload();
+}
+// bcSend with a time limit, so a slow network shows a message instead of waiting forever.
+function featSend(body, ms) {
+  return Promise.race([bcSend(body), new Promise((_, no) => setTimeout(() => no(new Error('This is taking too long. Check your connection and tap Get the update again.')), ms || 15000))]);
+}
+
+// The invite link opens the game with ?unlock=TOKEN (the download gate keeps it for a first visit).
+function featPendingToken() {
+  let t = null;
+  try { t = new URLSearchParams(location.search).get('unlock'); } catch (e) {}
+  if (t && /^[A-Za-z0-9_-]{16,64}$/.test(t)) { try { localStorage.setItem(BC_UNLOCKK, t); } catch (e) {} }
+  else { try { t = localStorage.getItem(BC_UNLOCKK); } catch (e) {} }
+  if (location.search.includes('unlock=')) { try { const u = new URL(location.href); u.searchParams.delete('unlock'); history.replaceState(null, '', u.href); } catch (e) {} }
+  return t && /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : null;
+}
+const featDrop = () => { try { localStorage.removeItem(BC_UNLOCKK); } catch (e) {} };
+const featPts = id => `<ul class="ftPts">${(BC_FEATS[id] ? BC_FEATS[id].pts : []).map(p => `<li>${p}</li>`).join('')}</ul>`;
+function featClaimUI(token) {
+  if (featInShift()) { toast('Your update invite is waiting. Finish the shift to open it.', 'good'); return; }
+  openSheet(`<div class="ftCard"><span class="ftK">EARLY ACCESS INVITE</span><h2>Get the update</h2><p class="note" id="ftInfo">Checking your invite…</p><div id="ftAct"></div></div>`, true);
+  const pid = bcPid(true), act = h => { const a = $('ftAct'); if (a) a.innerHTML = h; }, info = h => { const a = $('ftInfo'); if (a) a.innerHTML = h; };
+  const bad = msg => { featDrop(); info(msg); act(`<button class="big" id="ftOk">Back to the café</button>`); $('ftOk').onclick = () => { closeSheet(); openHome(); }; };
+  featSend({ action: 'invite', pid, token }).then(j => {
+    const f = BC_FEATS[j.feature] || { name: j.name || 'New feature', pts: [] };
+    if (j.status === 'already') { featDrop(); featSet(Object.keys(BC_FEAT).concat(j.feature)); featReload('unlocked=' + j.feature); return; }
+    if (j.status === 'invalid') return bad('This invite link isn\u2019t valid. Check that the whole link from the email was opened.');
+    if (j.status === 'expired') return bad(`This invite for ${f.name} has expired. Reply to the email and ask for a new one.`);
+    if (j.status === 'revoked') return bad('This invite was turned off by the developer.');
+    if (j.status === 'full') return bad('This invite has already been used on its 3 devices. Reply to the email if you need it on another phone.');
+    info(`<b>${f.name}</b> is ready for you.`);
+    act(`${featPts(j.feature)}<p class="note">Tap below on the phone you play on. It unlocks on this device only${j.devices_left > 1 ? `, and the same email link works on ${j.devices_left - 1} more of your devices` : ''}. Your progress stays as it is.</p>
+      <button class="big" id="ftGet">Get the update</button><button class="big warm" id="ftLater" style="margin-top:8px">Not now</button><p class="note" id="ftMsg"></p>`);
+    $('ftLater').onclick = () => { closeSheet(); openHome(); };
+    $('ftGet').onclick = async () => {
+      $('ftGet').disabled = true; $('ftMsg').textContent = 'Unlocking…';
+      try {
+        const r = await featSend({ action: 'claim', pid, token });
+        if (r.status === 'ok' || r.status === 'already') { featDrop(); featSet(Object.keys(BC_FEAT).concat(r.feature)); try { SFX.play('ding'); } catch (e) {} $('ftMsg').textContent = 'Unlocked! Opening it now…'; featReload('unlocked=' + r.feature); }
+        else { $('ftMsg').textContent = r.status === 'full' ? 'This invite has already been used on its 3 devices.' : 'That didn\u2019t work. Please open the email link again.'; $('ftGet').disabled = false; }
+      } catch (e) { $('ftMsg').textContent = e.message; $('ftGet').disabled = false; $('ftGet').textContent = 'Try again'; }
+    };
+  }).catch(e => { info(e.message + ' Your invite is kept, so it opens again next time.'); act(`<button class="big" id="ftOk">Back to the café</button>`); $('ftOk').onclick = () => { closeSheet(); openHome(); }; });
+}
+// The "unlocked" moment after the page comes back with the feature on.
+function featCelebrate(id) {
+  const f = BC_FEATS[id]; if (!f || !featOn(id)) return;
+  try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
+  openSheet(`<div class="ftCard ftWin"><div class="ftBurst" aria-hidden="true">${'<i></i>'.repeat(14)}</div><span class="ftK">UNLOCKED ON THIS DEVICE</span><h2>${f.name}</h2>${featPts(id)}
+    <p class="note">You're one of the first players to get it. Tell the developer what you think in About &gt; Rate it.</p>
+    <button class="big" id="ftGo">${id === 'camps' ? 'See the camps' : 'Meet the farms'}</button><button class="big warm" id="ftHome" style="margin-top:8px">Back to the café</button></div>`, true);
+  try { SFX.play('ding'); } catch (e) {}
+  $('ftGo').onclick = () => { closeSheet(); if (id === 'farms' && typeof openFarms === 'function') openFarms(); else if (id === 'camps' && typeof openCamps === 'function') openCamps(); else openHome(); };
+  $('ftHome').onclick = () => { closeSheet(); openHome(); };
+}
+// On open and when coming back: ask the server which features this device holds.
+function featRefresh() {
+  const pid = bcPid(false); if (!pid || !window.fetch) return;
+  bcSend({ action: 'features', pid }).then(j => {
+    if (!j || !Array.isArray(j.features)) return;
+    const ch = featSet(j.features); if (!ch.gained.length && !ch.lost.length) return;
+    if (featInShift()) return;                                   // takes effect on the next open
+    const key = 'bc-feat-' + JSON.stringify(BC_FEAT); let tried = false; try { tried = sessionStorage.getItem(key); sessionStorage.setItem(key, '1'); } catch (e) {}
+    if (!tried) featReload(ch.gained.length ? 'unlocked=' + ch.gained[0] : '');
+  }).catch(() => {});
+}
+// A small card in a player's first 7 days when an update exists that this device doesn't have yet.
+// At most 3 times, 2 days apart, never during a shift, never after they asked for invites.
+function featNudgeDue() {
+  if (featInShift() || typeof S === 'undefined' || !S.tutDone) return null;
+  const miss = Object.keys(BC_FEATS).filter(id => !featOn(id)); if (!miss.length) return null;
+  let first = 0, n = { c: 0, t: 0 }, asked = false;
+  try { first = +localStorage.getItem(BC_FIRSTK) || 0; n = JSON.parse(localStorage.getItem(BC_NUDGEK) || '{"c":0,"t":0}'); asked = !!localStorage.getItem(BC_ASKEDK); } catch (e) {}
+  const now = Date.now();
+  if (asked || !first || now - first > 7 * 864e5 || n.c >= 3 || now - n.t < 2 * 864e5) return null;
+  return miss[0];
+}
+function featNudge() {
+  let force = false; try { force = window.BC_ENV === 'dev' && new URLSearchParams(location.search).get('nudge') === '1'; } catch (e) {}   // Dev only: ?nudge=1 previews the card
+  const id = force ? Object.keys(BC_FEATS)[0] : featNudgeDue(); if (!id || document.getElementById('ftNudge')) return;
+  try { const n = JSON.parse(localStorage.getItem(BC_NUDGEK) || '{"c":0,"t":0}'); localStorage.setItem(BC_NUDGEK, JSON.stringify({ c: (n.c || 0) + 1, t: Date.now() })); } catch (e) {}
+  const el = document.createElement('div'); el.id = 'ftNudge'; el.className = 'ftNudge'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span class="ftNudgeTx"><b>Update waiting:</b> ${BC_FEATS[id].short}</span><button id="ftNudgeGo">See what's new</button><button id="ftNudgeX" aria-label="Not now">✕</button>`;
+  document.body.appendChild(el);
+  $('ftNudgeX').onclick = () => el.remove();
+  const iv = setInterval(() => { if (!el.isConnected) return clearInterval(iv); if (featInShift() || Date.now() - t0 > 30000) { el.remove(); clearInterval(iv); } }, 1000), t0 = Date.now();
+  $('ftNudgeGo').onclick = () => { el.remove(); featNudgeSheet(id); };
+}
+function featNudgeSheet(id) {
+  const f = BC_FEATS[id];
+  openSheet(`<div class="ftCard"><span class="ftK">UPDATE WAITING</span><h2>${f.name}</h2><p class="note">It's out now for players with an invite. Leave your email and the invite comes to you.</p>${featPts(id)}${featSettingsHtml()}<button class="ftLater" id="ftNudgeClose">Not now</button></div>`, true);
+  featSettingsBind();
+  $('ftNudgeClose').onclick = () => closeSheet();
+}
+function featStart() {
+  const m = location.hash.match(/unlocked=([a-z0-9-]+)/);
+  const t = featPendingToken();
+  if (m && featOn(m[1])) setTimeout(() => featCelebrate(m[1]), 700);
+  else if (t) setTimeout(() => featClaimUI(t), 900);
+  if (BC_FEAT_ALL) setTimeout(() => toast('Dev: every early-access feature is on (?feat=off to stop)'), 1200);
+  setTimeout(featRefresh, 2500);
+  if (!m && !t) setTimeout(featNudge, /[?&]nudge=1/.test(location.search) ? 1500 : 6000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) featRefresh(); });
+}
+// Settings: what this device has unlocked, and the opt-in for invite emails.
+function featSettingsHtml() {
+  const on = Object.keys(BC_FEATS).filter(featOn);
+  return `<h3>Early access</h3><p class="note">${on.length ? 'Unlocked on this device: ' + on.map(id => BC_FEATS[id].name).join(', ') + '.' : 'New features come to players who accept an email invite first. Leave your email to get invites.'}</p>
+    <input id="ftEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" style="width:100%;box-sizing:border-box">
+    <label class="bcCheck"><input type="checkbox" id="ftEmailOk"> Yes, email me invites to try new Barista City features before everyone else.</label>
+    <button class="big warm" id="ftJoin">Get early access invites</button><p class="note" id="ftJoinMsg"></p>`;
+}
+function featSettingsBind() {
+  const b = $('ftJoin'); if (!b) return;
+  b.onclick = async () => {
+    const em = $('ftEmail').value.trim(), tx = $('ftJoinMsg');
+    if (!$('ftEmailOk').checked) { tx.textContent = 'Tick the box so we know you want the invites.'; return; }
+    tx.textContent = 'Sending…';
+    try { await bcSend({ action: 'email', email: em, agree: true, early: true, pid: bcPid(true), source: 'early-access', consent_text: 'Yes, email me invites to try new Barista City features before everyone else.' }); try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} const nz = document.getElementById('ftNudge'); if (nz) nz.remove(); tx.textContent = "You're on the early access list. The invite comes by email; open its link on this phone."; }
+    catch (e) { tx.textContent = e.message; }
+  };
+}
 function genSpec(lv) {
   const pool = unlockedDrinks(lv);
   const weights = pool.map(d => 1 + (d.lvl >= lv - 1 ? 0.8 : 0));
@@ -87,7 +256,8 @@ function specFor(d, lv, mods) {
   if (s.id === 'mocha' && Math.random() < 0.35) { s.whip = true; s.mods.push('Whipped cream'); }
   if (s.artOk && lv >= 3 && Math.random() < 0.38) {
     const pats = Object.keys(LATTE_ART).filter(k => k !== 'free' && LATTE_ART[k].lvl <= lv);
-    s.art = pick(pats); s.mods.push(`${LATTE_ART[s.art].name} art please`);
+    const cp = campOrderArts();                                   // graduated camp arts (early access) join the orders
+    s.art = cp.length && Math.random() < 0.45 ? pick(cp) : pick(pats); s.mods.push(`${LATTE_ART[s.art].name} art please`);
   }
   return s;
 }
@@ -317,7 +487,7 @@ function evaluate(g, drink) {
     const ys = bandScore(sh.yield, T.yield, 6), ts = bandScore(sh.time, T.time, 8);
     const ds = Math.abs(sh.dose - 18) <= 0.5 ? 1 : 0.8, dis = sh.dist >= 0.9 ? 1 : 0.6 + sh.dist * 0.4, tps = inRange(sh.tamp, [13, 17]) ? 1 : 0.8;
     let sc = ys * 0.35 + ts * 0.3 + ds * 0.15 + tps * 0.1 + dis * 0.1 - (sh.channel ? 0.12 : 0);
-    sc *= 1 + [0, 0.03, 0.06, 0.09][tier('machine')] + (tier('portafilter') ? 0.03 : 0);
+    sc *= 1 + mach('q') + (tier('portafilter') ? 0.03 : 0);
     const notes = [];
     if (!inRange(sh.yield, T.yield)) notes.push(`${fmt1(sh.yield)} g out, aim ${T.yield.join('–')} g (a better scale helps)`);
     if (sh.channel) notes.push('channeling: a WDT tool or distributor levels the bed');
@@ -558,6 +728,26 @@ function pmTamper(x, ty) {
 function pmScale(x, g) {
   const t = tier('scale');
   return `<rect x="${x - 20}" y="${TRAY_Y - 3}" width="40" height="7" rx="2" fill="${t === 2 ? 'url(#pmChromeV)' : 'url(#pmOnyxS)'}"/>${t === 2 ? `<ellipse cx="${x}" cy="${TRAY_Y + 10}" rx="22" ry="8" fill="url(#pmGlowT)"/>` : ''}<rect x="${x - 16}" y="${TRAY_Y + 4}" width="32" height="11" rx="2" fill="#0d1f1c" stroke="${t === 2 ? '#5be3c7' : '#2b2b2e'}" stroke-width=".8"/><text x="${x}" y="${TRAY_Y + 12.5}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${t === 2 ? '#5be3c7' : '#fbf6ec'}">${g.toFixed(1)}g</text>${t === 2 ? pmGlint(x + 18, TRAY_Y - 4, x / 50, .8) : ''}`;
+}
+
+// ---------- Brevora Tre smart group screen (Dev build 82, his ask) ----------
+// The drip tray under each group weighs what sits on it, like real high-end machines and bar scales:
+// top line = the cup on the tray (none, empty or full), big line = the shot pulling now or the last shot from this group
+// (weight and time, teal when it landed in the target, amber when it missed).
+function pmGroupScreen(x, i) {
+  const p = pfAt({ k: 'group', i }), c = cupAt('tray', i), j = p && p.job && p.job.k === 'brew' ? p.job : null, last = (W.grpShot || [])[i];
+  const ready = p && p.st === 'tamped' && !p.job;
+  let top, tc = '#9fb3ae', big, bc = '#5be3c7';
+  if (!c) { top = 'NO CUP'; tc = ready ? '#ffb547' : '#9fb3ae'; }
+  else if (volume(c.drink) < 1) top = 'CUP EMPTY';
+  else top = `CUP ${Math.round(volume(c.drink))}ml`;
+  if (j) { big = `${j.layer.ml.toFixed(1)}g ${Math.floor(j.t * (SHOTS[j.shot].time[0] + SHOTS[j.shot].time[1]) / 2 / j.dur)}s`; bc = '#fbf6ec'; }
+  else if (last) { big = `${Math.round(last.y)}g ${Math.round(last.tm)}s`; bc = last.ok ? '#5be3c7' : '#ffb547'; }
+  else { big = ready ? 'READY' : '--'; bc = ready ? '#5be3c7' : '#6f827d'; }
+  const w = groupCount() === 3 ? 42 : 50, y = TRAY_Y + 3;
+  return `<g pointer-events="none"><rect x="${x - w / 2 - 1.5}" y="${y - 1.5}" width="${w + 3}" height="25" rx="4" fill="url(#pmChromeV)"/><rect x="${x - w / 2}" y="${y}" width="${w}" height="22" rx="3" fill="#0b1a18"/>` +
+    `<text x="${x}" y="${y + 8}" text-anchor="middle" font-size="6.4" font-weight="800" letter-spacing=".3" fill="${tc}">${top}</text>` +
+    `<text x="${x}" y="${y + 18.5}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${bc}">${big}</text>${last && last.ok && !j ? pmGlint(x + w / 2 - 2, y + 1, i * 0.7, .7) : ''}</g>`;
 }
 
 // ---------- the counter's premium edge (tiers 1+) and the wall pieces ----------
@@ -818,6 +1008,10 @@ const GA_LOOK = {
   pastry: [['No pastries', ['No bonus']], ['Forno case', ['+2 coins a guest']]],
   sign: [['Chalk board', ['No bonus']], ['Neon sign', ['+20% guests']]]
 };
+// the upgraded machines (early access, build 83): speed and quality on every card
+const GA_MACH_NEW = [['Brevora Uno', ['1 group', 'Steam 7 s', 'Shot 9.5 s']], ['Brevora Duetto', ['2 groups', 'Steam 5.8 s', 'Shot 8.2 s', 'Steadier milk', '+3% shots']], ['Brevora Leva', ['Lever pulls', 'Steam 4.8 s', 'Shot 7 s', 'Steadier still', '+6% shots']], ['Brevora Tre', ['3 groups', 'Steam 4 s', 'Shot 6 s', 'Smart screens', 'Most consistent', '+9% shots']]];
+const gaL = id => id === 'machine' && machNew() ? GA_MACH_NEW : GA_LOOK[id];
+const tierText = (id, k) => { const t = GEAR_BY[id].tiers[k]; return id === 'machine' && machNew() && t.textNew ? t.textNew : t.text; };
 // the drawing of one tier, with the shine class for upgraded and top tiers
 function gaPic(id, t, big) {
   const g = GEAR_BY[id], p = t / (g.tiers.length - 1), sh = t === 0 ? 0 : p >= 1 ? 2 : p >= 0.5 ? 1 : 0;
@@ -867,7 +1061,7 @@ const W = { pfs: [], cups: [], pits: [], sel: null, nid: 1 };
 function resetWorld() {
   stopAllJobs(); if (typeof closeMachine === 'function' && machOpen) closeMachine();
   W.pfs = groupXs().map((x, i) => ({ id: 'p' + i, loc: { k: 'group', i }, st: 'empty', job: null, prep: null }));
-  W.cups = []; W.sel = null; picked = null;
+  W.cups = []; W.sel = null; picked = null; W.grpShot = [];
   W.pits = Array.from({ length: pitcherCount() }, (_, i) => ({ id: 'm' + i, loc: { k: 'rest', i }, milk: null, job: null }));
 }
 const cupById = id => W.cups.find(c => c.id === id);
@@ -1041,7 +1235,8 @@ function liveScene() {
   const dragging = drag && drag.moved ? drag.it : null, holding = dragging || (picked && picked.it), hide = id => dragging === id;
   let s = '';
   // scale on the drip tray (barista scale, smart scale)
-  if (tier('scale')) groupXs().forEach((x, i) => {
+  if (smartScreens()) groupXs().forEach((x, i) => { s += pmGroupScreen(x, i); });
+  else if (tier('scale')) groupXs().forEach((x, i) => {
     const p = pfAt({ k: 'group', i }), c = cupAt('tray', i), g = p && p.job && p.job.k === 'brew' ? p.job.layer.ml : c && c.drink.shot ? c.drink.shot.yield : 0;
     s += pmScale(x, g);
   });
@@ -1435,7 +1630,7 @@ function startBrew(i) {
   const c = cupAt('tray', i);
   if (!c) { toast('Slide a cup under the group first'); return; }
   const o = orderOf(c), sh = (o && o.spec.shot) || 'double';
-  p.job = { k: 'brew', t: 0, dur: [9.5, 8.5, 8, 7.5][tier('machine')] * (sh === 'lungo' ? 1.3 : sh === 'ristretto' ? 0.7 : 1), cup: c.id, shot: sh, h: SFX.loop('brew') };
+  p.job = { k: 'brew', t: 0, dur: mach('brew') * (sh === 'lungo' ? 1.3 : sh === 'ristretto' ? 0.7 : 1), cup: c.id, shot: sh, h: SFX.loop('brew') };
   SFX.play('lock');
   p.job.layer = { k: 'shot', ml: 0, color: c.drink.milk ? '#6b3d20' : '#3b2014' };
   c.drink.layers.push(p.job.layer);
@@ -1444,7 +1639,7 @@ function startSteam(p) {
   if (!p.milk || p.milk.steamed || p.job) return;
   const go = foam => {
     const ml = p.milk.ml;
-    p.job = { k: 'steam', t: 0, dur: [7, 6, 5.5, 5][tier('machine')], foam, temp: 60, h: SFX.loop('steam') };
+    p.job = { k: 'steam', t: 0, dur: mach('steam'), foam, temp: 60, h: SFX.loop('steam') };
     p.job.h.set({ mode: 'stretch', temp: 10 });
   };
   if (autoMachines() || mode() === 'barista' && false) { go(foamTarget()); return; }
@@ -1509,13 +1704,14 @@ function tickJobs(dt) {
     if (j.k === 'dist') { (p.prep = p.prep || { dose: 18 }).distDone = true; addFloat(TAMP[0], TAMP[1] - 70, tier('dist') === 2 ? 'Level bed' : 'WDT: no clumps', '#7fe0cf', 12); SFX.play('tap'); }
     if (j.k === 'tamp') { p.st = 'tamped'; Object.assign(p.prep = p.prep || { dose: 18 }, { dist: [0.86, 0.95, 1][p.prep && p.prep.distDone ? tier('dist') : 0] + rnd(-0.05, 0.04), tamp: tier('tamper') ? 15 : rnd(12.5, 17.5) }); SFX.play('knock'); const tags = [tier('tamper') ? '15 kg' : ''].filter(Boolean); if (tags.length) addFloat(TAMP[0], TAMP[1] - 70, tags.join(' · '), '#7fe0cf', 12); }
     if (j.k === 'brew') {
-      const c = cupById(j.cup), T = SHOTS[j.shot], v = [2.2, 1.2, 0.5][tier('scale')], pr = p.prep || { dose: 18, dist: 0.9, tamp: 15 };
+      const c = cupById(j.cup), T = SHOTS[j.shot], v = [2.2, 1.2, 0.5][tier('scale')] * mach('shot'), pr = p.prep || { dose: 18, dist: 0.9, tamp: 15 };
       const channel = pr.dist < 0.83 && Math.random() < 0.5;
       const y = (T.yield[0] + T.yield[1]) / 2 + rnd(-1, 1) * v, tm = (T.time[0] + T.time[1]) / 2 + rnd(-1, 1) * v * 1.5 - (channel ? 4 : 0);
       c.drink.shot = { yield: y, time: tm, dose: pr.dose, tamp: pr.tamp, dist: pr.dist, channel }; j.layer.ml = y;
       c.drink.shotAt = G.t; if (c.drink.milk) c.drink.shotAfterMilk = true;
       p.st = 'used'; SFX.play('click');
-      { const [bx] = pfPos(p), tg = channel ? 'Channeled shot' : tier('scale') === 2 ? `Auto-stop ${y.toFixed(0)} g` : tier('scale') ? `${y.toFixed(0)} g in ${tm.toFixed(0)} s` : tier('portafilter') ? 'Even extraction' : ''; if (tg) addFloat(bx, TRAY_Y - 60, tg, channel ? '#e2564a' : '#7fe0cf', 11); }
+      (W.grpShot = W.grpShot || [])[p.loc.i] = { y, tm, ok: inRange(y, T.yield) && inRange(tm, T.time) && !channel };
+      { const [bx] = pfPos(p), tg = channel ? 'Channeled shot' : tier('scale') === 2 ? `Auto-stop ${y.toFixed(0)} g` : tier('scale') ? `${y.toFixed(0)} g in ${tm.toFixed(0)} s` : tier('portafilter') ? 'Even extraction' : ''; if (tg && !smartScreens()) addFloat(bx, TRAY_Y - 60, tg, channel ? '#e2564a' : '#7fe0cf', 11); }
     }
   }
   for (const p of W.pits) {
@@ -1523,8 +1719,8 @@ function tickJobs(dt) {
     if (j.k === 'steam' && j.h) j.h.set({ mode: j.t / j.dur < 0.4 ? 'stretch' : 'texture', temp: 10 + j.t / j.dur * 52 });
     if (j.t < j.dur) continue;
     if (j.h) j.h.stop(); changed = true;
-    if (j.k === 'steam') { const F = FOAMS[j.foam].range, tv = [4, 2, 1][tier('thermo')], m = p.milk;
-      p.job = null; p.milk = { type: m.type, ml: m.ml, foam: (F[0] + F[1]) / 2 + rnd(-1, 1) * 2 * (MILKS[m.type].foamy || 1), temp: 60 + rnd(-1, 1) * tv, steamed: true, cold: false, at: G.t, foamKind: j.foam }; SFX.play('click'); if (tier('thermo')) { const [px, py] = pitPos(p); addFloat(px, py - 60, (tier('thermo') === 2 ? 'Auto-stop ' : '') + Math.round(p.milk.temp) + '°C', '#7fe0cf', 11); } }
+    if (j.k === 'steam') { const F = FOAMS[j.foam].range, tv = mach('temp') * mach('th'), m = p.milk;
+      p.job = null; p.milk = { type: m.type, ml: m.ml, foam: (F[0] + F[1]) / 2 + rnd(-1, 1) * mach('foam') * (MILKS[m.type].foamy || 1), temp: 60 + rnd(-1, 1) * tv, steamed: true, cold: false, at: G.t, foamKind: j.foam }; SFX.play('click'); if (tier('thermo')) { const [px, py] = pitPos(p); addFloat(px, py - 60, (tier('thermo') === 2 ? 'Auto-stop ' : '') + Math.round(p.milk.temp) + '°C', '#7fe0cf', 11); } }
     else if (j.k === 'pour') { finishPour(p); p.job = null; const back = [...Array(pitcherCount()).keys()].find(i => !pitAt('rest', i)); if (p.loc.k === 'wand' && back != null) p.loc = { k: 'rest', i: back }; }
   }
   for (const c of W.cups) {
@@ -1579,6 +1775,8 @@ function serveCup(c, g) {
     tip = Math.round(g.spec.price * ev.q * ev.q * sp * T.tip * (tier('tipjar') ? 1.2 : 1) * mul);
     if (!g.spec.art && c.drink.art && c.drink.art.poured) { const at = Math.round((1 + 5 * c.drink.art.score) * mul); tip += at; addGFloat(g.slot, 40, `+${at} art tip`, '#fbf4e6', 13); }
     if (tier('pastry') && ev.stars >= 4) { coins += 2; addGFloat(g.slot, 30, '+2 pastry', '#e0b060', 13); }
+    if (typeof farmOnServe === 'function') { try { tip += farmOnServe(g, ev, mul); } catch (e) {} }
+    try { tip += campTip(g, c, mul); } catch (e) {}                 // camp arts: bigger art tips (camps.js)   // partner bean: origin tip, trust, certificates
     const points = Math.round((ev.q * 100 + sp * 40 + (c.drink.art ? c.drink.art.score * 30 : 0)) * mul);
     xp = [0, -8, 1, 6, 10, 14][ev.stars] + (c.drink.art && c.drink.art.score > 0.8 ? 3 : 0);
     if (combo >= 2) { const b = (combo - 1) * 4; coins += b; G.res.combos = Math.max(G.res.combos || 0, combo); addGFloat(g.slot, 62, `Combo ×${combo}`, '#b9a6ff', 16); SFX.play('combo'); }
@@ -1590,6 +1788,7 @@ function serveCup(c, g) {
     if (g.shotScore >= 0.9) S.stats.perfectShots = (S.stats.perfectShots || 0) + 1; S.stats.drinks[g.spec.id] = (S.stats.drinks[g.spec.id] || 0) + 1;
     if (g.shotScore >= 0.9) R.perfShots = (R.perfShots || 0) + 1; if (g.milkScore >= 0.9) R.perfMilks = (R.perfMilks || 0) + 1; if (R.drinks) R.drinks[g.spec.id] = (R.drinks[g.spec.id] || 0) + 1;
     if (c.drink.art) S.stats.bestArt = Math.max(S.stats.bestArt, c.drink.art.score);
+    if (c.drink.art && c.drink.art.score >= 0.7) S.stats.artServed = (S.stats.artServed || 0) + 1;   // for the camps unlock
     questEvent('drink', g.spec.id); if (ev.stars === 5) questEvent('five');
     if (g.shotScore >= 0.9) questEvent('shot'); if (g.milkScore >= 0.9) questEvent('milk');
     if (c.drink.art && c.drink.art.score >= 0.75) questEvent('art');
@@ -1761,6 +1960,7 @@ function startShift() {
   Object.assign(G, { running: true, practice: false, tutorial: false, t: 0, dur: 200 + Math.min(S.lvl, 20) * 6, spawnIn: 1, guests: [], focusId: null, ended: false, floats: [], combo: 0, lastServe: -99,
     res: { served: 0, walkouts: 0, stars: [], coins: 0, tips: 0, points: 0, xp: 0, rush: 0, quests: 0, combos: 0, lvl0: S.lvl, perfShots: 0, perfMilks: 0, drinks: {}, arts: [], t0: Date.now() } });
   renderAll(); toast('Café is open!', 'good');
+  try { farmShiftStart(); } catch (e) {}
 }
 function startPractice(id) {
   SFX.init(); startAudio(); closeSheet(); resetWorld();
@@ -1789,11 +1989,12 @@ function endShift() {
     <div><b>${R.coins}</b><span>coins (${R.tips} tips)</span></div><div><b>×${R.combos || 1}</b><span>best combo</span></div><div><b>${R.xp >= 0 ? '+' : ''}${R.xp}</b><span>XP</span></div></div>
     <p>${R.lvlUp ? `You reached <b>level ${S.lvl}</b>, ${rankName(S.lvl)}.` : R.lvlDown ? `You dropped to level ${S.lvl}.` : `Level ${S.lvl}: ${S.xp} / ${xpNeed(S.lvl)} XP.`} Café rating ${S.rep.toFixed(1)} stars.</p>
     ${typeof jnSummary === 'function' ? jnSummary() : ''}
+    ${typeof farmSummary === 'function' ? farmSummary() : ''}
     <div class="pair"><button class="big" id="againBtn">Next shift</button><button class="big warm" id="shopBtn2">Upgrades</button></div>
     <button class="big ghost bragGo" id="bragBtn2">Brag about it</button>
     <button class="big ghost" id="homeBtn2" style="margin-top:8px">Go outside</button>`, true);
   $('againBtn').onclick = startShift; $('shopBtn2').onclick = openShop; $('bragBtn2').onclick = () => openBrag(); $('homeBtn2').onclick = () => openHome();
-  jnBind(jnSumRefresh);
+  jnBind(jnSumRefresh); try { farmBindSummary(() => openHome()); } catch (e) {}
 }
 
 // ---------------- Main loop ----------------
@@ -2049,7 +2250,7 @@ function jnRow(mm, opts = {}) {
   const cl = S.jn.claimed[mm.id], done = jnDone(mm);
   const st = cl ? 'claimed' : done ? 'done' : '';
   const prog = mm.p[1] === 1 ? (done ? 'Done' : 'Not yet') : `${Math.min(mm.p[0], mm.p[1])} / ${mm.p[1]}${/scoring/.test(mm.t) ? '%' : ''}`;
-  const act = opts.noAct ? '' : cl ? '' : done ? `<button class="jnClaim" data-jclaim="${mm.id}">Claim</button>` : `<button class="jnGo" data-jgo="${mm.go}">${{ play: 'Play', shop: 'Shop', art: 'Practice' }[mm.go]}</button>`;
+  const act = opts.noAct ? '' : cl ? '' : done ? `<button class="jnClaim" data-jclaim="${mm.id}">Claim</button>` : `<button class="jnGo" data-jgo="${mm.go}">${{ play: 'Play', shop: 'Shop', art: 'Practice', farms: 'Beans' }[mm.go]}</button>`;
   return `<div class="jnRow ${st}"><span class="jnCk">${cl || done ? JN_ICON.check() : ''}</span>
     <span class="jnTx"><b>${mm.t}</b><small>${cl === 'past' ? 'Done before' : cl ? 'Claimed' : prog} · <span class="pill">+${mm.c}</span> <span class="pill xpP">${mm.x} XP</span></small>
     ${cl ? '' : `<span class="jnBar"><i style="width:${Math.min(100, mm.p[0] / mm.p[1] * 100)}%"></i></span>`}</span>${act}</div>`;
@@ -2072,6 +2273,8 @@ function jnBind(back) {
 function jnGo(go) {
   SFX.play('pop');
   if (go === 'shop') { openShop(); return; }
+  if (go === 'farms') { openPantry(); return; }
+  if (go === 'camps') { campTab = 'camps'; openCamps(); return; }
   if (go === 'art') { if (G.running && !G.practice) { closeSheet(); toast('Pour latte art for a guest, or practice after the shift'); return; } closeSheet(); openArtPractice(); return; }
   if (G.running) { closeSheet(); return; }
   startShift();
@@ -2213,6 +2416,1066 @@ function jnSumRefresh() {
   if (nl) j.replaceWith(nl); else j.remove();
   jnBind(jnSumRefresh);
 }
+// ---------------- Local farm partners: letters, bean cards, the Farm stall, partner trust and bean certificates ----------------
+// Phase 1. The farms are invented stand-ins modeled on real Philippine growing regions; real farms replace them one by one
+// only after each farm agrees in writing. The "Real origin" notes are sourced facts about the region, not about the farm.
+// One game day = one shift: roast dates, resting and freshness count shifts, so time away costs nothing.
+const FARMS = [
+  { id: 'passroad', name: 'Pass Road Growers', place: 'Ilocos Sur', type: 'Fine Robusta', col: '#c9a273', leaf: '#4f7a3a',
+    from: 'Manang Lorna, Pass Road Growers',
+    letter: 'Word reached our hills that your café keeps serving five-star cups. Our pickers chose only the ripest red cherries this season. Would you try our Robusta?',
+    gate: { t: 'Serve 15 five-star drinks', f: () => [(S.stats.five || 0), 15], lv: 3 },
+    story: 'Forty families farm the slopes above an old mountain road. They dry their cherries whole on raised beds, which gives this Robusta its sweet, nutty body. It holds up well under milk.',
+    real: { t: 'Real origin: Ilocos Sur farmers in Gregorio del Pilar and Sigay took the top 5 Robusta places at the 2023 Philippine Coffee Quality Competition.', src: 'MindaNews, June 2023', url: 'https://mindanews.com/business/2023/06/mindanao-coffee-farmers-sweep-pcqc-2023/' } },
+  { id: 'ulap', name: 'Ulap Ridge Farm', place: 'Benguet', type: 'Highland Arabica', col: '#d8b98a', leaf: '#3d6b47',
+    from: 'Kuya Ben, Ulap Ridge Farm',
+    letter: 'Your café rating is the talk of the mountain trail. We grow Typica up in the clouds, washed and dried slowly. We think your milk and your hands would do it justice.',
+    gate: { t: 'Reach a 4.5 café rating with 60+ drinks served', f: () => [Math.round(S.rep * 10) / 10 >= 4.5 && (S.stats.served || 0) >= 60 ? 1 : 0, 1], lv: 5 },
+    story: 'The farm sits at 1,600 m where the mist comes in every afternoon. Old Typica trees ripen slowly in the cold, so the cup is bright and floral, like lemon peel and jasmine.',
+    real: { t: 'Real origin: Benguet Arabica dates back to the 1870s, and the 2025 national Arabica champion came from La Trinidad, Benguet.', src: 'Wikipedia · Benguet coffee; BusinessWorld 2025', url: 'https://en.wikipedia.org/wiki/Benguet_coffee' } },
+  { id: 'baraco', name: 'Baraco Hill Heritage', place: 'Batangas', type: 'Barako (Liberica)', col: '#a87c50', leaf: '#556b2f',
+    from: 'Lolo Andoy, Baraco Hill Heritage',
+    letter: 'My grandfather planted these Barako trees. Few cafés still serve them. You earned a certificate with another farm\'s beans, so we know you treat coffee with respect. Here is ours.',
+    gate: { t: 'Earn any Bronze bean certificate and serve 150 drinks', f: () => [farmCertCount(1) >= 1 && (S.stats.served || 0) >= 150 ? 1 : 0, 1], lv: 7 },
+    story: 'Barako trees grow taller than a house, and their big beans are picked from ladders. The cup is bold and smoky with a ripe jackfruit sweetness. Strong enough for kapeng barako lovers.',
+    real: { t: 'Real origin: Lipa, Batangas was the country\'s first coffee capital from 1730. Barako is now under 1% of Philippine output and is on Slow Food\'s Ark of Taste.', src: 'Slow Food Foundation · Barako', url: 'https://www.fondazioneslowfood.com/en/ark-of-taste-slow-food/barako-coffee/' } }
+];
+const FARM = Object.fromEntries(FARMS.map(f => [f.id, f]));
+// Two beans per farm: the regular lot (sample, then the stall at trust 3) and an exclusive lot (trust 8, a few bags a week).
+// tip = extra coins on a 4 or 5 star cup made with the bean.
+const BEANS = [
+  { id: 'passroad', farm: 'passroad', name: 'Pass Road Robusta', rar: 'Fine', variety: 'Fine Robusta', process: 'Natural', alt: 700, roast: 'Medium', score: 82.5,
+    notes: ['roasted almond', 'milk chocolate', 'brown sugar'], tip: 2, price: 35 },
+  { id: 'passroad-x', farm: 'passroad', name: 'Tirad Ridge Honey Robusta', rar: 'Fine+', variety: 'Fine Robusta', process: 'Honey', alt: 850, roast: 'Medium', score: 84.5, ex: true,
+    notes: ['caramel', 'cacao nib', 'dried date'], tip: 3, price: 55 },
+  { id: 'ulap', farm: 'ulap', name: 'Ulap Ridge Typica', rar: 'Specialty', variety: 'Arabica Typica', process: 'Washed', alt: 1600, roast: 'Light-medium', score: 85.5,
+    notes: ['lemon peel', 'jasmine', 'brown sugar'], tip: 4, price: 60 },
+  { id: 'ulap-x', farm: 'ulap', name: 'Ulap Ridge Red Bourbon', rar: 'Specialty+', variety: 'Arabica Red Bourbon', process: 'Natural', alt: 1650, roast: 'Light', score: 87.0, ex: true,
+    notes: ['strawberry', 'black tea', 'honey'], tip: 5, price: 85 },
+  { id: 'baraco', farm: 'baraco', name: 'Baraco Hill Barako', rar: 'Fine', variety: 'Liberica (Barako)', process: 'Natural', alt: 300, roast: 'Medium-dark', score: 81.5,
+    notes: ['dark chocolate', 'jackfruit', 'smoke'], tip: 3, price: 45 },
+  { id: 'baraco-x', farm: 'baraco', name: 'Old Tree Barako', rar: 'Heritage lot', variety: 'Liberica, 60-year-old trees', process: 'Natural', alt: 320, roast: 'Medium', score: 84.0, ex: true,
+    notes: ['tamarind', 'molasses', 'tobacco'], tip: 4, price: 70 }
+];
+const BEAN = Object.fromEntries(BEANS.map(b => [b.id, b]));
+const BAG_G = 500, SAMPLE_G = 250, DOSE_G = 18, EX_WEEK = 2, SHIFT_TRUST_CAP = 10;
+const TIERS = ['', 'Bronze', 'Silver', 'Gold', 'Heritage'];
+const TIER_COL = [['#a8968a', '#7a685c'], ['#c98a4b', '#8a5a35'], ['#b9c2c8', '#7f8a91'], ['#f2b632', '#b07b14'], ['#2aa392', '#1d7a6d']];
+const TIER_PTS = [0, 10, 25, 50, 100];
+// Certificates in this update. Calibrated arrives with the calibration game.
+const CERTS = [
+  { id: 'prep', name: 'Well prepared', d: 'Cups of this bean that score 85% quality or better.', tiers: ['20 cups', '100 cups', '400 cups', '1,500 cups'],
+    tier: r => { const n = r.good || 0; return n >= 1500 ? 4 : n >= 400 ? 3 : n >= 100 ? 2 : n >= 20 ? 1 : 0; },
+    prog: r => { const n = r.good || 0, nx = [20, 100, 400, 1500].find(x => x > n); return nx ? `${n} / ${nx} cups` : `${n} cups`; } },
+  { id: 'love', name: 'Loved by customers', d: 'Average stars for this bean over its last 50 cups.', tiers: ['★4.3 over 10+ cups', '★4.6 over 25+ cups', '★4.8 over 50 cups', '★4.9 over 50 cups, 300+ served'],
+    tier: r => { const a = farmAvg(r), n = (r.last || []).length, c = r.cups || 0; return a >= 4.9 && n >= 50 && c >= 300 ? 4 : a >= 4.8 && n >= 50 ? 3 : a >= 4.6 && n >= 25 ? 2 : a >= 4.3 && n >= 10 ? 1 : 0; },
+    prog: r => (r.last || []).length ? `★${farmAvg(r).toFixed(2)} over ${(r.last || []).length} cups` : 'No cups yet' },
+  { id: 'cal', name: 'Calibrated', d: 'Your best dial-in score on a new bag, in three test shots.', tiers: ['70%', '85%', '95%', '95% on 5 bags'],
+    tier: r => { const b = r.calBest || 0; return b >= 95 && (r.cal95 || 0) >= 5 ? 4 : b >= 95 ? 3 : b >= 85 ? 2 : b >= 70 ? 1 : 0; },
+    prog: r => r.calBest ? `Best ${r.calBest}%${r.calBest >= 95 ? ` · ${r.cal95 || 0} of 5 bags at 95%` : ''}` : 'Not dialed in yet' }
+];
+const TRUST_REWARDS = [[1, 'Free 250 g sample and the farm\'s story'], [2, 'A second free sample bag'], [3, 'Regular bags at your Farm stall'],
+  [5, '10% off this farm\'s bags'], [8, 'Exclusive lot, 2 bags a week'], [15, 'A blend with your café\'s name (later update)'], [20, 'Farm visit story (later update)']];
+
+// ---------- save state ----------
+function farmInit() {
+  const f = S.farm && S.farm.v === 1 ? S.farm : { v: 1, letters: {}, partners: {}, bags: [], active: null, rec: {}, certs: {}, gain: {}, exWeek: {}, read: {} };
+  for (const k of ['letters', 'partners', 'rec', 'certs', 'gain', 'exWeek', 'read']) f[k] = f[k] || {};
+  f.bags = Array.isArray(f.bags) ? f.bags : [];
+  S.farm = f;
+}
+farmInit();
+const day = () => S.stats.shifts || 0;
+const trustNeed = L => L <= 1 ? 0 : (L - 1) * (L + 4);          // points to reach level L: 6, 14, 24, 36, 50, 66, 84 ...
+function trustLvl(pts) { let L = 1; while (trustNeed(L + 1) <= pts) L++; return L; }
+function farmTrust(id) { const p = S.farm.partners[id]; return p ? trustLvl(p.pts || 0) : 0; }
+function farmAvg(r) { const l = (r && r.last) || []; return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0; }
+function farmRec(id) { return S.farm.rec[id] || (S.farm.rec[id] = { cups: 0, good: 0, last: [], best: 0 }); }
+function farmCertCount(minTier) { let n = 0; for (const b in S.farm.certs) for (const c in S.farm.certs[b]) if (S.farm.certs[b][c] >= minTier) n++; return n; }
+function farmMastery() { let p = 0; for (const b in S.farm.certs) for (const c in S.farm.certs[b]) p += TIER_PTS[S.farm.certs[b][c]] || 0; return p; }
+function farmPartners() { return FARMS.filter(f => S.farm.partners[f.id]); }
+function beansOwned() { return BEANS.filter(b => S.farm.rec[b.id] || S.farm.bags.some(x => x.b === b.id)); }
+function gramsOf(id) { return S.farm.bags.filter(x => x.b === id).reduce((a, x) => a + x.g, 0); }
+function openBag(id) { return S.farm.bags.find(x => x.b === id && x.g > 0) || null; }
+function addBag(id, g) { S.farm.bags.push({ b: id, g, roast: day() - 4, at: day() }); }
+// Freshness by days since roast. It changes the origin tip, never the drink.
+function freshOf(bag) {
+  if (!bag) return { k: 0, t: '', d: 0, pct: 0 };
+  const d = day() - bag.roast;
+  if (d < 7) return { k: 0.8, t: `Day ${d} · still resting`, d, pct: 50 + d * 6 };
+  if (d <= 21) return { k: 1, t: `Day ${d} · at its best`, d, pct: 100 - (d - 7) };
+  if (d <= 35) return { k: 0.75, t: `Day ${d} · past its best`, d, pct: 80 - (d - 21) * 2 };
+  return { k: 0.5, t: `Day ${d} · stale, tips halved`, d, pct: 30 };
+}
+const activeBean = () => { const a = S.farm.active; return a && BEAN[a] && gramsOf(a) >= DOSE_G ? BEAN[a] : null; };
+
+// ---------- art ----------
+const farmSeal = (t, size = 44) => { const [a, b] = TIER_COL[t]; return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true"><path d="M14 30l-4 16 8-4 6 6 2-16zM34 30l4 16-8-4-6 6-2-16z" fill="${b}"/><circle cx="24" cy="20" r="16" fill="${a}"/><circle cx="24" cy="20" r="11" fill="none" stroke="#fff8" stroke-width="2"/><ellipse cx="24" cy="20" rx="4.5" ry="6.5" fill="#5a3320"/><path d="M24 14c-2 4-2 8 0 12" stroke="#f4ead8" stroke-width="1.4" fill="none"/></svg>`; };
+const beanArt = (b, size = 56) => { const f = FARM[b.farm]; return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="${b.ex ? '#f2b632' : '#f0c48a'}"/><path d="M3 40L17 21l8 9 11-16 25 26z" fill="${f.leaf}"/><path d="M36 14l-4 6 3-1 2 3 2-4z" fill="#f4ead8" opacity=".85"/><path d="M19 59c-4-8-3-17 3-24l2-3c5-2 11-2 16 0l2 3c6 7 7 16 3 24z" fill="${f.col}" stroke="#3a2116" stroke-width="1.6"/><path d="M23 31c5 2 13 2 18 0" stroke="#3a2116" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M24 30l-3-4M40 30l3-4" stroke="#3a2116" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="32" cy="46" rx="6" ry="8" fill="#3a2116" transform="rotate(-18 32 46)"/><path d="M33 39c-3 4-3 10-1 14" stroke="${f.col}" stroke-width="1.6" fill="none" transform="rotate(-18 32 46)"/></svg>`; };
+const stampArt = `<svg class="fmStamp" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" fill="#c0392b"/><circle cx="30" cy="30" r="21" fill="none" stroke="#f4ead8" stroke-width="2" stroke-dasharray="3 3"/><path d="M18 36c6-14 18-16 24-4-8-2-14 0-24 4z" fill="#f4ead8"/><path d="M30 22v16" stroke="#c0392b" stroke-width="2"/></svg>`;
+if (typeof JN_ICON === 'object') JN_ICON.bean = id => beanArt(BEAN[id] || BEANS[0], 40);
+
+// ---------- letters ----------
+function farmGateOk(f) { const [a, n] = f.gate.f(); return S.lvl >= f.gate.lv && a >= n; }
+function farmNextLetter() { return FARMS.find(f => !S.farm.letters[f.id] && farmGateOk(f)) || FARMS.find(f => S.farm.letters[f.id] === 'later') || null; }
+function farmNewLetter() { return FARMS.find(f => !S.farm.letters[f.id] && farmGateOk(f)) || null; }
+function farmNextGoal() { return FARMS.find(f => !S.farm.letters[f.id] && !farmGateOk(f)) || null; }
+function openLetter(fid, back) {
+  const f = FARM[fid]; if (!f || S.farm.partners[fid]) return;
+  if (!S.farm.letters[fid]) { S.farm.letters[fid] = 'later'; save(); }
+  const b = BEAN[fid]; SFX.play('mission');
+  const el = jnFx(`<div class="fmLetter">${stampArt}<span class="k">A FARM NOTICED YOU</span><h2>${f.name}</h2><p class="fmFrom">${f.place} · ${f.type}</p>
+    <p class="fmBody">"${f.letter}"</p><p class="fmSig">${f.from}</p>
+    <div class="fmGift">${beanArt(b, 48)}<span><b>Free sample · ${SAMPLE_G} g</b><small>${b.name} · ${b.process.toLowerCase()} · ${b.notes.slice(0, 2).join(', ')}</small></span></div>
+    <p class="fmSmall">Invented farm, modeled on real ${f.place} coffee.</p>
+    <div class="pair"><button class="big ghost" id="fmLater">Later</button><button class="big" id="fmAccept">Accept beans</button></div></div>`);
+  el.querySelector('.jnCard').classList.add('fmCard');
+  $('fmLater').onclick = () => { SFX.play('pop'); jnFxClose(); if (back) back(); };
+  $('fmAccept').onclick = () => farmAccept(fid, back);
+}
+function farmAccept(fid, back) {
+  const f = FARM[fid]; if (S.farm.partners[fid]) return;
+  S.farm.letters[fid] = 'yes'; S.farm.partners[fid] = { pts: 0, since: day(), gifts: 1 };
+  addBag(fid, SAMPLE_G); farmRec(fid);
+  if (!activeBean()) S.farm.active = fid;
+  save(); SFX.play('claim');
+  const b = BEAN[fid];
+  jnFx(`<span class="k">NEW FARM PARTNER</span><span class="jnIc huge">${beanArt(b, 84)}</span><h2>${b.name}</h2><p class="note">${f.name} · trust level 1</p>
+    <div class="fmNotes">${b.notes.map(n => `<span>${n}</span>`).join('')}</div>
+    <p class="note">${S.farm.active === fid ? 'It\'s in your grinder now. Dial it in first: a good dial raises the origin tip on every 4 or 5 star cup.' : 'Open the bean pantry to put it in your grinder.'}</p>
+    <button class="big" id="fmCal">Dial in the beans</button><button class="big ghost" id="fmGo">See the bean card</button>`);
+  try { jnCheck(); bcStatsSync(); } catch (e) {}
+  $('fmGo').onclick = () => { SFX.play('pop'); jnFxClose(); openBean(fid, back); };
+  $('fmCal').onclick = () => { SFX.play('pop'); jnFxClose(); openCalibrate(fid, () => openBean(fid, back)); };
+}
+
+// ---------- in play ----------
+function farmShiftStart() {
+  if (!featOn('farms')) return;                                   // early access: farm partners unlock by email invite
+  S.farm.gain = {}; S.farm.shiftLog = { cups: 0, tips: 0, trust: {}, certs: [], beans: {} };
+  const b = activeBean();
+  if (b) { setTimeout(() => toast(`Grinding ${b.name} today`, 'good'), 900); }
+  else if (S.farm.active && BEAN[S.farm.active]) { setTimeout(() => toast(`Out of ${BEAN[S.farm.active].name}. Using the house blend.`, 'warn'), 900); }
+}
+// Called by serveCup for a paid cup. Returns the origin tip to add.
+function farmOnServe(g, ev, mul) {
+  if (!featOn('farms')) return 0;
+  const b = activeBean(); if (!b) return 0;
+  const bag = openBag(b.id); if (!bag) return 0;
+  const fr = freshOf(bag);
+  bag.g = Math.max(0, bag.g - DOSE_G); S.farm.bags = S.farm.bags.filter(x => x.g >= DOSE_G);
+  const r = farmRec(b.id); r.cups++; if (ev.q >= 0.85) r.good++; r.last.push(ev.stars); if (r.last.length > 50) r.last.shift(); r.best = Math.max(r.best || 0, Math.round(ev.q * 100));
+  const L = S.farm.shiftLog || (S.farm.shiftLog = { cups: 0, tips: 0, trust: {}, certs: [], beans: {} });
+  L.cups++; L.beans[b.id] = (L.beans[b.id] || 0) + 1;
+  let tip = 0;
+  if (ev.stars >= 4) { tip = Math.max(1, Math.round(b.tip * fr.k * calMul(bag) * mul * (ev.stars === 5 ? 1.25 : 1))); L.tips += tip; addGFloat(g.slot, 104, `+${tip} origin`, '#b9ef9f', 13); }
+  const fid = b.farm, p = S.farm.partners[fid], add = ev.stars === 5 ? 2 : ev.stars === 4 ? 1 : 0;
+  if (p && add) {
+    const got = S.farm.gain[fid] || 0, give = Math.min(add, SHIFT_TRUST_CAP - got);
+    if (give > 0) {
+      const was = trustLvl(p.pts); p.pts += give; S.farm.gain[fid] = got + give; L.trust[fid] = (L.trust[fid] || 0) + give;
+      const now = trustLvl(p.pts); if (now > was) farmTrustUp(fid, now);
+    }
+  }
+  farmCertCheck(b.id);
+  if (gramsOf(b.id) < DOSE_G) { const nx = BEANS.find(x => x.id !== b.id && gramsOf(x.id) >= DOSE_G); S.farm.active = nx ? nx.id : b.id; toast(nx ? `Out of ${b.name}. Switched to ${nx.name}.` : `That was the last of ${b.name}. Back to the house blend.`, 'warn'); }
+  return tip;
+}
+function farmTrustUp(fid, L) {
+  const f = FARM[fid], rw = TRUST_REWARDS.find(r => r[0] === L);
+  if (L === 2) { addBag(fid, SAMPLE_G); S.farm.partners[fid].gifts = 2; }
+  try { jnBanner(`${f.name}: trust level ${L}`, rw ? rw[1] : 'They trust you a little more', true); SFX.play('unlock'); } catch (e) {}
+}
+function farmCertCheck(bid) {
+  const r = farmRec(bid), have = S.farm.certs[bid] || (S.farm.certs[bid] = {});
+  for (const c of CERTS) {
+    if (c.soon) continue;
+    const t = c.tier(r);
+    if (t > (have[c.id] || 0)) {
+      have[c.id] = t; const L = S.farm.shiftLog; if (L) L.certs.push([bid, c.id, t]);
+      try { jnBanner(`Certificate: ${c.name} · ${TIERS[t]}`, BEAN[bid].name, true); SFX.play('mission'); } catch (e) {}
+    }
+  }
+}
+// After a shift: what the beans did, and a letter if one arrived.
+function farmSummary() {
+  if (!featOn('farms')) return '';
+  const L = S.farm.shiftLog, nl = farmNewLetter();
+  let h = '';
+  if (L && L.cups) {
+    const tr = Object.entries(L.trust).map(([f, n]) => `${FARM[f].name} +${n} trust (level ${farmTrust(f)})`).join(' · ');
+    h += `<h3 class="jnSumH">Beans today</h3><div class="fmSum">${Object.entries(L.beans).map(([b, n]) => `<div class="fmSumRow">${beanArt(BEAN[b], 34)}<span><b>${BEAN[b].name}</b><small>${n} cup${n > 1 ? 's' : ''} · ${gramsOf(b)} g left</small></span></div>`).join('')}
+      <p class="note">${L.tips} coins in origin tips${tr ? ' · ' + tr : ''}.</p>
+      ${L.certs.length ? `<div class="fmCertsWon">${L.certs.map(([b, c, t]) => `<span>${farmSeal(t, 30)}<small><b>${CERTS.find(x => x.id === c).name} · ${TIERS[t]}</b>${BEAN[b].name}</small></span>`).join('')}</div>` : ''}</div>`;
+  }
+  if (nl) h += `<button class="big warm fmLetterBtn" data-fmletter="${nl.id}">${stampArt}A farm sent you a letter</button>`;
+  return h;
+}
+function farmBindSummary(back) { document.querySelectorAll('[data-fmletter]').forEach(b => b.onclick = () => openLetter(b.dataset.fmletter, back)); }
+
+// ---------- home screen block ----------
+function farmHome() {
+  if (!S.tutDone || !featOn('farms')) return '';
+  const nl = farmNextLetter(), ps = farmPartners(), b = activeBean(), goal = farmNextGoal();
+  if (!ps.length && !nl) {
+    if (!goal) return '';
+    const [a, n] = goal.gate.f(), lvOk = S.lvl >= goal.gate.lv;
+    return `<div class="fmHome"><div class="fmHd">${beanArt(BEAN[goal.id], 44)}<span><span class="k">LOCAL FARMS ARE WATCHING</span><b>Win your first farm partner</b><small>${lvOk ? goal.gate.t : `Reach level ${goal.gate.lv}, then: ${goal.gate.t.toLowerCase()}`}</small></span></div>
+      <span class="jnBar"><i style="width:${lvOk ? Math.min(100, a / n * 100) : Math.min(100, S.lvl / goal.gate.lv * 100)}%"></i></span></div>`;
+  }
+  return `<div class="fmHome"><div class="fmHd">${beanArt(b || BEAN[(ps[0] || FARMS[0]).id], 44)}<span><span class="k">FARM PARTNERS · ${ps.length} OF ${FARMS.length}</span><b>${b ? 'Grinding: ' + b.name : 'Grinding the house blend'}</b>
+    <small>${b ? `${gramsOf(b.id)} g left · ${freshOf(openBag(b.id)).t}${(openBag(b.id).cal || {}).done ? ` · dialed ${openBag(b.id).cal.best}%` : ''}` : ps.length ? 'Pick a bean in your pantry, or buy a bag at the Farm stall' : 'A farm wants to send you beans'}</small></span></div>
+    ${nl ? `<button class="big warm fmLetterBtn" data-fmletter="${nl.id}">${stampArt}${S.farm.letters[nl.id] === 'later' ? 'Read ' + nl.name + '\'s letter' : 'A farm sent you a letter'}</button>` : ''}
+    ${b && calNeeded(openBag(b.id)) ? `<button class="big fmCalBtn" data-fmcal="${b.id}">Dial in this bag of ${b.name}</button>` : ''}
+    ${ps.length ? '<div class="pair"><button class="big" id="fmPantryB">Bean pantry</button><button class="big warm" id="fmStallB">Farm stall</button></div>' : ''}</div>`;
+}
+function farmBindHome(back) {
+  farmBindSummary(back);
+  document.querySelectorAll('[data-fmcal]').forEach(x => x.onclick = () => { SFX.play('pop'); openCalibrate(x.dataset.fmcal, back); });
+  if ($('fmPantryB')) $('fmPantryB').onclick = () => { SFX.play('pop'); openPantry(); };
+  if ($('fmStallB')) $('fmStallB').onclick = () => { SFX.play('pop'); openStall(); };
+}
+
+// ---------- pantry, bean card, certificates ----------
+function farmTabs(on) {
+  return `<div class="tabs">${[['pantry', 'Bean pantry'], ['farms', 'Farms'], ['certs', 'Certificates'], ['stall', 'Farm stall']].map(([k, t]) => `<button data-fmt="${k}" class="${k === on ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+}
+function farmBindTabs() { document.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => ({ pantry: openPantry, farms: openFarms, certs: openCerts, stall: openStall })[b.dataset.fmt]()); }
+function openPantry() {
+  if (!featOn('farms')) { openHome(); return; }
+  const owned = beansOwned(), a = activeBean();
+  const rows = owned.map(b => { const r = S.farm.rec[b.id] || {}, g = gramsOf(b.id), on = a && a.id === b.id, c = S.farm.certs[b.id] || {};
+    const best = Math.max(0, ...Object.values(c));
+    return `<button class="fmBeanRow${on ? ' on' : ''}${g < DOSE_G ? ' empty' : ''}" data-fmbean="${b.id}">${beanArt(b, 52)}<span><b>${b.name}</b><small>${FARM[b.farm].place} · ${b.notes.slice(0, 2).join(', ')}</small>
+      <small>${g >= DOSE_G ? `${g} g · about ${Math.floor(g / DOSE_G)} cups` : 'Out of stock'}${r.cups ? ` · ${r.cups} served · ★${farmAvg(r).toFixed(1)}` : ''}</small></span>${on ? '<span class="pill fmOn">In grinder</span>' : g >= DOSE_G && calNeeded(openBag(b.id)) ? '<span class="pill fmDial">Dial in</span>' : best ? farmSeal(best, 30) : ''}</button>`; }).join('');
+  openSheet(`<h2>Farm partners</h2>${farmTabs('pantry')}
+    <div class="fmGrinder"><span class="k">IN YOUR GRINDER</span><b>${a ? a.name : 'House blend'}</b><small>${a ? `${freshOf(openBag(a.id)).t} · ${calNeeded(openBag(a.id)) ? 'not dialed in yet' : 'dialed ' + openBag(a.id).cal.best + '%'} · +${a.tip} origin tip on 4 and 5 star cups` : 'No origin tips or farm trust. Pick a partner bean below.'}</small></div>
+    ${owned.length ? `<div class="list">${rows}</div>${a ? '<button class="big ghost" id="fmHouse">Use the house blend</button>' : ''}` : `<p class="note">No beans yet. ${farmNextLetter() ? 'A farm sent you a letter.' : 'Keep serving great cups and a farm will reach out.'}</p>`}
+    <p class="note fmFine">Farms here are invented, each modeled on a real Philippine coffee region.</p>`, false);
+  farmBindTabs();
+  document.querySelectorAll('[data-fmbean]').forEach(b => b.onclick = () => { SFX.play('pop'); openBean(b.dataset.fmbean, openPantry); });
+  if ($('fmHouse')) $('fmHouse').onclick = () => { S.farm.active = null; save(); SFX.play('pop'); openPantry(); };
+}
+let beanFace = 'front';
+function openBean(id, back) {
+  const b = BEAN[id], f = FARM[b.farm], r = S.farm.rec[id] || { cups: 0, good: 0, last: [] }, g = gramsOf(id), bag = openBag(id), fr = freshOf(bag), on = activeBean() && activeBean().id === id;
+  const c = S.farm.certs[id] || {};
+  const body = beanFace === 'front' ? `<div class="fmNotes dark">${b.notes.map(n => `<span>${n}</span>`).join('')}</div>
+      <div class="fmSpecs"><div>Roast<b>${b.roast}</b></div><div>Best window<b>Day 7 to 21</b></div><div>Process<b>${b.process}</b></div><div>Cup score<b>${b.score.toFixed(1)}</b></div></div>
+      <div class="fmFresh"><span class="k">${bag ? 'Freshness · ' + fr.t : 'Out of stock'}</span><span class="jnBar fmLeaf"><i style="width:${bag ? Math.max(5, Math.min(100, fr.pct)) : 0}%"></i></span></div>`
+    : beanFace === 'specs' ? `<div class="fmSpecs"><div>Variety<b>${b.variety}</b></div><div>Altitude<b>${b.alt.toLocaleString()} m</b></div><div>Region<b>${f.place}</b></div><div>Rarity<b>${b.rar}</b></div>
+      <div>Dose<b>${DOSE_G} g per cup</b></div><div>Origin tip<b>+${b.tip} coins</b></div><div>Your best cup<b>${r.best ? r.best + '%' : '–'}</b></div><div>Roasted<b>${bag ? `${fr.d} day${fr.d === 1 ? '' : 's'} ago` : '–'}</b></div></div>
+      <p class="fmSmall">Day counts are shifts. Taste notes and scores are game values inspired by published lots.</p>`
+    : `<p class="fmStory">${f.story}</p><p class="fmStory"><i>${f.real.t}</i><br><a href="${f.real.url}" target="_blank" rel="noopener">Source: ${f.real.src}</a></p><p class="fmSmall">${f.name} is an invented farm.</p>`;
+  if (beanFace === 'story' && !S.farm.read[b.farm] && S.farm.partners[b.farm]) { S.farm.read[b.farm] = 1; S.farm.partners[b.farm].pts += 1; save(); toast(`${f.name} +1 trust for reading their story`, 'good'); }
+  openSheet(`<div class="tabs">${['front', 'specs', 'story'].map(k => `<button data-bf="${k}" class="${beanFace === k ? 'on' : ''}">${{ front: 'Front', specs: 'Specs', story: 'Story' }[k]}</button>`).join('')}</div>
+    <div class="fmCardBig"><div class="fmTop">${beanArt(b, 64)}<div><span class="fmRare">${b.rar}</span><h3>${b.name}</h3><small>${f.name} · ${f.place} · ${b.alt.toLocaleString()} m</small></div></div><div class="fmIn">${body}</div></div>
+    <div class="fmRec"><span class="k">YOUR RECORD WITH THIS BEAN</span><b>${r.cups} cups · ${r.last.length ? '★' + farmAvg(r).toFixed(1) : 'no ratings yet'} · ${g} g in stock</b>
+      <div class="fmSeals">${CERTS.map(x => { const t = c[x.id] || 0; return `<span class="${t ? '' : 'lock'}">${farmSeal(t || 0, 30)}<small>${x.name}${t ? ' · ' + TIERS[t] : x.soon ? ' · soon' : ''}</small></span>`; }).join('')}</div></div>
+    ${g >= DOSE_G && calNeeded(bag) ? '<button class="big" id="fmCalB" style="margin-bottom:8px">Dial in this bag · 3 test shots</button>' : bag && bag.cal && bag.cal.done ? `<p class="note" style="text-align:center">This bag is dialed in at ${bag.cal.best}%.</p>` : ''}
+    ${g >= DOSE_G ? (on ? '<p class="note" style="text-align:center">This bean is in your grinder.</p>' : '<button class="big warm" id="fmUse">Put it in the grinder</button>') : `<button class="big" id="fmBuy">Find it at the Farm stall</button>`}
+    <button class="big ghost" id="fmBack" style="margin-top:8px">Back</button>`, false);
+  document.querySelectorAll('[data-bf]').forEach(x => x.onclick = () => { beanFace = x.dataset.bf; openBean(id, back); });
+  if ($('fmUse')) $('fmUse').onclick = () => { S.farm.active = id; save(); SFX.play('claim'); toast(`${b.name} is in the grinder`, 'good'); openBean(id, back); };
+  if ($('fmBuy')) $('fmBuy').onclick = () => openStall();
+  if ($('fmCalB')) $('fmCalB').onclick = () => { SFX.play('pop'); openCalibrate(id, () => openBean(id, back)); };
+  $('fmBack').onclick = () => { beanFace = 'front'; (back || openPantry)(); };
+}
+function openFarms() {
+  if (!featOn('farms')) { openHome(); return; }
+  const rows = FARMS.map(f => {
+    const p = S.farm.partners[f.id], L = farmTrust(f.id), lt = S.farm.letters[f.id];
+    if (p) { const pts = p.pts || 0, lo = trustNeed(L), hi = trustNeed(L + 1), nx = TRUST_REWARDS.find(r => r[0] > L);
+      return `<div class="fmFarm">${beanArt(BEAN[f.id], 46)}<span><b>${f.name}</b><small>${f.place} · ${f.type} · partner since day ${p.since}</small>
+        <span class="fmTrust"><span class="pill xpP">Trust ${L}</span><span class="jnBar"><i style="width:${Math.min(100, (pts - lo) / (hi - lo) * 100)}%"></i></span></span>
+        <small>${nx ? `Trust ${nx[0]}: ${nx[1]}` : 'Every trust level: a little more love from the farm'} · up to +${SHIFT_TRUST_CAP} a shift</small></span></div>`; }
+    if (lt || farmGateOk(f)) return `<div class="fmFarm">${beanArt(BEAN[f.id], 46)}<span><b>${f.name}</b><small>${f.place} · sent you a letter</small><button class="chip" data-fmletter="${f.id}">Read the letter</button></span></div>`;
+    const [a, n] = f.gate.f(), lvOk = S.lvl >= f.gate.lv;
+    return `<div class="fmFarm locked">${jnSvg('<circle cx="20" cy="20" r="18" fill="#4a2f21"/><rect x="13" y="19" width="14" height="11" rx="2" fill="#a88b72"/><path d="M16 19v-3a4 4 0 018 0v3" fill="none" stroke="#a88b72" stroke-width="2.4"/>')}<span><b>${f.name}</b><small>${f.place} · ${f.type}</small>
+      <small>${lvOk ? f.gate.t : `Level ${f.gate.lv}, then: ${f.gate.t.toLowerCase()}`}</small>${n > 1 && lvOk ? `<span class="jnBar"><i style="width:${Math.min(100, a / n * 100)}%"></i></span>` : ''}</span></div>`;
+  }).join('');
+  openSheet(`<h2>Farm partners</h2>${farmTabs('farms')}<p class="note">Serve their beans well. A 5 star cup adds 2 trust and a 4 star cup adds 1, up to ${SHIFT_TRUST_CAP} per farm each shift.</p>
+    <div class="list">${rows}</div>
+    <h3>Trust rewards</h3><div class="fmLadder">${TRUST_REWARDS.map(([l, t]) => `<div><b>Trust ${l}</b><small>${t}</small></div>`).join('')}</div>
+    <p class="note fmFine">More farms from the Visayas and Mindanao are coming. These farms are invented, modeled on real regions.</p>`, false);
+  farmBindTabs(); farmBindSummary(openFarms);
+}
+function openCerts() {
+  const owned = beansOwned(), m = farmMastery();
+  openSheet(`<h2>Farm partners</h2>${farmTabs('certs')}
+    <div class="res"><div><b>${m}</b><span>mastery</span></div><div><b>${farmCertCount(1)}</b><span>certificates</span></div><div><b>${farmCertCount(3)}</b><span>Gold or better</span></div></div>
+    <p class="note">Each bean has its own certificates, each with Bronze, Silver, Gold and Heritage tiers (10, 25, 50 and 100 mastery). Mastery never caps.</p>
+    ${owned.length ? owned.map(b => { const r = S.farm.rec[b.id] || { last: [] }, c = S.farm.certs[b.id] || {};
+      return `<div class="fmCertBean"><div class="fmCbHd">${beanArt(b, 36)}<b>${b.name}</b></div><div class="fmCertGrid">${CERTS.map(x => { const t = c[x.id] || 0;
+        return `<div class="fmCert${t ? '' : ' lock'}">${farmSeal(t, 40)}<b>${x.name}</b><small>${x.soon ? 'Comes with the calibration game' : t ? TIERS[t] + (t < 4 ? ' · next: ' + x.tiers[t] : ' · top tier') : 'Bronze: ' + x.tiers[0]}</small>${x.soon ? '' : `<small class="fmProg">${x.prog(r)}</small>`}</div>`; }).join('')}</div></div>`; }).join('')
+      : '<p class="note">Win a farm partner to start earning certificates.</p>'}`, false);
+  farmBindTabs();
+}
+
+// ---------- the Farm stall ----------
+function beanPrice(b) { return Math.round(b.price * (farmTrust(b.farm) >= 5 ? 0.9 : 1)); }
+function exLeft(b) { const w = S.farm.exWeek[b.id]; if (!w || day() - w.from >= 7) return EX_WEEK; return Math.max(0, EX_WEEK - w.n); }
+function openStall() {
+  const ps = farmPartners();
+  const items = ps.length ? ps.map(f => {
+    const L = farmTrust(f.id), reg = BEAN[f.id], ex = BEANS.find(b => b.farm === f.id && b.ex);
+    const row = (b, need, extra) => { const ok = L >= need, pr = beanPrice(b), left = b.ex ? exLeft(b) : 9;
+      return `<div class="fmStallRow${ok ? '' : ' locked'}">${beanArt(b, 40)}<span><b>${b.name}</b><small>${BAG_G} g · about ${Math.floor(BAG_G / DOSE_G)} cups · +${b.tip} origin tip${extra || ''}</small></span>
+        ${ok ? (left > 0 ? `<button class="buy" data-fmbuy="${b.id}" ${S.coins < pr ? 'disabled' : ''}>${pr} coins</button>` : '<span class="pill">Sold out this week</span>') : `<span class="pill">Trust ${need}</span>`}</div>`; };
+    return `<div class="fmStallFarm"><div class="fmCbHd"><b>${f.name}</b><span class="pill xpP">Trust ${L}</span></div>${row(reg, 3, L >= 5 ? ' · 10% off' : '')}${row(ex, 8, L >= 8 ? ` · ${exLeft(ex)} of ${EX_WEEK} left this week` : '')}</div>`;
+  }).join('') : '<p class="note">The stall opens when your first farm partner says yes.</p>';
+  openSheet(`<h2>Upgrades</h2><p class="note">You have <b style="color:var(--gold)">${S.coins}</b> coins.</p>
+    <div class="tabs">${['Espresso', 'Milk', 'Café', 'Farm stall'].map(g => `<button data-stg="${g}" class="${g === 'Farm stall' ? 'on' : ''}">${g}</button>`).join('')}</div>
+    <p class="note">Bags arrive freshly roasted and taste best from day 7 to 21. Each shift is one day.</p><div class="list">${items}</div>
+    <button class="big warm" id="fmToPantry" style="margin-top:10px">Bean pantry</button>`, false);
+  document.querySelectorAll('[data-stg]').forEach(b => b.onclick = () => { if (b.dataset.stg === 'Farm stall') return; shopTab = b.dataset.stg; openShop(); });
+  $('fmToPantry').onclick = () => openPantry();
+  document.querySelectorAll('[data-fmbuy]').forEach(x => x.onclick = () => {
+    const b = BEAN[x.dataset.fmbuy], pr = beanPrice(b), need = b.ex ? 8 : 3;
+    if (S.coins < pr || farmTrust(b.farm) < need || (b.ex && exLeft(b) < 1)) return;
+    S.coins -= pr; addBag(b.id, BAG_G); farmRec(b.id);
+    if (b.ex) { const w = S.farm.exWeek[b.id]; S.farm.exWeek[b.id] = !w || day() - w.from >= 7 ? { from: day(), n: 1 } : { from: w.from, n: w.n + 1 }; }
+    if (!activeBean()) S.farm.active = b.id;
+    save(); SFX.play('coin'); toast(`Bought ${BAG_G} g of ${b.name}`, 'good'); updateTop(); openStall();
+  });
+}
+
+// ---------- Origins chapter of the Barista Journey (stages 14 and 15) ----------
+Object.assign(JM, {
+  farmAcc: n => [farmPartners().length, n],
+  beanCups: n => [Object.values(S.farm.rec).reduce((a, r) => a + (r.cups || 0), 0), n],
+  trust: n => [Math.max(0, ...FARMS.map(f => farmTrust(f.id))), n],
+  certs: (t, n) => [farmCertCount(t), n],
+  calib: p => [Math.max(0, ...Object.values(S.farm.rec).map(r => r.calBest || 0)), p]
+});
+if (featOn('farms')) {                                            // early access: the Origins stages only exist once farms are unlocked
+JN.push(
+  { n: 14, name: 'First beans', lv: 22, chest: 350, m: [['s14a', 'Accept a farm\'s sample beans', 60, 40, 'farms', 'farmAcc', 1], ['s14b', 'Serve 20 cups of partner beans', 80, 45, 'play', 'beanCups', 20], ['s14c', 'Reach trust 3 with a farm', 90, 50, 'farms', 'trust', 3], ['s14d', 'Dial in a bag scoring 70%+', 70, 40, 'farms', 'calib', 70]],
+    u: [{ k: 'bean', a: 'passroad-x', t: 'Exclusive lots' }, { k: 'rank', t: 'Origin barista' }] },
+  { n: 15, name: 'Regulars notice', lv: 23, chest: 400, m: [['s15a', 'Earn 3 Bronze bean certificates', 90, 50, 'farms', 'certs', 1, 3], ['s15b', 'Win 3 farm partners', 100, 55, 'farms', 'farmAcc', 3], ['s15c', 'Earn a Silver bean certificate', 110, 60, 'farms', 'certs', 2, 1]],
+    u: [{ k: 'bean', a: 'baraco-x', t: 'More farms next update' }] }
+);
+// Saves that finished stage 13 before the Origins chapter existed move on to stage 14.
+if (S.jn && S.jn.stage === 13 && S.jn.cleared.includes(13)) { S.jn.stage = 14; JN[13].m.forEach(m => { if (jnDone(jnMis(m))) S.jn.seen[m[0]] = 1; }); save(); }
+}
+// ---------------- Bean calibration: dial in each new bag in three test shots ----------------
+// You set grind, dose and yield. The shot time comes out of those, and the taste lands somewhere between sour and bitter.
+// Hit the sweet middle. Each bean has its own recipe, each new bag shifts it a little, and resting or stale beans shift the grind.
+// The best of the three shots is the bag's calibration score: it sets the origin tip and earns the Calibrated certificate.
+const CAL_T = {             // grind (1 fine … 20 coarse), dose g, brew ratio
+  'passroad': { g: 12, d: 18, r: 1.8 }, 'passroad-x': { g: 11, d: 18.5, r: 1.9 },
+  'ulap': { g: 9, d: 18, r: 2.2 }, 'ulap-x': { g: 8, d: 18, r: 2.3 },
+  'baraco': { g: 13, d: 19, r: 1.8 }, 'baraco-x': { g: 12, d: 18.5, r: 1.9 }
+};
+const CAL_SHOTS = 3, CAL_TIME = 28;
+// What one bag wants: the bean's recipe, this bag's harvest shift, and its age (resting beans want coarser, stale beans finer).
+function calTarget(bag) {
+  const t = CAL_T[bag.b] || { g: 11, d: 18, r: 2 };
+  if (!bag.off) { bag.off = { g: Math.floor(Math.random() * 3) - 1, r: Math.round((Math.random() * 0.2 - 0.1) * 100) / 100 }; }
+  const age = freshOf(bag).d, ag = age < 7 ? 1 : age > 28 ? -1 : 0;
+  const g = clamp(t.g + bag.off.g + ag, 2, 19), d = t.d, r = Math.round((t.r + bag.off.r) * 100) / 100;
+  return { g, d, r, y: Math.round(d * r) };
+}
+// One test shot. Finer grind, a bigger dose or a longer yield all slow the shot down.
+function calPull(bag, set) {
+  const T = calTarget(bag);
+  const t = Math.round(clamp(CAL_TIME + (T.g - set.g) * 2.4 + (set.d - T.d) * 1.6 + (set.y - T.y) * 0.22, 9, 60) * 10) / 10;
+  const ratio = set.y / set.d;
+  const e = 0.55 * (t - CAL_TIME) / 5 + 0.45 * (ratio - T.r) / 0.3;      // + over-extracted (bitter), − under (sour)
+  const body = (set.d - T.d) / 1.2;                                     // + heavy, − thin
+  const score = Math.round(clamp(100 - Math.abs(e) * 26 - Math.abs(t - CAL_TIME) / 5 * 10 - Math.abs(ratio - T.r) / 0.3 * 8 - Math.abs(body) * 14, 0, 100));
+  return { t, e, body, score, ratio };
+}
+function calTaste(p) {
+  const a = Math.abs(p.e);
+  const taste = a < 0.15 ? 'Sweet and balanced' : p.e > 0 ? (a > 0.8 ? 'Harsh and bitter' : 'A little bitter') : (a > 0.8 ? 'Sour and thin' : 'A little sour');
+  const body = Math.abs(p.body) < 0.45 ? '' : p.body > 0 ? ' Heavy and muddy.' : ' Watery body.';
+  const run = p.t < 22 ? ' It ran fast and tastes hollow.' : p.t > 34 ? ' It ran slow and tastes heavy.' : '';
+  return taste + '.' + run + body;
+}
+// The hint after a shot. Easy names the move, Barista says the direction, Pro gets the taste only.
+function calHint(bag, set, p) {
+  const m = mode(), T = calTarget(bag);
+  if (m === 'pro') return '';
+  if (p.score >= 95) return 'That is the sweet spot. Lock in this recipe.';
+  const parts = [];
+  if (Math.abs(p.body) >= 0.45) parts.push(m === 'easy' ? `dose about ${T.d} g` : (p.body > 0 ? 'use a little less coffee' : 'use a little more coffee'));
+  const tOff = p.t - CAL_TIME, rOff = set.y / set.d - T.r;
+  if (Math.abs(tOff) >= 2.5) parts.push(m === 'easy' ? `grind ${Math.max(1, Math.round(Math.abs(tOff) / 2.4))} step${Math.round(Math.abs(tOff) / 2.4) > 1 ? 's' : ''} ${tOff > 0 ? 'coarser' : 'finer'}` : (tOff > 0 ? 'grind coarser, the shot ran slow' : 'grind finer, the shot ran fast'));
+  if (Math.abs(rOff) >= 0.15) parts.push(m === 'easy' ? `pull about ${T.y} g` : (rOff > 0 ? 'pull a shorter yield' : 'pull a longer yield'));
+  if (!parts.length) parts.push(m === 'easy' ? 'nudge the grind one step' : 'small moves now');
+  return 'Try: ' + parts.join(', ') + '.';
+}
+const calMul = bag => { const c = bag && bag.cal; if (!c || c.best == null) return 0.8; return c.best >= 95 ? 1.3 : c.best >= 85 ? 1.15 : c.best >= 70 ? 1 : 0.8; };
+const calNeeded = bag => !!bag && !(bag.cal && bag.cal.done);
+function calZones(T) {
+  return { g: [T.g - 1.5, T.g + 1.5], d: [T.d - 0.75, T.d + 0.75], y: [T.y - 3, T.y + 3], t: [CAL_TIME - 3, CAL_TIME + 3] };
+}
+const CAL_RANGE = { g: [1, 20, 1], d: [16, 21, 0.5], y: [24, 54, 1] };
+
+let calSet = null, calBack = null, calBag = null;
+function openCalibrate(bid, back) {
+  if (!featOn('farms')) { openHome(); return; }                   // early access: comes with farm partners
+  if (G.running && !G.practice) { toast('Dial in your beans between shifts'); return; }
+  const bag = openBag(bid); if (!bag) { toast('Buy a bag first'); return; }
+  calBack = back || null; calBag = bag;
+  bag.cal = bag.cal || { shots: [], best: null, done: false };
+  const rec = (S.farm.recipe || {})[bid];
+  calSet = calSet && calSet.bid === bid ? calSet : Object.assign({ bid }, rec || { g: 11, d: 18, y: 36 });
+  save(); renderCal();
+}
+function calSlider(k, label, unit, zones, show) {
+  const [lo, hi, st] = CAL_RANGE[k], v = calSet[k], z = zones[k];
+  const pct = x => (clamp(x, lo, hi) - lo) / (hi - lo) * 100;
+  const zone = show ? `background:linear-gradient(90deg,transparent ${pct(z[0])}%,rgba(124,196,107,.45) ${pct(z[0])}%,rgba(124,196,107,.45) ${pct(z[1])}%,transparent ${pct(z[1])}%),rgba(255,255,255,.1)` : '';
+  const shown = k === 'g' ? `${v} · ${v <= 7 ? 'fine' : v >= 14 ? 'coarse' : 'medium'}` : k === 'y' ? `${v} g · 1:${(v / calSet.d).toFixed(1)}` : `${v} ${unit}`;
+  return `<div class="calRow"><div class="calHd"><span class="calL">${label}</span><b class="calV" id="calV${k}">${shown}</b></div>
+    <div class="calCtl"><button class="calStep" data-cs="${k}" data-dir="-1" aria-label="Less ${label}">−</button>
+    <span class="calTrack" style="${zone}"><input type="range" min="${lo}" max="${hi}" step="${st}" value="${v}" data-cr="${k}" aria-label="${label}"></span>
+    <button class="calStep" data-cs="${k}" data-dir="1" aria-label="More ${label}">+</button></div></div>`;
+}
+function calTri(shots) {
+  // sour bottom-left, bitter bottom-right, sweet top; the sweet circle sits in the middle
+  const pt = p => { const x = 130 + clamp(p.e, -1.6, 1.6) * 62, y = 30 + Math.min(1, Math.abs(p.e) / 1.4) * 70 + Math.min(10, Math.abs(p.body) * 8); return [x, y]; };
+  const pts = shots.map(s => pt(s.p));
+  return `<svg viewBox="0 0 260 128" class="calTri" aria-label="Taste triangle"><polygon points="130,8 244,118 16,118" fill="rgba(255,255,255,.05)" stroke="rgba(247,239,226,.3)"/>
+    <circle cx="130" cy="36" r="17" fill="rgba(124,196,107,.32)"/><text x="130" y="40" text-anchor="middle" class="calTx">sweet</text>
+    <text x="12" y="126" class="calTx">sour</text><text x="248" y="126" text-anchor="end" class="calTx">bitter</text>
+    ${pts.length > 1 ? `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="#e0a05e" stroke-width="2" stroke-dasharray="3 3"/>` : ''}
+    ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === pts.length - 1 ? 8 : 5}" fill="${i === pts.length - 1 ? '#e0a05e' : '#8a6a52'}" stroke="#2b170d" stroke-width="1.5"/><text x="${p[0]}" y="${p[1] + 3.5}" text-anchor="middle" class="calN">${i + 1}</text>`).join('')}</svg>`;
+}
+function renderCal() {
+  const b = BEAN[calSet.bid], bag = calBag; if (!bag) { openPantry(); return; }
+  const c = bag.cal, T = calTarget(bag), zones = calZones(T), m = mode(), n = c.shots.length, last = c.shots[n - 1];
+  const showZones = m === 'easy' || (m === 'barista' && n > 0);
+  const left = CAL_SHOTS - n, enough = bag.g >= calSet.d;
+  openSheet(`<span class="k">DIAL IN A NEW BAG</span><h2>${b.name}</h2>
+    <p class="note">${c.done ? `Calibrated at ${c.best}%. This bag is set.` : `Shot ${Math.min(n + 1, CAL_SHOTS)} of ${CAL_SHOTS}. Find the sweet spot. Each test shot uses ${calSet.d} g from the bag.`}</p>
+    ${calSlider('g', 'Grind', '', zones, showZones)}${calSlider('d', 'Dose', 'g', zones, showZones)}${calSlider('y', 'Yield', 'g', zones, showZones)}
+    <div class="calRow calTime"><div class="calHd"><span class="calL">Shot time</span><b class="calV" id="calVt">${last ? last.p.t + ' s' : 'pull to see'}</b></div><span class="calTrack ro" style="${showZones ? `background:linear-gradient(90deg,transparent ${(zones.t[0] - 15) / 30 * 100}%,rgba(124,196,107,.45) ${(zones.t[0] - 15) / 30 * 100}%,rgba(124,196,107,.45) ${(zones.t[1] - 15) / 30 * 100}%,transparent ${(zones.t[1] - 15) / 30 * 100}%),rgba(255,255,255,.1)` : ''}">${last ? `<i id="calTimeDot" style="left:${clamp(last.p.t - 15, 0, 30) / 30 * 100}%"></i>` : ''}</span></div>
+    ${calTri(c.shots)}
+    <div class="calSay" id="calSay">${last ? `<b>Shot ${n}: ${last.p.score}%.</b> ${calTaste(last.p)} ${calHint(bag, last.set, last.p)}` : `<b>${m === 'easy' ? 'Green zones show where this bean likes to be.' : m === 'barista' ? 'Pull a first shot to see where you land.' : 'No hints in Pro. Taste and adjust.'}</b> Shots near ${CAL_TIME} seconds taste sweetest.`}</div>
+    <span class="jnBar gold thick"><i style="width:${c.best || 0}%"></i></span><p class="note">Best so far ${c.best == null ? '–' : c.best + '%'} · Bronze 70% · Silver 85% · Gold 95%</p>
+    <div id="calShot" class="calShot" hidden><span class="calCup"><i></i></span><b id="calClock">0.0 s</b></div>
+    ${c.done ? '<button class="big warm" id="calBack">Back to the bean</button>'
+      : `<div class="pair"><button class="big" id="calPull" ${left > 0 && enough ? '' : 'disabled'}>${enough ? `Pull test shot ${n + 1}` : 'Not enough beans left'}</button><button class="big warm" id="calLock" ${n ? '' : 'disabled'}>Lock in ${c.best == null ? '' : c.best + '%'}</button></div>
+         <button class="big ghost" id="calBack" style="margin-top:8px">Later</button>`}`, false);
+  document.querySelectorAll('[data-cr]').forEach(inp => inp.oninput = () => { calSet[inp.dataset.cr] = +inp.value; calLive(); });
+  document.querySelectorAll('[data-cs]').forEach(bt => bt.onclick = () => { const k = bt.dataset.cs, [lo, hi, st] = CAL_RANGE[k]; calSet[k] = clamp(Math.round((calSet[k] + st * +bt.dataset.dir) * 10) / 10, lo, hi); const inp = document.querySelector(`[data-cr="${k}"]`); if (inp) inp.value = calSet[k]; SFX.play('click'); calLive(); });
+  if ($('calPull')) $('calPull').onclick = () => calDoShot();
+  if ($('calLock')) $('calLock').onclick = () => calFinish();
+  $('calBack').onclick = () => { SFX.play('pop'); (calBack || (() => openBean(calSet.bid)))(); };
+}
+function calLive() {
+  const v = calSet;
+  if ($('calVg')) $('calVg').textContent = `${v.g} · ${v.g <= 7 ? 'fine' : v.g >= 14 ? 'coarse' : 'medium'}`;
+  if ($('calVd')) $('calVd').textContent = `${v.d} g`;
+  if ($('calVy')) $('calVy').textContent = `${v.y} g · 1:${(v.y / v.d).toFixed(1)}`;
+}
+function calDoShot() {
+  const bag = calBag; if (!bag || bag.cal.done || bag.cal.shots.length >= CAL_SHOTS || bag.g < calSet.d) return;
+  const set = { g: calSet.g, d: calSet.d, y: calSet.y }, p = calPull(bag, set);
+  bag.g = Math.max(0, bag.g - set.d);
+  bag.cal.shots.push({ set, p }); bag.cal.best = Math.max(bag.cal.best == null ? 0 : bag.cal.best, p.score);
+  S.farm.recipe = S.farm.recipe || {}; S.farm.recipe[calSet.bid] = set;
+  save(); SFX.play('tamp');
+  const box = $('calShot'), clock = $('calClock'), btn = $('calPull'); if (btn) btn.disabled = true;
+  if (!box || window.__bcFastCal) { calAfterShot(); return; }
+  box.hidden = false; const t0 = performance.now(), dur = 1600;
+  const step = now => { const k = clamp((now - t0) / dur, 0, 1); clock.textContent = (p.t * k).toFixed(1) + ' s'; box.style.setProperty('--fill', k);
+    if (k < 1) requestAnimationFrame(step); else setTimeout(calAfterShot, 250); };
+  requestAnimationFrame(step);
+}
+function calAfterShot() {
+  const bag = calBag;
+  SFX.play(bag.cal.shots[bag.cal.shots.length - 1].p.score >= 85 ? 'bell' : 'click');
+  if (bag.cal.shots.length >= CAL_SHOTS || bag.cal.best >= 95) { calFinish(); return; }
+  renderCal();
+}
+function calFinish() {
+  const bag = calBag, bid = calSet.bid, b = BEAN[bid];
+  const c = bag && bag.cal; if (!c || c.best == null) { openBean(bid); return; }
+  S.farm.bags = S.farm.bags.filter(x => x === bag || x.g >= DOSE_G);   // a bag emptied by test shots still keeps its score until it's used
+  c.done = true;
+  const r = farmRec(bid); r.calBest = Math.max(r.calBest || 0, c.best); if (c.best >= 95) r.cal95 = (r.cal95 || 0) + 1;
+  farmCertCheck(bid); save(); SFX.play(c.best >= 85 ? 'claim' : 'pop');
+  const tier = c.best >= 95 ? 3 : c.best >= 85 ? 2 : c.best >= 70 ? 1 : 0;
+  jnFx(`<span class="k">BAG CALIBRATED</span><span class="jnIc huge">${tier ? farmSeal(tier, 84) : beanArt(b, 84)}</span><h2>${c.best}%</h2><p class="note">${b.name}</p>
+    <p>${c.best >= 95 ? 'Perfect dial. Origin tips ×1.3 for this bag.' : c.best >= 85 ? 'A great dial. Origin tips ×1.15 for this bag.' : c.best >= 70 ? 'A good dial. Full origin tips for this bag.' : 'Not quite there. Origin tips ×0.8 for this bag. The next bag is a new chance.'}</p>
+    <p class="note">Your recipe is saved: grind ${calSet.g}, ${calSet.d} g in, ${calSet.y} g out. The next bag starts from it.</p>
+    <button class="big" id="calDone">Done</button>`);
+  try { jnCheck(); bcStatsSync(); } catch (e) {}
+  $('calDone').onclick = () => { SFX.play('pop'); jnFxClose(); (calBack || (() => openBean(bid)))(); };
+}
+// ---------------- Barista camps (early access 'camps'): enroll, learn 16 new latte arts, graduate ----------------
+// Each camp has a coach (an invented rival barista), 2 to 4 arts, a certificate (Bronze 70 / Silver 85 / Gold 95),
+// a portrait only that camp gives, and a latte cup. Graduated arts join guest orders with bigger art tips.
+// The new arts are poured on their own screen (campPour*) inside the latte art box: a base, then the art's moves
+// (hold, dots, wiggle, trace, taps, drags, spoon), then a pull-through. Moves are set in the art's upright frame;
+// while pouring the cup is turned right 90° (top of the art to the right), and it turns upright when served.
+var CAMP_READY = false;                                          // set at the end of this file; guards calls made while the game is still loading
+const CAMP_IMG = 'img/people/';
+const CAMP_TIERS = ['', 'Bronze', 'Silver', 'Gold'];
+const campTierOf = p => p >= 95 ? 3 : p >= 85 ? 2 : p >= 70 ? 1 : 0;
+const CAMPS = [
+  { id: 'heart', n: 'Heart House', col: '#e0607a', coach: 'Nena Basa', face: 'nena', city: 'Baguio', pic: 'camp-heart', lv: 6, fee: 250, arts: ['heartin', 'layheart'],
+    hi: 'A good heart is quiet. Pour slower, anak.' },
+  { id: 'petal', n: 'Petal School', col: '#d9822b', coach: 'Mika Lualhati', face: 'mika', city: 'Lipa, Batangas', pic: 'camp-petal', lv: 9, fee: 450, arts: ['tulip8', 'winged'],
+    hi: 'Seven layers or it didn\'t happen. Today we do eight.' },
+  { id: 'fern', n: 'Fern Camp', col: '#3f8f4e', coach: 'Jun Salcedo', face: 'jun', city: 'Davao', pic: 'camp-fern', lv: 12, fee: 700, arts: ['leaf', 'feather', 'rose', 'tree'],
+    hi: 'Speed is part of the art. The guest is waiting.' },
+  { id: 'wing', n: 'Wing Camp', col: '#2f6fb5', coach: 'Paolo Dagohoy', face: 'paolo', city: 'Cebu', pic: 'camp-wing', lv: 15, fee: 1000, arts: ['swan', 'crown'],
+    hi: 'Let the wing breathe before the neck.' },
+  { id: 'etch', n: 'Etch Studio', col: '#7a5ab8', coach: 'Karla Mendiola', face: 'karla', city: 'Quezon City', pic: 'camp-etch', lv: 17, fee: 1400, arts: ['ripple', 'bear', 'elephant'],
+    hi: 'Milk is the canvas. The pick is the brush.' },
+  { id: 'champ', n: 'Champions\' Camp', col: '#b8860b', coach: 'Teo Banaag', face: 'teo', city: 'Iloilo', pic: 'camp-champ', lv: 20, fee: 2000, arts: ['unicorn', 'seahorse', 'foam3d'], needGrad: 3,
+    hi: 'Every champion was once a nervous beginner.' }
+];
+const CAMP = Object.fromEntries(CAMPS.map(c => [c.id, c]));
+
+// ---------- the arts: drawn as SVG in an 84 box (cup centre 42,42, drink surface radius 33) ----------
+const CW = '#fdf8ee', CC = '#94603a';
+const cu = (x, y) => [(x - 42) / 33, (y - 42) / 33];                 // svg point -> upright cup units
+const CH = 'M42 64 C18 48 18 28 31 26 C37 25 41 29 42 33 C43 29 47 25 53 26 C66 28 66 48 42 64z';
+const chs = (s, f, dy) => `<path d="${CH}" fill="${f}" transform="translate(${(42 - 42 * s).toFixed(2)} ${(44 - 44 * s + (dy || 0)).toFixed(2)}) scale(${s.toFixed(3)})"/>`;
+const cLayers = (n, top, bot, w0) => { let o = ''; w0 = w0 || 17; for (let i = 0; i < n; i++) { const y = bot - i * (bot - top) / Math.max(1, n), w = w0 - i * (9 / Math.max(1, n)); o += `<path d="M${(42 - w).toFixed(1)} ${(y - 6).toFixed(1)} q${w.toFixed(1)} 17 ${(2 * w).toFixed(1)} 0 q-${w.toFixed(1)} 3 -${(2 * w).toFixed(1)} 0z"/>`; } return o; };
+const cFern = (n, y0, y1, w0, w1, cx, stem) => { cx = cx || 42; let o = stem === false ? '' : `<path d="M${cx} ${y0 + 4} L${cx} ${y1}" stroke="${CW}" stroke-width="1.6"/>`;
+  for (let i = 0; i < n; i++) { const y = y0 - i * (y0 - y1) / n, w = w0 - (w0 - w1) * i / n; o += `<path d="M${(cx - w).toFixed(1)} ${(y - 3).toFixed(1)} q${w.toFixed(1)} 9 ${(2 * w).toFixed(1)} 0 q-${w.toFixed(1)} 2 -${(2 * w).toFixed(1)} 0z"/>`; } return o; };
+const cPoly = (pts, w, col) => `<path d="M${pts.map(p => p.join(' ')).join(' L')}" stroke="${col || CW}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+const r0 = m => m || { c: 0, s: 0 };
+// each painter gets the move results (m[i].c = count / seconds, m[i].s = 0..1) and draws only what was poured
+const CART = {
+  heartin: { n: 'Heart in heart', camp: 'heart', diff: 'Medium',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Hold in the middle until the ring turns green: the first heart.', 'Lift, then hold again in the middle: the second heart pushes the first into a ring.', 'Drag from right to left to pull it through.'],
+    moves: [{ k: 'hold', at: [0, 0], win: [1, 2.6], miss: 'The first heart was too small: hold until the ring turns green.' },
+      { k: 'hold', at: [0, 0.05], win: [0.6, 1.8], miss: 'No second heart: lift, then hold in the middle again.' }, { k: 'pull' }],
+    paint: m => { const a = r0(m[0]), b = r0(m[1]); if (!a.c) return ''; const s = clamp(0.55 + Math.min(a.c, 2.6) * 0.2, 0.6, 1.08);
+      return chs(s, CW, -1) + (b.c ? chs(s * clamp(0.4 + b.c * 0.18, 0.45, 0.68), CC, 1) + chs(s * clamp(0.28 + b.c * 0.14, 0.3, 0.5), CW, 2) : ''); } },
+  layheart: { n: 'Layered heart', camp: 'heart', diff: 'Medium',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Hold in the middle and rock gently up and down: each rock adds a ring.', 'Drag from right to left to pull it through.'],
+    moves: [{ k: 'wiggle', n: 5, a: [0, 0.15], b: [0, -0.05], amp: 0.05, T: 4.5, miss: 'Few rings: rock in small, steady moves while you hold.' }, { k: 'pull' }],
+    paint: m => { const n = Math.min(6, r0(m[0]).c); if (!n) return ''; let o = ''; for (let i = 0; i < n; i++) o += chs(1.08 - i * (0.72 / 6), i % 2 ? CC : CW, i * 1.2); return o; } },
+  tulip8: { n: '8-layer tulip', camp: 'petal', diff: 'Hard',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Press each glowing dot as it lights up: 8 short pushes.', 'Drag from right to left through the stack.'],
+    moves: [{ k: 'dots', pts: [0.7, 0.52, 0.34, 0.16, -0.02, -0.2, -0.38, -0.56].map(v => [0, v]), beat: 0.8, miss: 'Layers missing: press every dot as it glows.' }, { k: 'pull' }],
+    paint: m => { const n = r0(m[0]).c; return n ? cLayers(Math.min(8, n), 30, 66) + (n >= 8 ? '<circle cx="42" cy="23" r="4.5"/>' : '') : ''; } },
+  winged: { n: 'Wing tulip', camp: 'petal', diff: 'Hard',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Swipe wide side to side at the back: the wings.', 'Press the three glowing dots: the tulip inside the wings.', 'Drag from right to left to finish.'],
+    moves: [{ k: 'wiggle', n: 4, a: [0, 0.55], b: [0, 0.3], amp: 0.25, T: 3.5, horiz: true, miss: 'Thin wings: swipe wide, the same distance both ways.' },
+      { k: 'dots', pts: [[0, 0.2], [0, -0.05], [0, -0.3]], beat: 1.1, miss: 'The tulip inside was short: press all three dots.' }, { k: 'pull' }],
+    paint: m => { const w = Math.min(3, Math.round(r0(m[0]).c * 0.75)), d = r0(m[1]).c;
+      return [['M12 46 q30 20 60 0 q-30 9 -60 0z'], ['M16 53 q26 16 52 0 q-26 7 -52 0z'], ['M20 59 q22 12 44 0 q-22 5 -44 0z']].slice(0, w).map(p => `<path d="${p[0]}"/>`).join('') + (d ? cLayers(Math.min(3, d), 30, 48) + (d >= 3 ? '<circle cx="42" cy="24" r="5"/>' : '') : ''); } },
+  leaf: { n: 'Leaf', camp: 'fern', diff: 'Easy',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Swipe up and down in one flowing move while the guide moves.', 'Drag from right to left to pull the leaf through.'],
+    moves: [{ k: 'wiggle', n: 8, a: [0, 0.6], b: [0, -0.4], amp: 0.08, T: 4, miss: 'Gaps in the leaf: keep swiping without stopping.' }, { k: 'pull' }],
+    paint: m => { const n = Math.min(9, r0(m[0]).c); return n ? cFern(n, 66, 24, 17, 6) + (n >= 7 ? '<path d="M38 22 q4 -6 8 0 q-4 4 -8 0z"/>' : '') : ''; } },
+  feather: { n: 'Feather', camp: 'fern', diff: 'Medium',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Swipe fast and small, up and down: fine lines close together.', 'Drag from right to left on the same curve.'],
+    moves: [{ k: 'wiggle', n: 12, a: [-0.1, 0.65], b: [0.15, -0.6], amp: 0.045, T: 4, miss: 'Thick lines: smaller, faster swipes.' }, { k: 'pull' }],
+    paint: m => { const n = Math.min(14, r0(m[0]).c); return n ? `<g transform="rotate(-24 42 44)">${cFern(n, 70, 18, 10, 3)}</g>` : ''; } },
+  rose: { n: 'Rose', camp: 'fern', diff: 'Medium',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Swipe up and down for a short rosetta at the back.', 'Press the two glowing dots: tulip layers above it.', 'Drag from right to left through everything.'],
+    moves: [{ k: 'wiggle', n: 6, a: [0, 0.65], b: [0, 0.15], amp: 0.07, T: 3.2, miss: 'Short rosetta: more swipes before the tulip.' },
+      { k: 'dots', pts: [[0, 0.05], [0, -0.25]], beat: 1.1, miss: 'No tulip on top: press both dots.' }, { k: 'pull' }],
+    paint: m => { const n = Math.min(6, r0(m[0]).c), d = r0(m[1]).c; return (n ? cFern(n, 68, 44, 15, 9) : '') + (d ? cLayers(Math.min(2, d), 30, 44) + (d >= 2 ? '<circle cx="42" cy="24" r="5"/>' : '') : ''); } },
+  tree: { n: 'Tree', camp: 'fern', diff: 'Hard',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Swipe up and down from the top down: the leaves widen at the bottom.', 'Trace the trunk from the bottom up.', 'Tap the star at the top with the pick.'],
+    moves: [{ k: 'wiggle', n: 7, a: [0, -0.45], b: [0, 0.6], amp: 0.08, T: 3.8, miss: 'Thin branches: keep swiping as the guide moves down.' },
+      { k: 'trace', path: [[0, 0.7], [0, -0.55]], tol: 0.14, miss: 'No trunk: trace the line from the bottom up.' },
+      { k: 'taps', pts: [[0, -0.85]], tool: 'pick', miss: 'No star: tap the top with the pick.' }],
+    paint: m => { const n = Math.min(7, r0(m[0]).c); return (n ? cFern(n, 26, 62, 5, 17, 42, false).replace(/q([\d.]+) 9 /g, 'q$1 -9 ') : '') + (r0(m[1]).s >= 0.5 ? '<path d="M42 66 L42 20" stroke="' + CW + '" stroke-width="1.8"/><rect x="40" y="62" width="4" height="7" rx="1"/>' : '') + (r0(m[2]).s >= 0.5 ? '<path d="M42 12 l2.5 5 5.5 .8 -4 3.8 1 5.4 -5 -2.6 -5 2.6 1 -5.4 -4 -3.8 5.5 -.8z"/>' : ''); } },
+  swan: { n: 'Swan', camp: 'wing', diff: 'Hard',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Swipe up and down along the curve for the wing.', 'Trace the neck: a thin line curling up.', 'Tap the top of the neck for the head.'],
+    moves: [{ k: 'wiggle', n: 4, a: [-0.45, 0.4], b: [-0.2, -0.2], amp: 0.1, T: 3.5, miss: 'A small wing: more swipes along the curve.' },
+      { k: 'trace', path: [[56, 54], [66, 48], [68, 36], [66, 28], [60, 26]].map(p => cu(...p)), tol: 0.14, miss: 'No neck: trace the curl up from the wing.' },
+      { k: 'taps', pts: [cu(58, 24)], miss: 'No head: tap the top of the neck.' }],
+    paint: m => { const n = Math.min(4, r0(m[0]).c); return ['M22 56 q16 -8 34 -2 q-18 -2 -30 6z', 'M20 50 q18 -12 38 -4 q-20 -4 -34 8z', 'M22 44 q16 -12 34 -6 q-18 -2 -30 8z', 'M26 38 q14 -10 28 -6 q-14 0 -24 8z'].slice(0, n).map(d => `<path d="${d}"/>`).join('')
+      + (r0(m[1]).s >= 0.5 ? `<path d="M56 54 q14 -4 12 -22 q-2 -8 -8 -6" stroke="${CW}" stroke-width="3.5" fill="none" stroke-linecap="round"/>` : '') + (r0(m[2]).s >= 0.5 ? '<ellipse cx="58" cy="24" rx="5" ry="4"/>' : ''); } },
+  crown: { n: 'Crown', camp: 'wing', diff: 'Hard',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Swipe wide side to side at the base: two arcs.', 'Swipe up and down up the middle: a slim rosetta.', 'Drag from right to left to finish.'],
+    moves: [{ k: 'wiggle', n: 3, a: [0, 0.6], b: [0, 0.45], amp: 0.25, T: 2.8, horiz: true, miss: 'No arcs at the base: swipe wide side to side.' },
+      { k: 'wiggle', n: 6, a: [0, 0.3], b: [0, -0.5], amp: 0.06, T: 3.2, miss: 'Short rosetta: keep swiping up the middle.' }, { k: 'pull' }],
+    paint: m => { const a = Math.min(2, Math.round(r0(m[0]).c * 0.7)), n = Math.min(6, r0(m[1]).c);
+      return ['M14 58 q28 16 56 0 q-28 7 -56 0z', 'M17 50 q25 14 50 0 q-25 6 -50 0z'].slice(0, a).map(d => `<path d="${d}"/>`).join('') + (n ? cFern(n, 48, 22, 10, 4) + (n >= 5 ? '<circle cx="42" cy="19" r="4"/>' : '') : ''); } },
+  ripple: { n: 'Ripple', camp: 'etch', diff: 'Hard', full: true,
+    how: ['Pour to the rim with a flat white top: let go late, in the green zone.', 'Trace the three chocolate rings with the sauce bottle.', 'Drag from the middle out, eight times, like a web.'],
+    moves: [{ k: 'trace', path: campCircle(25 / 33), tol: 0.12, tool: 'sauce', miss: 'The outer ring broke: trace all the way round.' },
+      { k: 'trace', path: campCircle(17 / 33), tol: 0.11, tool: 'sauce', miss: 'The middle ring broke: trace all the way round.' },
+      { k: 'trace', path: campCircle(9 / 33), tol: 0.1, tool: 'sauce', miss: 'The inner ring broke: trace all the way round.' },
+      { k: 'drags', n: 8, tool: 'pick', miss: 'Few web lines: drag from the middle out in eight directions.' }],
+    paint: m => { let o = '<circle cx="42" cy="42" r="31"/>'; [25, 17, 9].forEach((r, i) => { const s = r0(m[i]).s; if (s > 0.1) o += `<circle cx="42" cy="42" r="${r}" fill="none" stroke="#5a3218" stroke-width="2.6" stroke-dasharray="${(2 * Math.PI * r * s).toFixed(1)} 999"/>`; });
+      const d = r0(m[3]).c; for (let i = 0; i < Math.min(8, d); i++) { const a = i * Math.PI / 4; o += `<path d="M42 42 L${(42 + 31 * Math.cos(a)).toFixed(1)} ${(42 + 31 * Math.sin(a)).toFixed(1)}" stroke="#d8b48e" stroke-width="2"/>`; } return o; } },
+  bear: { n: 'Bear', camp: 'etch', diff: 'Hard',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Hold in the middle for a big round head. No cut.', 'Press the two glowing dots on top: the ears.', 'Tap the eyes and nose with the pick.'],
+    moves: [{ k: 'hold', at: cu(42, 46), win: [1.2, 2.8], miss: 'A small head: hold until the ring turns green.' },
+      { k: 'dots', pts: [cu(26, 28), cu(58, 28)], beat: 1.1, miss: 'An ear is missing: press both dots.' },
+      { k: 'taps', pts: [cu(35, 42), cu(49, 42), cu(42, 51)], tool: 'pick', miss: 'Face missing: tap both eyes and the nose.' }],
+    paint: m => { const h = r0(m[0]).c; if (!h) return ''; const r = clamp(10 + h * 4, 12, 20); let o = `<circle cx="42" cy="46" r="${r.toFixed(1)}"/>`; const e = r0(m[1]).c;
+      if (e >= 1) o += '<circle cx="26" cy="28" r="7"/>'; if (e >= 2) o += '<circle cx="58" cy="28" r="7"/>'; const t = r0(m[2]).hit || [];
+      if (e) o += `<g fill="${CC}">${e >= 1 ? '<circle cx="26" cy="28" r="3"/>' : ''}${e >= 2 ? '<circle cx="58" cy="28" r="3"/>' : ''}</g>`;
+      o += `<g fill="${CC}">${t[0] ? '<circle cx="35" cy="42" r="2.5"/>' : ''}${t[1] ? '<circle cx="49" cy="42" r="2.5"/>' : ''}${t[2] ? '<ellipse cx="42" cy="51" rx="4" ry="3"/><path d="M38 56 q4 3 8 0" stroke="' + CC + '" stroke-width="1.8" fill="none"/>' : ''}</g>`; return o; } },
+  elephant: { n: 'Elephant', camp: 'etch', diff: 'Hard',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Press the two dots at the sides: big ears.', 'Hold between them for the head.', 'Trace the trunk down and curl it.', 'Tap the eyes with the pick.'],
+    moves: [{ k: 'dots', pts: [cu(20, 40), cu(64, 40)], beat: 1.1, miss: 'An ear is missing: press both dots.' },
+      { k: 'hold', at: cu(42, 38), win: [0.8, 2.2], miss: 'The ears swallowed the head: hold a little longer in the middle.' },
+      { k: 'trace', path: [[42, 46], [41, 54], [43, 62], [46, 66], [51, 65]].map(p => cu(...p)), tol: 0.13, miss: 'No trunk: trace down from the head and curl it.' },
+      { k: 'taps', pts: [cu(36, 36), cu(48, 36)], tool: 'pick', miss: 'No eyes: tap both with the pick.' }],
+    paint: m => { const e = r0(m[0]).c, h = r0(m[1]).c, t = r0(m[3]).hit || []; let o = '';
+      if (e >= 1) o += '<ellipse cx="20" cy="40" rx="11" ry="15"/>'; if (e >= 2) o += '<ellipse cx="64" cy="40" rx="11" ry="15"/>';
+      if (h) o += `<circle cx="42" cy="38" r="${clamp(9 + h * 4, 10, 15).toFixed(1)}"/>`;
+      if (r0(m[2]).s >= 0.5) o += `<path d="M42 46 q-2 14 4 20 q4 3 6 -1" stroke="${CW}" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+      o += `<g fill="${CC}">${t[0] ? '<circle cx="36" cy="36" r="2.2"/>' : ''}${t[1] ? '<circle cx="48" cy="36" r="2.2"/>' : ''}</g>`; return o; } },
+  unicorn: { n: 'Unicorn', camp: 'champ', diff: 'Master',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Hold low in the cup for the body.', 'Swipe up and down above it: a small rosetta wing.', 'Trace the neck and head with the pick.', 'Trace the horn.'],
+    moves: [{ k: 'hold', at: cu(38, 52), win: [0.9, 2.2], miss: 'The body blob ran small: hold until the ring turns green.' },
+      { k: 'wiggle', n: 4, a: cu(36, 46), b: cu(24, 26), amp: 0.08, T: 3, miss: 'No wing: swipe up and down above the body.' },
+      { k: 'trace', path: [[48, 50], [52, 40], [52, 28], [60, 28], [62, 34]].map(p => cu(...p)), tol: 0.13, tool: 'pick', miss: 'No neck or head: trace them with the pick.' },
+      { k: 'trace', path: [cu(58, 24), cu(64, 14)], tol: 0.12, tool: 'pick', miss: 'No horn: trace the short line up.' }],
+    paint: m => { const h = r0(m[0]).c; let o = h ? `<ellipse cx="38" cy="52" rx="${clamp(9 + h * 4, 10, 15).toFixed(1)}" ry="8"/><path d="M26 56 l-3 10 M32 58 l-1 10 M44 58 l1 10 M50 55 l3 9" stroke="${CW}" stroke-width="2.6" stroke-linecap="round"/><path d="M24 52 q-8 0 -10 6" stroke="${CW}" stroke-width="2.6" fill="none" stroke-linecap="round"/>` : '';
+      const w = Math.min(4, r0(m[1]).c); if (w) o += cFern(w + 1, 44, 24, 9, 4, 30, false);
+      if (r0(m[2]).s >= 0.5) o += '<path d="M48 48 q6 -10 4 -22 q8 2 10 8 l-6 2 q-1 8 -4 14z"/>';
+      if (r0(m[3]).s >= 0.5) o += `<path d="M58 24 l6 -10" stroke="${CW}" stroke-width="2" stroke-linecap="round"/>`; return o; } },
+  seahorse: { n: 'Sea horse', camp: 'champ', diff: 'Master',
+    how: ['Hold to pour the base. Let go in the green zone.', 'Trace a thin S for the body and curl the tail.', 'Hold at the top for the head.', 'Drag the snout out with the pick.', 'Tap three bubbles beside it.'],
+    moves: [{ k: 'trace', path: [[46, 20], [54, 23], [56, 30], [50, 38], [56, 46], [54, 58], [44, 66], [36, 62], [38, 57], [42, 57]].map(p => cu(...p)), tol: 0.13, miss: 'The tail didn\'t curl: slow down at the bottom of the S.' },
+      { k: 'hold', at: cu(48, 24), win: [0.5, 1.6], miss: 'No head: hold a moment at the top.' },
+      { k: 'trace', path: [cu(52, 25), cu(61, 23)], tol: 0.11, tool: 'pick', miss: 'No snout: drag it out with the pick.' },
+      { k: 'taps', pts: [cu(26, 30), cu(22, 40), cu(25, 48)], tool: 'pick', miss: 'Missing bubbles: tap all three.' }],
+    paint: m => { let o = ''; const b = r0(m[0]).s; if (b > 0.1) o += `<path d="M46 20 q10 2 10 10 q0 6 -6 8 q8 6 6 16 q-2 10 -12 12 q-8 1 -8 -6 q0 -5 5 -5 q4 0 4 3" stroke="${CW}" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="${(140 * b).toFixed(0)} 999"/><path d="M42 38 q-8 4 -6 12 q4 -2 6 -6z"/>`;
+      if (r0(m[1]).c) o += '<circle cx="48" cy="24" r="5"/>'; if (r0(m[2]).s >= 0.5) o += `<path d="M50 26 l10 -3" stroke="${CW}" stroke-width="4" stroke-linecap="round"/><circle cx="49" cy="25" r="1.6" fill="${CC}"/>`;
+      const t = r0(m[3]).hit || []; [[26, 30, 2.5], [22, 40, 2], [25, 48, 1.5]].forEach((p, i) => { if (t[i]) o += `<circle cx="${p[0]}" cy="${p[1]}" r="${p[2]}"/>`; }); return o; } },
+  foam3d: { n: '3D foam art', camp: 'champ', diff: 'Master', full: true,
+    how: ['Pour the drink nearly to the rim: let go late, in the green zone.', 'Tap to spoon thick foam on top, five times, to build a head above the rim.', 'Tap the two ear spots to shape the ears.', 'Tap the eyes with the chocolate pick.'],
+    moves: [{ k: 'spoon', n: 5, miss: 'The head slumped: build it with all five spoonfuls.' },
+      { k: 'taps', pts: [cu(24, 18), cu(60, 18)], tool: 'spoon', miss: 'No ears: tap both ear spots.' },
+      { k: 'taps', pts: [cu(34, 38), cu(50, 38)], tool: 'pick', miss: 'No face: tap both eyes.' }],
+    paint: m => { const s = Math.min(5, r0(m[0]).c); if (!s) return ''; const k = 0.55 + s * 0.09; let o = `<g transform="translate(42 44) scale(${k.toFixed(2)}) translate(-42 -44)"><path d="M18 46 q0 -26 24 -26 q24 0 24 26 q0 8 -24 8 q-24 0 -24 -8z"/>`;
+      const e = r0(m[1]).hit || []; if (e[0]) o += '<path d="M22 28 l2 -16 10 10z"/><path d="M25 24 l1 -7 4 4z" fill="#e8b4a6"/>'; if (e[1]) o += '<path d="M62 28 l-2 -16 -10 10z"/><path d="M59 24 l-1 -7 -4 4z" fill="#e8b4a6"/>';
+      const f = r0(m[2]).hit || []; o += `<g fill="#5a3218">${f[0] ? '<circle cx="34" cy="38" r="2.6"/>' : ''}${f[1] ? '<circle cx="50" cy="38" r="2.6"/>' : ''}${f[0] && f[1] ? '<path d="M40 43 h4 l-2 3z"/>' : ''}</g>`;
+      if (f[0] && f[1]) o += '<path d="M42 46 q-3 3 -6 1 M42 46 q3 3 6 1 M24 44 h-8 M24 47 l-7 2 M60 44 h8 M60 47 l7 2" stroke="#5a3218" stroke-width="1.4" fill="none"/>';
+      return o + '</g>'; } }
+};
+function campCircle(r) { const p = []; for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 + i / 24 * Math.PI * 2; p.push([r * Math.cos(a), r * Math.sin(a)]); } return p; }
+const CART_IDS = Object.keys(CART);
+// the art names join LATTE_ART so orders, results and the recipe book can name them; lvl 99 keeps them out of the
+// level-based lists, and campCanPour decides who may pour them.
+CART_IDS.forEach(k => { if (!LATTE_ART[k]) LATTE_ART[k] = { name: CART[k].n, lvl: 99, camp: true }; });
+const CART_TIP = { Easy: 1.2, Medium: 1.5, Hard: 2, Master: 2.6 };
+
+// a perfect run of every move, for icons, demos and the ghost guide
+function campPerfect(k) { return CART[k].moves.map(mv => mv.k === 'hold' ? { c: (mv.win[0] + mv.win[1]) / 2, s: 1 } : mv.k === 'dots' ? { c: mv.pts.length, s: 1 } : mv.k === 'wiggle' ? { c: mv.n + 2, s: 1 }
+  : mv.k === 'taps' ? { c: mv.pts.length, s: 1, hit: mv.pts.map(() => 1) } : mv.k === 'drags' ? { c: mv.n, s: 1 } : mv.k === 'spoon' ? { c: mv.n, s: 1 } : { c: 1, s: 1 }); }
+const campSvg = (inner, crema) => `<svg viewBox="0 0 84 84" xmlns="http://www.w3.org/2000/svg">${crema ? '<circle cx="42" cy="42" r="40" fill="#efe7dd"/><circle cx="42" cy="42" r="33" fill="#8a5530"/>' : ''}<g fill="${CW}">${inner}</g></svg>`;
+function campIcon(k, cls) { return `<span class="${cls || 'artIco'} cIco">${campSvg(CART[k].paint(campPerfect(k)), true)}</span>`; }
+
+// ---------- save ----------
+function campInit() {
+  const c = S.camps = Object.assign({ v: 1, enr: {}, best: {}, grad: {}, gradAt: {}, drills: 0, served: 0, seen: {} }, S.camps || {});
+  return c;
+}
+campInit();
+const campGradCount = t => Object.values(S.camps.grad).filter(v => v >= (t || 1)).length;
+const campArtCamp = k => CAMP[CART[k].camp];
+function campCanPour(k) { return CAMP_READY && !!CART[k] && featOn('camps') && (!!S.camps.enr[CART[k].camp] || !!S.camps.grad[CART[k].camp]); }
+function campOrderArts() { return CAMP_READY && featOn('camps') ? CART_IDS.filter(k => S.camps.grad[CART[k].camp]) : []; }
+const campPassed = k => (S.camps.best[k] || 0) >= 70;
+// Camps are for the long game (his ask): they unlock once, for a player on Barista or Pro who has high gear,
+// or a strong record (perfect shots, latte arts served and a big shift). Once unlocked they stay open.
+const CAMP_GATE = { gear: 14, mach: 2, shots: 300, arts: 60, pts: 3000 };
+let CAMP_GATE_OFF = false;
+try { if (window.BC_ENV === 'dev') { const q = new URLSearchParams(location.search).get('gate'); if (q === 'off') localStorage.setItem('barista-city-campgate', 'off'); else if (q === 'on') localStorage.removeItem('barista-city-campgate'); CAMP_GATE_OFF = localStorage.getItem('barista-city-campgate') === 'off'; } } catch (e) {}
+function campGate() {
+  const st = S.stats || {}, m = mode(), gear = Object.values(S.gear || {}).reduce((a, t) => a + (t || 0), 0), mach = tier('machine');
+  const r = { modeOk: m === 'barista' || m === 'pro', gear, mach, shots: st.perfectShots || 0, arts: st.artServed || 0, pts: st.bestShift || 0 };
+  r.gearOk = gear >= CAMP_GATE.gear && mach >= CAMP_GATE.mach; r.skillOk = r.shots >= CAMP_GATE.shots && r.arts >= CAMP_GATE.arts && r.pts >= CAMP_GATE.pts;
+  r.ok = r.modeOk && (r.gearOk || r.skillOk); return r;
+}
+function campsUnlocked() {
+  if (S.camps.unlocked || CAMP_GATE_OFF) return true;
+  if (campGate().ok) { S.camps.unlocked = Date.now(); save(); return true; }
+  return false;
+}
+function openCampsLocked() {
+  const g = campGate(), bar = (v, n) => `<span class="cpBar"><i style="width:${Math.min(100, v / n * 100).toFixed(0)}%"></i></span>`;
+  const li = (okk, t, v, n) => `<li class="${okk ? 'on' : ''}"><b>${okk ? '✓' : '○'}</b><span>${t}${n ? `<small>${Math.min(v, n).toLocaleString()} of ${n.toLocaleString()}</small>${bar(v, n)}` : ''}</span></li>`;
+  openSheet(`<h2>Barista camps</h2><div class="cpGate"><span class="k">FOR SEASONED BARISTAS</span><p>Six coaches teach 16 new latte arts. Camps open once, for players who have proven themselves behind the bar.</p>
+    <h3>1. Play on Barista or Pro</h3><ul class="cpReq">${li(g.modeOk, `Difficulty: ${MODES[mode()].name} now`)}</ul>
+    <h3>2. Then one of these</h3><p class="note">High gear</p><ul class="cpReq">${li(g.mach >= CAMP_GATE.mach, 'Two-group espresso machine or better', g.mach, CAMP_GATE.mach)}${li(g.gear >= CAMP_GATE.gear, 'Upgrades owned', g.gear, CAMP_GATE.gear)}</ul>
+    <p class="note">Or a strong record</p><ul class="cpReq">${li(g.shots >= CAMP_GATE.shots, 'Perfect shots pulled', g.shots, CAMP_GATE.shots)}${li(g.arts >= CAMP_GATE.arts, 'Latte arts served (70%+ scored)', g.arts, CAMP_GATE.arts)}${li(g.pts >= CAMP_GATE.pts, 'Best shift points', g.pts, CAMP_GATE.pts)}</ul>
+    ${g.modeOk ? '' : '<button class="big warm" id="cpMode">Change difficulty</button>'}</div>`, false);
+  if ($('cpMode')) $('cpMode').onclick = () => openSettings();
+}
+function campOpen(c) { return S.lvl >= c.lv && (!c.needGrad || campGradCount() >= c.needGrad); }
+
+// ---------- the pour ----------
+// called by artStart (art.js) when the chosen art is a camp art
+function campPourStart() {
+  const a = art, el = $('artBox'), d = CART[a.target];
+  a.camp = { k: a.target, def: d, ph: 'base', mi: 0, res: d.moves.map(() => ({ c: 0, s: 0 })), fill: 0, baseRel: null, t: 0, mt: 0, idle: 0, inp: { down: false, u: 0, v: 0 }, prev: false,
+    pullOk: false, ghost: mode() === 'easy', pro: mode() === 'pro', msg: '', trail: [], img: {}, lastImg: null, wasDown: false };
+  a.stage = 'pour'; a.final = null; a.reveal = null;
+  el.innerHTML = `<div class="artHud"><div><b>${d.n}</b> <span id="artStep"></span></div><div class="artFill"><i id="artFillBar"></i></div></div>
+    <canvas id="artCv2"></canvas><div class="artBtns"><span class="note" id="cpTool"></span></div>`;
+  const cv = $('artCv2'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const r = cv.getBoundingClientRect(); cv.width = Math.max(200, r.width * dpr); cv.height = Math.max(200, r.height * dpr);
+  a.cv = cv; a.dpr = dpr;
+  const pt = e => { const rr = a.cv.getBoundingClientRect(), g = campGeo(), off = artSet().offset * a.dpr; const px = (e.clientX - rr.left) * a.dpr, py = (e.clientY - rr.top) * a.dpr - (campTool(a) === 'pitcher' ? off : off * 0.4);
+    const sx = (px - g.cx) / g.R, sy = (py - g.cy) / g.R; return [sy, -sx, px, py]; };                    // screen -> upright (top of the art is to the right)
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (er) {} const [u, v, px, py] = pt(e); campInput(true, u, v); a.px = px; a.py = py; if (!a.h && SFX.loop) a.h = SFX.loop('pour'); if (a.h) a.h.set(campTool(a) === 'pitcher' ? 1 : 0); });
+  cv.addEventListener('pointermove', e => { if (!a.camp.inp.down) return; e.preventDefault(); const [u, v, px, py] = pt(e); campInput(true, u, v); a.px = px; a.py = py; });
+  const up = () => { campInput(false); if (a.h) a.h.set(0.05); }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  a.last = performance.now(); if (!window.__bcNoRaf) a.raf = requestAnimationFrame(campFrame);
+}
+function campInput(down, u, v) { const C = art && art.camp; if (!C) return; C.inp.down = down; if (u != null) { C.inp.u = u; C.inp.v = v; } }
+function campFrame(now) { const a = art; if (!a || !a.camp || a.stage !== 'pour') return; const dt = Math.min(0.05, (now - a.last) / 1000); a.last = now; campStep(dt); campDraw(); a.raf = requestAnimationFrame(campFrame); }
+const campTool = a => { const C = a.camp; if (!C || C.ph !== 'move') return 'pitcher'; const mv = C.def.moves[C.mi]; return mv.tool || 'pitcher'; };
+const cDist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+function campBaseZone(d) { return d.full ? [0.6, 0.78] : ART_BASE; }
+function campStep(dt) {
+  const a = art, C = a.camp, d = C.def, I = C.inp, went = I.down && !C.prev, left = !I.down && C.prev; C.prev = I.down; C.t += dt; C.mt += dt;
+  let msg = '';
+  if (C.ph === 'base') {
+    const Z = campBaseZone(d);
+    if (I.down) { C.fill = Math.min(0.85, C.fill + dt * 0.17); msg = C.fill < Z[0] ? 'Keep holding: the base is filling…' : C.fill <= Z[1] ? 'Let go now!' : 'Let go!'; } else msg = d.how[0];
+    if ((left && C.fill >= 0.12) || C.fill >= 0.85) { C.baseRel = C.fill; campNext(); }
+  } else if (C.ph === 'move') {
+    const mv = d.moves[C.mi], r = C.res[C.mi], P = [I.u, I.v];
+    if (I.down) { C.idle = 0; if (mv.tool !== 'pick' && mv.tool !== 'sauce') C.fill = Math.min(0.97, C.fill + dt * 0.04); } else C.idle += dt;
+    if (mv.k === 'hold') {
+      if (I.down) { r.c += dt; msg = r.c < mv.win[0] ? 'Keep holding…' : r.c <= mv.win[1] ? 'Ring is green: lift now!' : 'Lift now!'; } else msg = 'Press and hold in the middle.';
+      if ((left && r.c > 0.2) || r.c > mv.win[1] + 1.6 || (C.idle > 6 && !r.c)) { r.s = r.c >= mv.win[0] && r.c <= mv.win[1] ? 1 : r.c < mv.win[0] ? clamp(r.c / mv.win[0], 0, 0.75) : 0.7; campNext(); }
+    } else if (mv.k === 'dots') {
+      C.beatT = (C.beatT == null ? -0.6 : C.beatT + dt); const i = C.beat || 0, on = C.beatT >= 0;
+      if (on && I.down && !C.beatHit && cDist(P, mv.pts[i]) < 0.42) { C.beatHit = true; r.c++; if (SFX.play) SFX.play('tap'); }
+      msg = !on ? 'Get ready: press each dot when it glows' : C.beatHit ? 'Nice. Lift and wait for the next dot.' : `Press dot ${i + 1} of ${mv.pts.length} now`;
+      if (C.beatT >= mv.beat) { C.beat = i + 1; C.beatT = 0; C.beatHit = false; if (C.beat >= mv.pts.length) { r.s = r.c / mv.pts.length; campNext(); } }
+    } else if (mv.k === 'wiggle') {
+      const A = mv.a, B = mv.b, L = cDist(A, B) || 1, dir = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], pp = mv.horiz ? [1, 0] : [-dir[1], dir[0]];
+      if (I.down) { C.lane = (C.lane || 0) + dt; const w = (P[0] - A[0]) * pp[0] + (P[1] - A[1]) * pp[1];
+        if (C.flip == null) C.flip = w; const s = Math.sign(w - C.flip);
+        if (s && s !== C.wdir && Math.abs(w - C.flip) >= mv.amp) { if (C.wdir) { r.c++; if (SFX.play) SFX.play('tap'); } C.wdir = s; C.flip = w; }
+        else if (s === C.wdir) C.flip = s > 0 ? Math.max(C.flip, w) : Math.min(C.flip, w);
+        msg = r.c < 2 ? (mv.horiz ? 'Swipe side to side…' : 'Swipe up and down…') : `${r.c} of ${mv.n}. Keep going…`; } else msg = mv.horiz ? 'Hold and swipe side to side across the guide.' : 'Hold and swipe up and down across the guide.';
+      if ((C.lane || 0) >= mv.T || r.c >= mv.n + 2 || C.idle > 6) { r.s = clamp(r.c / mv.n, 0, 1); campNext(); }
+    } else if (mv.k === 'trace') {
+      if (!C.tr) C.tr = campDense(mv.path); if (!C.trHit) C.trHit = C.tr.map(() => 0);
+      if (I.down) { C.tr.forEach((q, j) => { if (!C.trHit[j] && cDist(q, P) < mv.tol) C.trHit[j] = 1; }); C.trail.push([P[0], P[1]]); if (C.trail.length > 80) C.trail.shift(); }
+      const cov = C.trHit.reduce((x, y) => x + y, 0) / C.tr.length; r.s = cov; r.c = cov;
+      msg = cov < 0.05 ? (mv.tool === 'sauce' ? 'Trace the ring with the sauce.' : 'Trace the dotted line from the start.') : `${Math.round(cov * 100)}% traced…`;
+      if (cov >= 0.98 || (left && cov > 0.25) || C.mt > 9 || C.idle > 5) { campNext(); }
+    } else if (mv.k === 'taps') {
+      r.hit = r.hit || mv.pts.map(() => 0); if (went) { const j = mv.pts.findIndex((q, j2) => !r.hit[j2] && cDist(q, P) < 0.2); if (j >= 0) { r.hit[j] = 1; r.c++; if (SFX.play) SFX.play('tap'); } else C.miss = (C.miss || 0) + 1; }
+      r.s = r.c / mv.pts.length; msg = `Tap the glowing spot${mv.pts.length > 1 ? 's' : ''} (${r.c} of ${mv.pts.length})`;
+      if (r.c >= mv.pts.length || C.mt > 8 || (C.miss || 0) > mv.pts.length + 4) { C.miss = 0; campNext(); }
+    } else if (mv.k === 'spoon') {
+      if (went && C.t - (C.lastSp || -9) > 0.2) { C.lastSp = C.t; r.c++; if (SFX.play) SFX.play('pop'); }
+      r.s = Math.min(1, r.c / mv.n); msg = `Tap to add a spoonful (${r.c} of ${mv.n})`;
+      if (r.c >= mv.n || C.mt > 8) campNext();
+    } else if (mv.k === 'drags') {
+      r.sec = r.sec || {}; if (went) C.dStart = P.slice();
+      if (I.down && C.dStart && cDist(C.dStart, [0, 0]) < 0.3 && cDist(P, [0, 0]) > 0.55) { const sct = ((Math.round(Math.atan2(P[1], P[0]) / (Math.PI / 4)) % 8) + 8) % 8; if (!r.sec[sct]) { r.sec[sct] = 1; r.c++; if (SFX.play) SFX.play('tap'); } C.dStart = null; }
+      r.s = r.c / mv.n; msg = `Drag from the middle out (${r.c} of ${mv.n})`;
+      if (r.c >= mv.n || C.mt > 12 || C.idle > 5) campNext();
+    } else if (mv.k === 'pull') {
+      if (went) C.pStart = P.slice();
+      if (I.down && C.pStart && P[1] - C.pStart[1] > 0.55) { r.s = 1; r.c = 1; C.pullOk = true; campNext(); return; }
+      msg = I.down ? 'Keep dragging to the left…' : 'Drag from right to left along the arrow.';
+      if (C.mt > 7 || (left && C.pStart && P[1] - C.pStart[1] < 0.55 && (C.pullTries = (C.pullTries || 0) + 1) >= 3)) campNext();
+    }
+  }
+  if (msg && msg !== C.msg) { C.msg = msg; const t = $('artStep'); if (t) t.textContent = msg; }
+  const fb = $('artFillBar'); if (fb) fb.style.width = (C.fill * 100).toFixed(0) + '%';
+  const tl = $('cpTool'); if (tl) { const k = campTool(a), tx = k === 'pick' ? 'Etching pick' : k === 'sauce' ? 'Chocolate sauce' : k === 'spoon' ? 'Foam spoon' : ''; if (tl.textContent !== tx) tl.textContent = tx; }
+}
+function campDense(path) { const o = []; for (let i = 0; i < path.length - 1; i++) { const a = path[i], b = path[i + 1], n = Math.max(2, Math.ceil(cDist(a, b) / 0.05)); for (let j = 0; j < n; j++) o.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); } o.push(path[path.length - 1]); return o; }
+function campNext() {
+  const a = art, C = a.camp; if (C.ph === 'base') { C.ph = 'move'; C.mi = 0; } else C.mi++;
+  C.mt = 0; C.idle = 0; C.beat = 0; C.beatT = null; C.beatHit = false; C.flip = null; C.wdir = 0; C.lane = 0; C.tr = null; C.trHit = null; C.trail = []; C.pStart = null; C.dStart = null; C.prev = false;
+  C.inp.down = false;                                       // every move starts with a fresh press
+  if (C.mi >= C.def.moves.length) campFinish();
+}
+function campScore(a) {
+  const C = a.camp, d = C.def, Z = campBaseZone(d), br = C.baseRel == null ? 0.5 : C.baseRel, flaws = [];
+  const baseOk = br >= Z[0] - 0.06 && br <= Z[1] + 0.06;
+  if (!baseOk) flaws.push([0.85, br < Z[0] ? 'The base was thin, so the art came out small. Let go in the green zone.' : 'The base was too full, so the art had little room. Let go a bit sooner.']);
+  const scores = []; d.moves.forEach((mv, i) => { if (mv.k === 'pull') return; const s = C.res[i].s || 0; scores.push(s); if (s < 0.8) flaws.push([0.4 + s * 0.6, mv.miss]); });
+  const hasPull = d.moves.some(m => m.k === 'pull'); if (hasPull && !C.pullOk) flaws.push([0.55, 'No pull-through, so it stayed blurry and round. Drag from right to left at the end.']);
+  const avg = scores.length ? scores.reduce((x, y) => x + y, 0) / scores.length : 1;
+  let score = avg * (baseOk ? 1 : 0.85) * (hasPull && !C.pullOk ? 0.6 : 1);
+  if (mode() === 'easy') score = Math.min(1, score * 1.06 + 0.03);
+  score = clamp(score, 0.05, 1);
+  const worst = flaws.sort((x, y) => x[0] - y[0])[0], ok = score >= 0.35 && scores.every(s => s > 0);
+  const why = worst ? worst[1] : score >= 0.95 ? 'A clean pour. Your coach would frame this one.' : 'A good pour. Tighten each move for a higher score.';
+  return { pattern: C.k, score: Math.round(score * 100) / 100, art: ok, spec: { kind: 'camp', k: C.k, pull: C.pullOk, cx: 0, cy: 0, size: 0.5 }, why, res: C.res.map(r => ({ c: r.c, s: r.s, hit: r.hit })) };
+}
+function campFinish() {
+  const a = art; if (!a || a.stage !== 'pour') return; a.stage = 'reveal'; cancelAnimationFrame(a.raf); if (a.h) { a.h.stop(); a.h = null; }
+  const res = campScore(a); a.res = res; a.final = true; a.reveal = 0; if (SFX.play) SFX.play(res.score >= 0.7 ? 'sparkle' : 'glass');
+  const t0 = performance.now(), anim = now => { if (!art || art !== a) return; a.reveal = Math.min(1, (now - t0) / 800); campDraw(); if (a.reveal < 1) a.raf = requestAnimationFrame(anim); else campResult(); };
+  if (window.__bcNoRaf || !a.cv.getContext || !a.cv.getContext('2d')) { a.reveal = 1; campResult(); } else a.raf = requestAnimationFrame(anim);
+}
+function campResult() {
+  const a = art; if (!a) return; a.stage = 'done'; const res = a.res, el = $('artBox'), d = CART[res.pattern];
+  const pic = `<div class="cpPic">${campSvg(d.paint(res.res), true)}</div>`;
+  const ctx = a.campCtx;                                    // a camp drill or test (set by campDrill / campTest)
+  const head = res.art ? `${d.n} ${Math.round(res.score * 100)}%` : `${d.n} that didn't form`;
+  if (ctx && ctx.test) {
+    ctx.scores.push(res.art ? res.score : 0.1);
+    const n = ctx.scores.length, last = n >= 3;
+    el.innerHTML = `<div class="artCard">${pic}<h2>${head}</h2><p>${res.why}</p><p class="note">Test cup ${n} of 3</p>
+      <button class="big" id="cpNext">${last ? 'See your result' : 'Next test cup'}</button></div>`;
+    $('cpNext').onclick = () => { if (last) { campCloseBox(); campTestDone(ctx); } else campPour(ctx.k, ctx); };
+    return;
+  }
+  el.innerHTML = `<div class="artCard">${pic}<h2>${head}</h2><p>${res.why}${res.art && !a.need && !a.practice ? ' Extra tip when you serve it.' : ''}</p>
+    <button class="big" id="artOk">${ctx ? 'Back to camp' : 'Done'}</button><button class="ghost" id="artAgain">Pour again</button></div>`;
+  $('artOk').onclick = () => { if (ctx) { S.camps.drills++; save(); campCloseBox(); openCampPage(ctx.camp); } else artClose(res.art ? res : null, false); };
+  $('artAgain').onclick = () => { if (ctx) S.camps.drills++; campPourStart(); };
+}
+function campCloseBox() { const a = art; if (a && a.raf) cancelAnimationFrame(a.raf); if (a && a.h) a.h.stop(); $('artBox').hidden = true; G.artOpen = false; art = null; }
+
+// ---------- drawing ----------
+function campGeo() { const a = art, w = a.cv.width, h = a.cv.height, R = Math.min(w * 0.34, h * 0.32); return { w, h, R, cx: w / 2, cy: h * 0.5 }; }
+function campImgFor(svg) {
+  const a = art, C = a.camp; if (C.img[svg]) return C.img[svg];
+  if (typeof Image === 'undefined') return null; const im = new Image();
+  im.onload = () => { im.ok = true; }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); C.img[svg] = im;
+  const keys = Object.keys(C.img); if (keys.length > 40) delete C.img[keys[0]];
+  return im;
+}
+function campDraw() {
+  const a = art, C = a.camp, cv = a.cv, x = cv.getContext && cv.getContext('2d'); if (!x) return;
+  const g = campGeo(), R = g.R; x.clearRect(0, 0, g.w, g.h);
+  x.fillStyle = '#efe6d6'; x.beginPath(); x.arc(g.cx, g.cy, R * 1.32, 0, 7); x.fill();
+  x.fillStyle = '#fbf8f2'; x.beginPath(); x.arc(g.cx, g.cy, R * 1.1, 0, 7); x.fill(); x.strokeStyle = '#d9cfbf'; x.lineWidth = R * 0.03; x.stroke();
+  const turnE = a.final ? (a.reveal == null ? 1 : a.reveal) : 0, phi = Math.PI * (1 - turnE);   // handle left while pouring, right when served
+  x.fillStyle = '#fbf8f2'; x.beginPath(); x.ellipse(g.cx + Math.cos(phi) * R * 1.22, g.cy + Math.sin(phi) * R * 1.22, R * 0.16, R * 0.3, phi, 0, 7); x.fill(); x.stroke();
+  const lvl = 0.55 + C.fill * 0.45, sr = R * (0.78 + lvl * 0.22), b0 = clamp(C.fill / 0.5, 0, 1);
+  x.save(); x.beginPath(); x.arc(g.cx, g.cy, sr, 0, 7); x.clip();
+  const cg = x.createRadialGradient(g.cx, g.cy, sr * 0.2, g.cx, g.cy, sr);
+  cg.addColorStop(0, `rgb(${110 + b0 * 40},${62 + b0 * 30},${34 + b0 * 22})`); cg.addColorStop(0.75, `rgb(${128 + b0 * 30},${76 + b0 * 24},${40 + b0 * 18})`); cg.addColorStop(1, '#c49a6c');
+  x.fillStyle = cg; x.fillRect(g.cx - sr, g.cy - sr, sr * 2, sr * 2);
+  // the art: upright frame, turned so its top points right while pouring
+  const rot = Math.PI / 2 * (1 - turnE), res = a.final ? a.res.res : C.res, svg = campSvg(C.def.paint(res)), im = campImgFor(svg);
+  if (im && im.ok) C.lastImg = im; const use = C.lastImg;
+  x.save(); x.translate(g.cx, g.cy); x.rotate(rot);
+  const S2 = sr * 84 / 33 * 0.98;
+  if (a.final && a.res && !a.res.spec.pull && C.def.moves.some(m => m.k === 'pull') && 'filter' in x) x.filter = 'blur(2px)';
+  if (use) x.drawImage(use, -S2 / 2, -S2 / 2, S2, S2);
+  x.filter = 'none';
+  if (C.ghost && !a.final) { const gi = campImgFor(campSvg(C.def.paint(campPerfect(C.k)))); if (gi && gi.ok) { x.globalAlpha = 0.18; x.drawImage(gi, -S2 / 2, -S2 / 2, S2, S2); x.globalAlpha = 1; } }
+  x.restore();
+  if (!a.final) campGuides(x, g, sr);
+  x.restore();
+  if (C.ph === 'base' && !a.final) {                         // where to let go of the base
+    const Z = campBaseZone(C.def), yb = g.cy + R * 1.45, bw = R * 1.6, bx = g.cx - bw / 2, bh = R * 0.09;
+    x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(bx, yb, bw, bh); x.fillStyle = '#3fd0a0'; x.fillRect(bx + bw * Z[0] / 0.85, yb, bw * (Z[1] - Z[0]) / 0.85, bh);
+    x.fillStyle = '#fff'; x.fillRect(bx + bw * C.fill / 0.85 - 3, yb - bh * 0.5, 6, bh * 2);
+  }
+  if (a.px != null && !a.final && C.inp.down) campToolDraw(x, g, a.px, a.py, campTool(a));
+}
+// upright cup units -> screen (top of the art to the right while pouring)
+const campScr = (g, sr, p) => [g.cx - p[1] * sr, g.cy + p[0] * sr];
+function campGuides(x, g, sr) {
+  const a = art, C = a.camp, t = C.t, pro = C.pro; if (C.ph !== 'move') return;
+  const mv = C.def.moves[C.mi], r = C.res[C.mi], glow = 0.55 + 0.4 * Math.sin(t * 6);
+  x.save(); x.lineCap = 'round';
+  const dot = (p, on, done, rad) => { const [X, Y] = campScr(g, sr, p); x.strokeStyle = done ? '#3fd0a0' : on ? '#fff' : 'rgba(255,255,255,0.35)'; x.lineWidth = sr * 0.03; x.beginPath(); x.arc(X, Y, sr * (rad || 0.12) * (on ? 1 + 0.15 * Math.sin(t * 10) : 1), 0, 7); x.stroke(); if (on) { x.fillStyle = 'rgba(255,255,255,0.25)'; x.fill(); } };
+  if (mv.k === 'hold') { const f = clamp(r.c / mv.win[0], 0, 1), ok = r.c >= mv.win[0] && r.c <= mv.win[1], [X, Y] = campScr(g, sr, mv.at);
+    x.strokeStyle = 'rgba(255,255,255,0.2)'; x.lineWidth = sr * 0.04; x.beginPath(); x.arc(X, Y, sr * 0.5, 0, 7); x.stroke();
+    x.strokeStyle = ok ? '#3fd0a0' : r.c > mv.win[1] ? '#f0a040' : '#fff'; x.beginPath(); x.arc(X, Y, sr * 0.5, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); x.stroke(); }
+  if (mv.k === 'dots') mv.pts.forEach((p, i) => dot(p, i === (C.beat || 0) && C.beatT >= 0, i < (C.beat || 0)));
+  if (mv.k === 'taps') mv.pts.forEach((p, i) => dot(p, !(r.hit || [])[i], (r.hit || [])[i], 0.1));
+  if (mv.k === 'wiggle' && !pro) { const A = campScr(g, sr, mv.a), B = campScr(g, sr, mv.b), k = clamp((C.lane || 0) / mv.T, 0, 1), P = [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k];
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, ux = (B[0] - A[0]) / L, uy = (B[1] - A[1]) / L, w = sr * (mv.horiz ? 0.6 : 0.28);
+    const px = mv.horiz ? 0 : -uy, py = mv.horiz ? 1 : ux;                        // horizontal in the art = up/down on screen while turned
+    x.setLineDash([sr * 0.04, sr * 0.04]); x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = sr * 0.015; x.beginPath(); x.moveTo(A[0], A[1]); x.lineTo(B[0], B[1]); x.stroke(); x.setLineDash([]);
+    x.strokeStyle = '#fff'; x.lineWidth = sr * 0.03; x.beginPath(); x.moveTo(P[0] - px * w, P[1] - py * w); x.lineTo(P[0] + px * w, P[1] + py * w); x.stroke(); }
+  if (mv.k === 'trace') { const pts = C.tr || campDense(mv.path), hit = C.trHit || [];
+    pts.forEach((p, j) => { if (pro && j > 0 && j < pts.length - 1) return; const [X, Y] = campScr(g, sr, p); x.fillStyle = hit[j] ? '#3fd0a0' : `rgba(255,255,255,${j === 0 ? glow : 0.55})`; x.beginPath(); x.arc(X, Y, sr * (j === 0 ? 0.045 : 0.022), 0, 7); x.fill(); }); }
+  if (mv.k === 'drags') { const sec = r.sec || {}; for (let i = 0; i < 8; i++) { const an = i * Math.PI / 4, p = [Math.cos(an) * 0.75, Math.sin(an) * 0.75], [X, Y] = campScr(g, sr, p), [cx, cy] = campScr(g, sr, [0, 0]);
+    x.strokeStyle = sec[i] ? '#3fd0a0' : 'rgba(255,255,255,0.3)'; x.lineWidth = sr * 0.02; x.beginPath(); x.moveTo(cx, cy); x.lineTo(X, Y); x.stroke(); } }
+  if (mv.k === 'spoon') { const [X, Y] = campScr(g, sr, [0, 0]); x.fillStyle = `rgba(255,255,255,${0.15 + 0.1 * Math.sin(t * 5)})`; x.beginPath(); x.arc(X, Y, sr * 0.55, 0, 7); x.fill(); }
+  if (mv.k === 'pull') { const c = `rgba(120,240,200,${glow})`; x.strokeStyle = c; x.fillStyle = c; x.lineWidth = sr * 0.05;
+    x.beginPath(); x.moveTo(g.cx + sr * 0.62, g.cy); x.lineTo(g.cx - sr * 0.62, g.cy); x.stroke(); x.beginPath(); x.moveTo(g.cx - sr * 0.78, g.cy); x.lineTo(g.cx - sr * 0.6, g.cy - sr * 0.1); x.lineTo(g.cx - sr * 0.6, g.cy + sr * 0.1); x.fill(); }
+  x.restore();
+}
+function campToolDraw(x, g, sx, sy, k) {
+  const s = g.R / 150; x.save();
+  if (k === 'pitcher') { const tx = sx + 34 * s, ty = sy - 78 * s; x.strokeStyle = 'rgba(255,252,245,0.95)'; x.lineWidth = 9 * s; x.lineCap = 'round'; x.beginPath(); x.moveTo(tx, ty); x.quadraticCurveTo(sx + 4 * s, ty + 20 * s, sx, sy); x.stroke();
+    x.translate(tx, ty); x.rotate(0.15); x.scale(1.25, 1.25); x.globalAlpha = 0.85; const gr = x.createLinearGradient(8 * s, 0, 52 * s, 0); gr.addColorStop(0, '#f4f7f9'); gr.addColorStop(0.5, '#c9d1d6'); gr.addColorStop(1, '#9aa4ab'); x.fillStyle = gr;
+    x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(10 * s, 2 * s, 14 * s, 10 * s); x.lineTo(46 * s, 10 * s); x.lineTo(50 * s, 62 * s); x.quadraticCurveTo(32 * s, 68 * s, 12 * s, 62 * s); x.lineTo(14 * s, 18 * s); x.quadraticCurveTo(6 * s, 8 * s, 0, 0); x.fill(); }
+  else if (k === 'pick') { x.strokeStyle = '#d9dee3'; x.lineWidth = 4 * s; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + 50 * s, sy - 70 * s); x.stroke(); x.fillStyle = '#7a4a2a'; x.fillRect(sx + 40 * s, sy - 100 * s, 12 * s, 34 * s); }
+  else if (k === 'sauce') { x.fillStyle = '#4a2412'; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + 14 * s, sy - 26 * s); x.lineTo(sx + 40 * s, sy - 90 * s); x.lineTo(sx + 70 * s, sy - 78 * s); x.lineTo(sx + 26 * s, sy - 20 * s); x.fill(); }
+  else if (k === 'spoon') { x.fillStyle = '#d9dee3'; x.beginPath(); x.ellipse(sx, sy - 8 * s, 18 * s, 12 * s, 0, 0, 7); x.fill(); x.fillRect(sx + 10 * s, sy - 80 * s, 6 * s, 70 * s); }
+  x.fillStyle = 'rgba(42,163,146,0.9)'; x.beginPath(); x.arc(sx, sy, 4 * s + 2, 0, 7); x.fill(); x.restore();
+}
+// a stepped demo of an art: each move appears in turn (Watch, and the art intro)
+function campDemo(host, k, loop) {
+  if (!host) return; const d = CART[k], P = campPerfect(k), steps = d.moves.length + 1; let i = 0;
+  const show = () => { if (!host.isConnected) return clearInterval(iv); const m = d.moves.map((mv, j) => j < i ? P[j] : { c: 0, s: 0 });
+    host.innerHTML = `${campSvg(d.paint(m), true)}<span class="cpDemoT">${i === 0 ? '1. ' + d.how[0] : (i + 1) + '. ' + d.how[Math.min(i, d.how.length - 1)]}</span>`;
+    i++; if (i > steps) { i = 0; if (!loop) clearInterval(iv); } };
+  show(); const iv = window.__bcNoRaf ? null : setInterval(show, 1400);
+}
+
+// ---------- camp screens ----------
+const campFace = (f, cls) => `<img class="${cls || 'cpFace'}" src="${CAMP_IMG}${f}.jpg" alt="" loading="lazy">`;
+let campTab = 'camps';
+function campTabs(on) { return `<div class="tabs">${[['camps', 'Camps'], ['certs', 'Certificates'], ['photos', 'Camp photos'], ['cups', 'Latte cups']].map(([k, n]) => `<button class="tab${on === k ? ' on' : ''}" data-ctab="${k}">${n}</button>`).join('')}</div>`; }
+function campBindTabs() { document.querySelectorAll('[data-ctab]').forEach(b => b.onclick = () => { campTab = b.dataset.ctab; openCamps(); }); }
+function campStatus(c) {
+  const g = S.camps.grad[c.id], en = S.camps.enr[c.id];
+  if (g) return `<span class="cpBadge t${g}">${CAMP_TIERS[g]} graduate</span>`;
+  if (en) return `<span class="cpBadge">Enrolled · ${c.arts.filter(campPassed).length} of ${c.arts.length} arts passed</span>`;
+  if (!campOpen(c)) return `<span class="cpBadge off">${S.lvl < c.lv ? `Opens at level ${c.lv}` : `Opens after ${c.needGrad} camp certificates`}</span>`;
+  return `<span class="cpBadge buy">${c.fee.toLocaleString()} coins to enroll</span>`;
+}
+function openCamps() {
+  if (!featOn('camps')) { openHome(); return; }
+  if (!campsUnlocked()) return openCampsLocked();
+  if (campTab === 'certs') return openCampCerts();
+  if (campTab === 'photos') return openCampPhotos();
+  if (campTab === 'cups') return openCampCups();
+  openSheet(`<h2>Barista camps</h2>${campTabs('camps')}
+    <p class="note">Enroll to learn new latte arts from a coach. Pass each art's test (3 cups, 70% average) to graduate: Bronze 70%, Silver 85%, Gold 95%. Graduated arts join guest orders with bigger art tips.</p>
+    <div class="cpList">${CAMPS.map(c => `<button class="cpRow" data-camp="${c.id}" style="--cc:${c.col}">${campFace(c.face)}<span class="cpRowT"><b>${c.n}</b><small>Coach ${c.coach} · ${c.city}</small>
+      <span class="cpArts">${c.arts.map(k => campIcon(k, 'cpMini')).join('')}</span>${campStatus(c)}</span></button>`).join('')}</div>`, false);
+  campBindTabs();
+  document.querySelectorAll('[data-camp]').forEach(b => b.onclick = () => openCampPage(b.dataset.camp));
+}
+function openCampPage(id) {
+  const c = CAMP[id], en = S.camps.enr[id] || S.camps.grad[id], g = S.camps.grad[id], run = featInShift();
+  const rows = c.arts.map(k => { const d = CART[k], best = S.camps.best[k] || 0;
+    return `<div class="cpArt">${campIcon(k, 'cpIco')}<div class="cpArtT"><b>${d.n}</b><small>${d.diff} · ${best ? `best test ${best}%` : 'not tested yet'}${best >= 70 ? ' · passed' : ''}</small>
+      ${en ? `<div class="cpBtns"><button class="ghost" data-cw="${k}">Watch</button><button class="ghost" data-cd="${k}" ${run ? 'disabled' : ''}>Drill</button><button class="warm" data-ct="${k}" ${run ? 'disabled' : ''}>Test</button></div>` : ''}</div></div>`; }).join('');
+  openSheet(`<button class="ghost" id="cpBack">‹ All camps</button>
+    <div class="cpHero" style="--cc:${c.col}"><img src="${CAMP_IMG}${c.pic}.jpg" alt="${c.n} camp portrait" class="${g ? '' : 'cpLocked'}"><div><span class="k">BARISTA CAMP</span><h2>${c.n}</h2><p>Coach ${c.coach}, ${c.city}</p></div></div>
+    <div class="cpCoach">${campFace(c.face)}<p>“${c.hi}”</p></div>
+    ${en ? '' : campOpen(c) ? `<button class="big" id="cpEnroll" ${S.coins < c.fee || run ? 'disabled' : ''}>Enroll for ${c.fee.toLocaleString()} coins</button><p class="note">${run ? 'Enroll between shifts.' : S.coins < c.fee ? `You need ${(c.fee - S.coins).toLocaleString()} more coins.` : 'You can drill as often as you like. Tests are free.'}</p>` : `<p class="note">${S.lvl < c.lv ? `Opens at level ${c.lv}.` : `Opens after you earn ${c.needGrad} camp certificates.`}</p>`}
+    ${run && en ? '<p class="note">Drills and tests open between shifts.</p>' : ''}
+    <h3>${c.arts.length} arts to learn</h3><div class="cpArts2">${rows}</div>
+    <p class="note">${g ? `You graduated with ${CAMP_TIERS[g]}. Retake any test to raise it.` : `Graduate with Gold to get the gold-rim ${c.n} latte cup. Every graduate gets the camp portrait.`}</p>`, false);
+  $('cpBack').onclick = openCamps;
+  if ($('cpEnroll')) $('cpEnroll').onclick = () => campEnroll(id);
+  document.querySelectorAll('[data-cw]').forEach(b => b.onclick = () => openCampWatch(b.dataset.cw));
+  document.querySelectorAll('[data-cd]').forEach(b => b.onclick = () => campPour(b.dataset.cd, { camp: id, k: b.dataset.cd }));
+  document.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => campPour(b.dataset.ct, { camp: id, k: b.dataset.ct, test: true, scores: [] }));
+}
+function campEnroll(id) {
+  const c = CAMP[id]; if (!campsUnlocked() || S.camps.enr[id] || !campOpen(c) || S.coins < c.fee || featInShift()) return;
+  S.coins -= c.fee; S.camps.enr[id] = Date.now(); save(); if (SFX.play) SFX.play('register'); updateTop(); toast(`Enrolled in ${c.n}`, 'good'); if (typeof bcStatsSync === 'function') bcStatsSync();
+  openCampPage(id);
+}
+function openCampWatch(k) {
+  const d = CART[k], c = campArtCamp(k);
+  openSheet(`<button class="ghost" id="cpBack">‹ ${c.n}</button><div class="cpCoach">${campFace(c.face)}<p>Coach ${c.coach} pours the ${d.n.toLowerCase()} for you, one move at a time.</p></div>
+    <div class="cpDemo" id="cpDemo"></div><ol class="cpHow">${d.how.map(s => `<li>${s}</li>`).join('')}</ol>
+    <p class="note">While you pour, the cup is turned with its top to the right, like the classic arts. It turns upright when served.</p>
+    <button class="big" id="cpDrill">Drill it now</button>`, false);
+  campDemo($('cpDemo'), k, true);
+  $('cpBack').onclick = () => openCampPage(c.id); $('cpDrill').onclick = () => campPour(k, { camp: c.id, k });
+}
+// a drill or a test cup: the latte art box with no guest
+function campPour(k, ctx) {
+  if (featInShift()) { toast('Drills and tests open between shifts.'); return; }
+  if (!campsUnlocked()) { openCamps(); return; }
+  closeSheet(); openArt(null, null, k, true); art.campCtx = ctx; art.target = k; artStart();
+}
+function campTestDone(ctx) {
+  const k = ctx.k, avg = Math.round(ctx.scores.reduce((x, y) => x + y, 0) / ctx.scores.length * 100), prev = S.camps.best[k] || 0, c = CAMP[ctx.camp];
+  if (avg > prev) S.camps.best[k] = avg;
+  const passed = avg >= 70, allPassed = c.arts.every(campPassed), tier = allPassed ? campTierOf(Math.min(...c.arts.map(a => S.camps.best[a] || 0))) : 0;
+  const was = S.camps.grad[c.id] || 0, up = tier > was;
+  if (up) { S.camps.grad[c.id] = tier; S.camps.gradAt[c.id] = Date.now(); }
+  save(); if (typeof bcStatsSync === 'function') bcStatsSync();
+  if (up) { campGraduated(c, tier, was); return; }
+  openSheet(`<div class="cpRes"><span class="k">${CART[k].n.toUpperCase()} TEST</span><h2>${avg}% average</h2>
+    <p>${ctx.scores.map((s, i) => `Cup ${i + 1}: ${Math.round(s * 100)}%`).join(' · ')}</p>
+    <p class="note">${passed ? (avg > prev ? `Passed. ${prev ? `Your best was ${prev}%.` : ''}` : `Passed. Your best is still ${prev}%.`) : 'You need a 70% average to pass. Drill it and try again.'}${passed && !allPassed ? ` ${c.arts.filter(a => !campPassed(a)).map(a => CART[a].n).join(' and ')} still to pass.` : ''}</p>
+    <button class="big" id="cpBackCamp">Back to ${c.n}</button></div>`, true);
+  $('cpBackCamp').onclick = () => openCampPage(c.id);
+}
+function campGraduated(c, tier, was) {
+  if (SFX.play) SFX.play('fanfare');
+  openSheet(`<div class="cpGrad"><span class="k">${was ? 'CERTIFICATE UPGRADED' : 'GRADUATED'}</span>${campCert(c, tier)}
+    ${was ? '' : `<img class="cpGradPic" src="${CAMP_IMG}${c.pic}.jpg" alt="${c.n} camp portrait"><p><b>New camp photo</b> for your café.</p>`}
+    <div class="cpCupRow">${campCup(c, tier >= 3)}<p><b>${tier >= 3 ? `Gold-rim ${c.n} latte cup` : `${c.n} latte cup`}</b>${tier >= 3 ? '' : '<br><small>Graduate with Gold for the gold rim.</small>'}</p></div>
+    <p class="note">Guests can now order ${c.arts.map(a => CART[a].n.toLowerCase()).join(', ')}.</p>
+    <button class="big" id="cpGradOk">Back to camps</button></div>`, true);
+  $('cpGradOk').onclick = () => { campTab = 'camps'; openCamps(); };
+}
+function campCert(c, tier) {
+  const dt = new Date(S.camps.gradAt[c.id] || Date.now()).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  return `<div class="cpCert t${tier}" style="--cc:${c.col}"><div class="cpSeal">${CAMP_TIERS[tier][0]}</div><span class="k">BARISTA CITY · ${c.n.toUpperCase()}</span>
+    <h3>Certificate of ${CAMP_TIERS[tier]}</h3><p>This certifies that <b>${(S.brag && S.brag.name) || 'our barista'}</b> has completed ${c.n} and can pour ${c.arts.map(a => CART[a].n.toLowerCase()).join(', ')}.</p>
+    <div class="cpSign"><span>Coach ${c.coach}</span><small>${dt}</small></div></div>`;
+}
+function openCampCerts() {
+  const got = CAMPS.filter(c => S.camps.grad[c.id]);
+  openSheet(`<h2>Barista camps</h2>${campTabs('certs')}${got.length ? got.map(c => campCert(c, S.camps.grad[c.id])).join('') : '<p class="note">No camp certificates yet. Graduate from a camp to earn one.</p>'}`, false);
+  campBindTabs();
+}
+function openCampPhotos() {
+  openSheet(`<h2>Barista camps</h2>${campTabs('photos')}<p class="note">Each camp gives one portrait that no other camp gives.</p>
+    <div class="cpPhotos">${CAMPS.map(c => S.camps.grad[c.id] ? `<figure><img src="${CAMP_IMG}${c.pic}.jpg" alt="${c.n} camp portrait"><figcaption>${c.n}</figcaption></figure>` : `<figure class="cpLock"><span>?</span><figcaption>${c.n}</figcaption></figure>`).join('')}</div>`, false);
+  campBindTabs();
+}
+function campCup(c, gold) {
+  const id = 'cpg' + c.id;
+  return `<svg class="cpCup" viewBox="0 0 140 110" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff" stop-opacity=".45"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
+    <linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a5a10"/><stop offset=".3" stop-color="#ffe9a3"/><stop offset=".6" stop-color="#d49b22"/><stop offset="1" stop-color="#9a6612"/></linearGradient></defs>
+    <ellipse cx="70" cy="96" rx="62" ry="11" fill="#000" opacity=".3"/><ellipse cx="70" cy="90" rx="60" ry="12" fill="${c.col}"/><ellipse cx="70" cy="90" rx="60" ry="12" fill="url(#${id})"/>
+    <path d="M114 42 q22 -2 20 16 q-2 16 -26 14" stroke="${c.col}" stroke-width="7" fill="none"/><path d="M22 34 q4 52 48 54 q44 -2 48 -54z" fill="${c.col}"/><path d="M22 34 q4 52 48 54 q44 -2 48 -54z" fill="url(#${id})"/>
+    <ellipse cx="70" cy="34" rx="48" ry="12" fill="${gold ? `url(#${id}g)` : '#f4efe8'}"/><ellipse cx="70" cy="35" rx="43" ry="9.5" fill="#8a5530"/>
+    <g transform="translate(70 35) scale(.62 .2) translate(-42 -42)" fill="${CW}">${CART[c.arts[0]].paint(campPerfect(c.arts[0]))}</g>${gold ? `<path d="M30 60 q40 20 80 0" stroke="url(#${id}g)" stroke-width="2.5" fill="none"/>` : ''}</svg>`;
+}
+function openCampCups() {
+  openSheet(`<h2>Barista camps</h2>${campTabs('cups')}<p class="note">Each camp gives its own porcelain latte cup. Graduate with Gold for the gold rim. Serving in your cups comes with the café wall in the next update.</p>
+    <div class="cpCups">${CAMPS.map(c => { const t = S.camps.grad[c.id]; return `<figure class="${t ? '' : 'cpLock'}">${t ? campCup(c, t >= 3) : '<span>?</span>'}<figcaption>${c.n}${t >= 3 ? ' · gold rim' : ''}</figcaption></figure>`; }).join('')}</div>`, false);
+  campBindTabs();
+}
+// a small card on the café home
+function campHome() {
+  if (!featOn('camps') || !S.tutDone) return '';
+  const n = campGradCount(), enr = CAMPS.find(c => S.camps.enr[c.id] && !S.camps.grad[c.id]);
+  return `<button class="cpHome" id="cpHomeBtn">${campFace(enr ? enr.face : 'nena')}<span><b>Barista camps</b><small>${!campsUnlocked() ? 'For seasoned baristas: see what opens them' : enr ? `Studying at ${enr.n}: ${enr.arts.filter(campPassed).length} of ${enr.arts.length} arts passed` : n ? `${n} of ${CAMPS.length} camps graduated` : 'Learn 16 new latte arts from six coaches'}</small></span></button>`;
+}
+function campBindHome() { const b = $('cpHomeBtn'); if (b) b.onclick = () => { campTab = 'camps'; openCamps(); }; }
+// tips: graduated arts pay more when a guest ordered them
+function campTip(g, c, mul) {
+  if (!CAMP_READY) return 0; const d = c.drink, a = d && d.art; if (!a || !CART[a.pattern] || !featOn('camps')) return 0;
+  const ordered = g.spec.art === a.pattern, k = CART_TIP[CART[a.pattern].diff] || 1;
+  if (ordered) S.camps.served = (S.camps.served || 0) + 1;
+  if (a.score < 0.5) return 0;
+  const t = Math.round((ordered ? 3 : 1) * k * (1 + 3 * a.score) * mul); addGFloat(g.slot, 50, `+${t} ${CART[a.pattern].n.toLowerCase()} tip`, '#fbf4e6', 13); return t;
+}
+// what the CRM sees (only with Share gameplay stats on)
+function campSnap() { const c = S.camps; return c ? { unlocked: !!c.unlocked, enr: Object.keys(c.enr), grad: Object.assign({}, c.grad), best: Object.assign({}, c.best), served: c.served || 0, drills: c.drills || 0 } : null; }
+
+// ---------- Barista Journey: the Camps chapter (two stages, only with the early access) ----------
+Object.assign(JM, {
+  campEnr: n => [Object.keys(S.camps.enr).length, n], campUnl: () => [campsUnlocked() ? 1 : 0, 1],
+  campPass: n => [CART_IDS.filter(campPassed).length, n],
+  campGrad: (t, n) => [campGradCount(t), n],
+  campServed: n => [S.camps.served || 0, n]
+});
+if (featOn('camps')) {
+  const n0 = JN.length, lv0 = JN[n0 - 1].lv;
+  JN.push(
+    { n: n0 + 1, name: 'Camp student', lv: lv0 + 1, chest: 420, m: [[`c1u`, 'Unlock the barista camps', 80, 40, 'camps', 'campUnl'], [`c1a`, 'Enroll in a barista camp', 60, 40, 'camps', 'campEnr', 1], [`c1b`, 'Pass a camp art test', 90, 50, 'camps', 'campPass', 1], [`c1c`, 'Graduate from a camp', 110, 60, 'camps', 'campGrad', 1, 1]],
+      u: [{ k: 'rank', t: 'Camp graduate' }] },
+    { n: n0 + 2, name: 'Pour school', lv: lv0 + 3, chest: 500, m: [[`c2a`, 'Earn 3 camp certificates', 120, 60, 'camps', 'campGrad', 1, 3], [`c2b`, 'Earn a Gold camp certificate', 140, 70, 'camps', 'campGrad', 3, 1], [`c2c`, 'Serve 20 ordered camp arts', 120, 60, 'play', 'campServed', 20]],
+      u: [{ k: 'rank', t: 'Golden Pitcher Cup next' }] }
+  );
+  if (S.jn && S.jn.stage === n0 && S.jn.cleared.includes(n0)) { S.jn.stage = n0 + 1; JN[n0].m.forEach(m => { if (jnDone(jnMis(m))) S.jn.seen[m[0]] = 1; }); save(); }
+}
+CAMP_READY = true;
+document.querySelectorAll('[data-go="camps"]').forEach(b => { b.style.display = featOn('camps') ? '' : 'none'; });
+function campExpose() {                                           // test hooks (pause.js calls this after window.__bc exists)
+  try { Object.defineProperty(window.__bc || (window.__bc = {}), 'art', { get: () => art, configurable: true }); } catch (e) {}
+  Object.assign(window.__bc || (window.__bc = {}), { CAMPS, CART, campPourStart, campStep, campInput, campNext, campScore, campFinish, openCamps, openCampPage, campEnroll, campPour, campTestDone, campTip, campOrderArts, campCanPour, campPerfect, campSnap, campInit, campGate, campsUnlocked });
+}
 
 // ---------------- Sheets ----------------
 function openSheet(html, modal) {
@@ -2234,6 +3497,8 @@ function openHome() {
   const running = G.running && !G.practice && !G.tutorial;
   openSheet(`<div class="jnStreet">${JN_STREET}<span class="jnWho"><b>${S.lvl}</b>${rankName(S.lvl)}</span></div>
     ${S.tutDone ? jnBoard() : ''}
+    ${farmHome()}
+    ${campHome()}
     ${running ? '<button class="big" id="resumeBtn">Back to the bar</button>' : `<button class="big" id="openBtn">${S.tutDone ? 'Open the café' : 'Start the tutorial'}</button>`}
     <div class="res"><div><b>${S.coins}</b><span>coins</span></div><div><b>${S.rep.toFixed(1)}</b><span>café rating</span></div><div><b>${S.stats.served}</b><span>drinks served</span></div></div>
     <p class="note">${goalDone ? 'You did it: Master barista with a 5-star café. Keep going for Coffee legend.' : `Goal: reach Master barista (level ${GOAL_LEVEL}) with a café rating of 4.5+ stars.`}</p>
@@ -2242,7 +3507,7 @@ function openHome() {
     <div class="pair" style="margin-top:14px"><button class="big warm" id="recBtn">Recipe book</button><button class="big warm" id="shopBtn">Upgrades</button></div>`, false);
   if ($('openBtn')) $('openBtn').onclick = startShift;
   if ($('resumeBtn')) $('resumeBtn').onclick = closeSheet;
-  $('recBtn').onclick = openRecipes; $('shopBtn').onclick = openShop; bindModePicker(openHome); jnBind(openHome); jnDot();
+  $('recBtn').onclick = openRecipes; $('shopBtn').onclick = openShop; bindModePicker(openHome); jnBind(openHome); farmBindHome(openHome); campBindHome(); jnDot();
   if (!S.welcomed) welcome();
 }
 function welcome() {
@@ -2291,18 +3556,20 @@ function technique() {
   return `<div class="list">${T.map(([h, p]) => `<div class="card"><b>${h}</b><div class="sub" style="color:var(--cream2)">${p}</div></div>`).join('')}</div>`;
 }
 function gearGuide() {
-  return `<div class="list">${GEAR.filter(g => g.group !== 'Café').map(g => `<div class="card"><b>${g.name}</b><div class="sub">${g.tiers.map((t, i) => `${i <= tier(g.id) ? '✓' : '·'} <b style="font-size:14px">${t.name}</b>: ${t.text}`).join('<br>')}</div></div>`).join('')}</div>`;
+  return `<div class="list">${GEAR.filter(g => g.group !== 'Café').map(g => `<div class="card"><b>${g.name}</b><div class="sub">${g.tiers.map((t, i) => `${i <= tier(g.id) ? '✓' : '·'} <b style="font-size:14px">${t.name}</b>: ${tierText(g.id, i)}`).join('<br>')}</div></div>`).join('')}</div>`;
 }
 let shopTab = 'Espresso';
 function openShop() {
-  const groups = ['Espresso', 'Milk', 'Café'];
+  if (shopTab === 'Farm stall' && !featOn('farms')) shopTab = 'Espresso';
+  if (shopTab === 'Farm stall') { openStall(); return; }
+  const groups = ['Espresso', 'Milk', 'Café'].concat(featOn('farms') ? ['Farm stall'] : []);
   openSheet(`<h2>Upgrades</h2><p class="note">You have <b style="color:var(--gold)">${S.coins}</b> coins.</p>
     <div class="tabs">${groups.map(g => `<button data-sg="${g}" class="${g === shopTab ? 'on' : ''}">${g}</button>`).join('')}</div>
     <div class="list">${GEAR.filter(g => g.group === shopTab).map(g => { const t = tier(g.id), cur = g.tiers[t], nx = g.tiers[t + 1];
-      const L = GA_LOOK[g.id], show = nx ? t + 1 : t;
+      const L = gaL(g.id), show = nx ? t + 1 : t;
       return `<div class="card gaCard"><button class="gaThumb" data-look="${g.id}" aria-label="See ${L[show][0]} big">${gaPic(g.id, show)}<span class="gaZoom">${nx ? 'Next' : 'Yours'} · tap to see</span></button>
         <div class="gaInfo"><b>${g.name}</b>${nx ? `<button class="buy" data-buy="${g.id}" ${S.coins < nx.cost ? 'disabled' : ''}>${nx.cost} coins</button>` : '<span class="pill">Maxed</span>'}
-        <div class="sub">Now: <b style="color:var(--cream)">${L[t][0]}</b> · ${cur.name}${cur.text ? '. ' + cur.text : ''}${nx ? `<br>Next: <b style="color:var(--cream)">${L[t + 1][0]}</b> · ${nx.name}. ${nx.text}` : ''}</div></div></div>`; }).join('')}</div>`, false);
+        <div class="sub">Now: <b style="color:var(--cream)">${L[t][0]}</b> · ${cur.name}${tierText(g.id, t) ? '. ' + tierText(g.id, t) : ''}${nx ? `<br>Next: <b style="color:var(--cream)">${L[t + 1][0]}</b> · ${nx.name}. ${tierText(g.id, t + 1)}` : ''}</div></div></div>`; }).join('')}</div>`, false);
   document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => openGearLook(b.dataset.look));
   document.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { shopTab = b.dataset.sg; openShop(); });
   document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
@@ -2313,12 +3580,12 @@ function openShop() {
 }
 // one piece of gear, big: the next look (or yours when maxed), what it does and what you gain
 function openGearLook(id, show) {
-  const g = GEAR_BY[id], t = tier(id), n = g.tiers.length, k = show == null ? Math.min(t + 1, n - 1) : show, T = g.tiers[k], L = GA_LOOK[id];
+  const g = GEAR_BY[id], t = tier(id), n = g.tiers.length, k = show == null ? Math.min(t + 1, n - 1) : show, T = g.tiers[k], L = gaL(id);
   const own = k <= t, canBuy = k === t + 1 && S.coins >= T.cost;
   openSheet(`<div class="gaBig">${gaPic(id, k, true)}</div>
     <h2>${L[k][0]}</h2><p class="note">${g.name} · ${T.name} · look ${k + 1} of ${n}</p>
     <div class="gaTags">${T.cost ? `<span class="gaCost">${T.cost} coins</span>` : '<span class="gaCost start">Starter</span>'}${L[k][1].map(x => `<span class="gaTag">${x}</span>`).join('')}</div>
-    <p>${T.text}</p>
+    <p>${tierText(id, k)}</p>
     ${k > 0 ? `<p class="note">Before this: ${L[k - 1][0]} (${L[k - 1][1].join(', ')})</p>` : ''}
     <p class="note">${own ? (k === t ? 'You have this one.' : 'You already have a better one.') : k === t + 1 ? (canBuy ? 'You can buy this now.' : `You need ${T.cost - S.coins} more coins.`) : 'Buy the looks before it first.'}</p>
     <div class="gaDots">${g.tiers.map((_, j) => `<button data-gl="${j}" class="${j === k ? 'on' : ''}${j <= t ? ' own' : ''}" aria-label="Look ${j + 1}">${j + 1}</button>`).join('')}</div>
@@ -2331,15 +3598,17 @@ let resetArmed = false;
 function openSettings() {
   const st = S.settings;
   openSheet(`<h2>Settings</h2><h3>Difficulty</h3>${modePicker()}
+    ${machNew() && tier('machine') === 3 ? `<h3>Smart group screens</h3><div class="setrow wide"><span>Show each shot's weight and time, and the cup on the tray</span><input type="checkbox" id="smartOn" ${S.settings.smartScreen !== false ? 'checked' : ''} style="width:26px;height:26px"></div><p class="note">On your Brevora Tre. Easy and Barista always show them. On Pro you can turn them off to keep it a pure skill test.</p>` : ''}
     <h3>Sound</h3>
     <div class="setrow"><span>Music</span><input type="range" id="vMusic" min="0" max="1" step="0.05" value="${st.music}"></div>
     <div class="setrow"><span>Café sounds</span><input type="range" id="vAmb" min="0" max="1" step="0.05" value="${st.amb}"></div>
     <div class="setrow"><span>Machines</span><input type="range" id="vSfx" min="0" max="1" step="0.05" value="${st.sfx}"></div>
     <h3>Learn</h3><button class="big warm" id="tutBtn">Replay the tutorial</button>
     <h3>Game stats</h3><div class="setrow wide"><span>Share gameplay stats with the developer</span><input type="checkbox" id="shareStats" ${S.settings.shareStats === true ? 'checked' : ''} style="width:26px;height:26px"></div>
-    <p class="note">Sends your level, coins, drinks, scores, latte art, shift results, device and approximate location so the game can be tuned. Turning it off also deletes what was sent. <a href="#" id="shareWhat">What's sent</a></p>
+    <p class="note">Sends your level, coins, drinks, scores, latte art, shift results, farm partners, beans, calibration and certificates, device and approximate location so the game can be tuned. Turning it off also deletes what was sent. <a href="#" id="shareWhat">What's sent</a></p>
     <h3>Reminders</h3><div class="setrow wide"><span>Remind me after a day away</span><input type="checkbox" id="remindOn" ${S.settings.remind === true ? 'checked' : ''} style="width:26px;height:26px"></div>
     <p class="note">${pushOk() ? 'One friendly notification about your next mission or reward when you haven\u2019t played for a day. Never at night, at most one per time away.' : pushIos() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on.' : 'This browser can\u2019t show game reminders.'}</p>
+    ${featSettingsHtml()}
     <h3>Progress</h3><p class="note">Move your progress to another copy of Barista City, like Dev and Beta, or another phone.</p>
     <div class="pair"><button class="big warm" id="expBtn">Export progress</button><button class="big warm" id="impBtn">Import progress</button></div>
     <div id="saveBox"></div>
@@ -2347,14 +3616,15 @@ function openSettings() {
   $('remindOn').onchange = async e => { if (e.target.checked) { const ok = await pushOn(); e.target.checked = ok; if (ok) toast('Reminders are on.', 'good'); } else { await pushOff(); toast('Reminders are off.'); } };
   $('shareStats').onchange = e => { bcSetShare(e.target.checked); toast(e.target.checked ? 'Thanks! Your stats will help tune the game.' : 'Stats sharing is off. What was sent is being deleted.'); };
   $('shareWhat').onclick = e => { e.preventDefault(); bcStatsNotice(openSettings); };
-  $('expBtn').onclick = saveExportUI; $('impBtn').onclick = saveImportUI;
+  $('expBtn').onclick = saveExportUI; $('impBtn').onclick = saveImportUI; featSettingsBind();
+  if ($('smartOn')) $('smartOn').onchange = e => { S.settings.smartScreen = e.target.checked; save(); if ($('dyn')) liveScene(); toast(e.target.checked ? 'Smart screens on.' : mode() === 'pro' ? 'Smart screens off. Trust your eyes.' : 'Smart screens off for Pro. Easy and Barista still show them.'); };
   bindModePicker(openSettings);
   const vol = (id, k) => $(id).oninput = e => { st[k] = +e.target.value; SFX.setVol(k, st[k]); save(); };
   vol('vMusic', 'music'); vol('vAmb', 'amb'); vol('vSfx', 'sfx');
   $('tutBtn').onclick = () => { if (G.running && !G.practice && !G.tutorial) { toast('Finish the shift first'); return; } closeSheet(); SFX.init(); startAudio(); startTutorial(); };
   $('resetBtn').onclick = () => {
     if (!resetArmed) { resetArmed = true; $('resetBtn').textContent = 'Tap again to erase everything'; setTimeout(() => resetArmed = false, 3000); return; }
-    S = fresh(); jnInit(); save(); resetArmed = false; G.running = false; G.tutorial = false; G.guests = []; resetWorld(); renderAll(); openHome();
+    S = fresh(); jnInit(); farmInit(); campInit(); save(); resetArmed = false; G.running = false; G.tutorial = false; G.guests = []; resetWorld(); renderAll(); openHome();
   };
 }
 
@@ -2380,7 +3650,7 @@ $('menuBtn').onclick = () => { $('drawer').hidden = false; };
 $('drawerBg').onclick = () => { $('drawer').hidden = true; };
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
   $('drawer').hidden = true;
-  ({ home: openHome, journey: () => openJourney(), recipes: openRecipes, shop: openShop, quests: openQuests, settings: openSettings })[b.dataset.go]();
+  ({ home: openHome, journey: () => openJourney(), farms: () => openPantry(), camps: () => { campTab = 'camps'; openCamps(); }, recipes: openRecipes, shop: openShop, quests: openQuests, settings: openSettings })[b.dataset.go]();
 });
 $('sheetClose').onclick = () => closeSheet();
 $('soundBtn').onclick = () => { S.settings.muted = !S.settings.muted; SFX.mute(S.settings.muted); save(); updateTop(); };
@@ -2491,6 +3761,9 @@ function updatePauseBtn() { const b = $('pauseBtn'); if (b) b.hidden = !G.runnin
 })();
 if (restoreShift()) { closeSheet(); renderAll(); showPaused(true); }
 Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift, showPaused, endShiftEarly, jnCheck, jnClaim, jnOpenChest, jnCatchup, jnInit, openJourney, openStage, jnBoard, JN, jnCur, jnClaimable });
+Object.assign(window.__bc, { MACH, mach, smartScreens, pmGroupScreen });
+Object.assign(window.__bc, { bcSnap, featOn, featSet, featNudge, featNudgeDue, featNudgeSheet, featClaimUI, featCelebrate, featRefresh, openShop, openSettings, openHome, openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });
+campExpose();
 
 // =====================================================================
 // Latte art. The phone is the cup (tilt it, knock it on the table),
@@ -2519,7 +3792,9 @@ function artHold(k) {
   return { tilt, axisOk: other < 10 || tilt >= other - 3, side };
 }
 function artSet() { const st = S.settings.art = Object.assign({ b0: 0, g0: 0, tilt: 1, knock: 2, offset: 44, ask: 'ask', motion: true }, S.settings.art || {}); delete st.cam; return st; }
-function artPatOk(k) { return LATTE_ART[k] && (LATTE_ART[k].lvl <= S.lvl || (art && art.practice)); }
+function artPatOk(k) { return LATTE_ART[k] && (LATTE_ART[k].camp ? campCanPour(k) : (LATTE_ART[k].lvl <= S.lvl || (art && art.practice))); }
+const artPats = () => ART_PATS.concat(CAMP_READY ? CART_IDS.filter(campCanPour) : []);
+const artSteps = k => CAMP_READY && CART[k] ? CART[k].how : ART_STEPS[k];
 
 // ---------- sensors ----------
 const artSensor = { tx: 0, ty: 0, rg: 0, rb: 0, has: false, beta: null, gamma: null, lastA: null, knocks: 0, lastKnock: 0, on: false };
@@ -2563,18 +3838,18 @@ function openArt(p, c, need, practice) {
 }
 function artIntro() {
   const a = art, el = $('artBox'), who = a.o ? a.o.name : 'This guest';
-  const pats = ART_PATS.map(k => `<button class="artPat${a.target === k ? ' on' : ''}" data-pat="${k}" ${artPatOk(k) ? '' : 'disabled'}>${artIcon(k)}<span>${LATTE_ART[k].name}${artPatOk(k) ? '' : ` · lvl ${LATTE_ART[k].lvl}`}</span></button>`).join('');
+  const pats = artPats().map(k => `<button class="artPat${a.target === k ? ' on' : ''}" data-pat="${k}" ${artPatOk(k) ? '' : 'disabled'}>${CART[k] ? campIcon(k) : artIcon(k)}<span>${LATTE_ART[k].name}${artPatOk(k) ? '' : ` · lvl ${LATTE_ART[k].lvl}`}</span></button>`).join('');
   el.innerHTML = `<div class="artCard">
     <h2>${a.practice ? 'Practice latte art' : a.need ? `${who} asked for a ${LATTE_ART[a.need].name.toLowerCase()}` : 'Latte art is optional'}</h2>
     <p>${a.practice ? 'No guest is waiting. Try the controls as often as you like.' : a.need ? 'Pour it to serve this order.' : 'Pour a good one for an extra tip.'}</p>
     ${a.need ? '' : `<div class="artPats">${pats}</div>`}
-    <canvas id="artDemo" width="220" height="220"></canvas>
-    <ol class="artHow">${ART_STEPS[a.target].map(s => `<li>${s}</li>`).join('')}</ol>
+    ${CART[a.target] ? '<div class="cpDemo" id="artDemoC"></div>' : '<canvas id="artDemo" width="220" height="220"></canvas>'}
+    <ol class="artHow">${artSteps(a.target).map(s => `<li>${s}</li>`).join('')}</ol>
     <p class="artTiltTip">On a phone, tilt is part of it: tip the phone toward the pitcher (right side down) while you pour, then bring it back to level as you drag left. Computers skip this.</p>
     <button class="big" id="artGo">Start pouring</button>
     <button class="ghost wide" id="artSkip">${a.practice ? 'Close' : a.need ? 'Pour without art' : 'Just pour'}</button>
     <button class="ghost wide" id="artCalBtn">Controls</button></div>`;
-  artDemo($('artDemo'), a.target);
+  if (CART[a.target]) campDemo($('artDemoC'), a.target, true); else artDemo($('artDemo'), a.target);
   if (!(typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function')) artSensorsOn();
   el.querySelectorAll('[data-pat]').forEach(b => b.onclick = () => { a.target = b.dataset.pat; artSet().last = a.target; save(); artIntro(); });
   $('artGo').onclick = async () => { await artAskMotion(); artStart(); };
@@ -2587,6 +3862,7 @@ function artIcon(k) {
   return `<svg viewBox="0 0 ${N} ${N}" class="artIco"><circle cx="${N / 2}" cy="${N / 2}" r="${N / 2}" fill="#6b3d20"/><g fill="#fbf4e6">${s}</g></svg>`;
 }
 function artStart() {
+  if (CART[art.target]) { campPourStart(); return; }               // a camp art: its own moves (camps.js)
   const a = art, el = $('artBox'), N = ART_N; a.high = false; a.sensor = artSensor.has; a.oErr = 0; a.oT = 0; a.wrongWay = false; a.el = null; a.final = null; a.reveal = null; a.stepShown = null;
   Object.assign(a, { ph: 'base', phT: 0, fill: 0, base: 0, baseRel: null, hold: 0, hits: 0, beat: 0, beatT: -0.8, beatDown: 0, beatHit: false, leaves: 0, laneT: 0, flipX: null, dirX: 0, pullStart: null, pullRes: null, pullTries: 0, holdAt: null, tilt0: null, prevDown: false, idle: 0, tiltGood: 0, tiltT: 0, tiltPeak: 0, tiltNow: null });
   a.stage = 'pour'; a.knocks = 0;
@@ -3041,7 +4317,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.3';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.6';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -3059,6 +4335,10 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.6', 'December 29, 2026', ['Early access update: barista camps. Seasoned Barista and Pro players with an invite can enroll in six camps, each with its own coach, and learn 16 new latte arts, from the swan and the crown to the 8-layer tulip, the bear, the unicorn and 3D foam art.', 'Watch the coach, practise in drills and pass a three-cup test to graduate Bronze, Silver or Gold. Each camp gives a certificate, a camp-only portrait and a latte cup.', 'Guests order the arts you graduate in and tip more for them.', 'Camps open once you play on Barista or Pro and have strong gear or a strong record. The camps screen shows what is left.', 'Without an invite your game stays exactly as it was.']],
+  ['Beta 1.5', 'December 29, 2026', ['Early access update: players with an invite also get faster espresso machines (steaming from 7 s down to 4 s and shots from 9.5 s down to 6 s across the tiers), steadier foam, milk temperature and shots on better machines, and smart drip-tray screens on the Brevora Tre that show the cup and each shot\u2019s weight and time. Pro players can turn the screens off in Settings.', 'Without an invite your game stays exactly as it was.']],
+  ['Beta 1.4.1', 'December 29, 2026', ['In your first week, a small note tells you when an invite-only update is waiting. Tap See what\u2019s new to read what it adds and leave your email for an invite. It shows a few times at most and never during a shift.']],
+  ['Beta 1.4', 'December 29, 2026', ['Early access: new features now come first to players who accept an email invite. Leave your email in Settings > Early access to get invites. Open the invite on the phone you play on and tap Get the update.', 'If you skip an invite, your game keeps working exactly as before.']],
   ['Beta 1.3', 'December 29, 2026', ['Barista journey: a guided path of 13 stages with missions you can always see. Finish missions to collect coin rewards and open stage chests, and see what each stage unlocks before you reach it. Open the map from the home screen or the menu.', 'Older saves start at the stage that fits their level and get a catch-up chest.', 'End shift: pause any time and end the shift early. You keep what you earned, but an early end gets no S bonus or clean-shift credit.', 'A new home screen outside the café, with your next missions, Daily quests and the Open button.', 'Calm café music outside the café, and new sounds for missions, rewards and chests.', 'Optional reminders: after your first mission reward the game can ask to send you one reminder after a day away. Turn it off anytime in Settings.']],
   ['Beta 1.2.1', 'December 28, 2026', ['The game link now opens the download page first for new players. Installed apps, download links and players with progress go straight to the game.']],
   ['Beta 1.2', 'December 28, 2026', ['Premium gear: every upgrade on your bar is redrawn in steel, chrome, gold, walnut and copper. Higher upgrades shine, and the top ones sparkle.', 'Upgrades: each card shows the gear. Tap it to see it big, with its brand, cost and what it boosts.', 'Latte art follows the classic patterns: a solid heart, a stacked tulip and a fern-like rosetta. You pour with the cup turned, and it turns upright with the handle on the right when served.', 'Your pitcher on the latte art screen changes as you upgrade it.', 'Brag card: a new MY BAR row shows your machine, grinder and pitcher.', 'Fixed: importing progress could be lost while the game reloaded.']],
@@ -3088,7 +4368,7 @@ function openAbout(tab) {
       <li>Tap <b>Add to Home screen</b>, then <b>Install</b>.</li><li>Open <b>Barista City</b> from your home screen. It plays full screen and works offline.</li></ol>
     <p class="note">Share it with a friend: <a href="${BC_GET}" target="_blank" rel="noopener">${BC_GET.replace(/^https?:\/\//, '')}</a></p>
     <h3>Changelog</h3>${BC_CHANGES.map(([v, d, l]) => `<div class="bcLog"><b>${v}</b> <span class="note">${d}</span><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}
-    <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; turning it off deletes them. If you turn on reminders, a push address for your device, your time zone and a short note of your next mission are kept so the game can send one reminder after a day away; turning reminders off deletes them. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
+    <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; turning it off deletes them. If you turn on reminders, a push address for your device, your time zone and a short note of your next mission are kept so the game can send one reminder after a day away; turning reminders off deletes them. If you accept an early access invite, the invite's email, a random ID for this device, the device type and the time are kept so the new feature turns on for that device; ask to remove them any time. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
     <p class="note bcVer">Version ${BC_VER_FULL()}</p>`;
   if (t === 'rate') body = `
     <p>How is Barista City so far? It takes under a minute.</p>
@@ -3393,9 +4673,25 @@ function bcPid(make) {
   }
   return id;
 }
+// Farm partners, beans, calibration and certificates for the developer's CRM (only sent with Share gameplay stats on).
+function bcFarmSnap() {
+  const f = S.farm; if (!f) return null;
+  try {
+    const partners = {}; for (const id in f.partners) partners[id] = { name: FARM[id] ? FARM[id].name : id, trust: farmTrust(id), pts: f.partners[id].pts || 0 };
+    const beans = {};
+    const touch = id => beans[id] || (beans[id] = { name: BEAN[id] ? BEAN[id].name : id, grams: 0, bags: 0 });
+    f.bags.forEach(x => { if (x.g > 0) { const b = touch(x.b); b.grams += x.g; b.bags++; const fr = freshOf(x); if (fr && fr.t && !b.fresh) b.fresh = fr.t; if (x.cal && x.cal.best != null) b.calNow = x.cal.best; } });
+    for (const id in f.rec) { const r = f.rec[id], b = touch(id); b.cups = r.cups || 0; b.good = r.good || 0; b.avg = r.last && r.last.length ? Math.round(r.last.reduce((a, c) => a + c, 0) / r.last.length * 100) / 100 : null; b.calBest = r.calBest || 0; b.cal95 = r.cal95 || 0; }
+    for (const id in f.certs) { const b = touch(id); b.certs = Object.assign({}, f.certs[id]); }
+    for (const id in (f.recipe || {})) { const b = touch(id); b.recipe = f.recipe[id]; }
+    return { partners, beans, active: f.active || null, letters: Object.assign({}, f.letters), mastery: farmMastery(), certs: farmCertCount(1) };
+  } catch (e) { return null; }
+}
 function bcSnap() {
   const st = S.stats, ab = st.artBest || {};
-  return { jn: S.jn ? { stage: S.jn.stage, cleared: S.jn.cleared.length, claimed: Object.values(S.jn.claimed).filter(v => v === 1).length } : null, lvl: S.lvl, xp: S.xp, coins: S.coins, rep: Math.round(S.rep * 100) / 100, mode: S.settings.mode, gear: S.gear, tutDone: !!S.tutDone,
+  let jc = null; try { jc = S.jn ? jnCur() : null; } catch (e) {}
+  return { jn: S.jn ? { stage: S.jn.stage, cleared: S.jn.cleared.length, claimed: Object.values(S.jn.claimed).filter(v => v === 1).length, total: JN.length, name: jc ? jc.name : null } : null,
+    feat: Object.keys(BC_FEATS).filter(featOn), farm: bcFarmSnap(), camps: campSnap(), lvl: S.lvl, xp: S.xp, coins: S.coins, rep: Math.round(S.rep * 100) / 100, mode: S.settings.mode, gear: S.gear, tutDone: !!S.tutDone,
     quests: (S.quests || []).map(q => ({ kind: q.kind, need: q.need, prog: q.prog })),
     stats: { served: st.served, five: st.five, shifts: st.shifts, walkouts: st.walkouts, bestShift: st.bestShift, bestArt: st.bestArt, bestStreak: st.bestStreak || 0, bestCombo: st.bestCombo || 0,
       perfectShots: st.perfectShots || 0, quests: st.quests || 0, cleanShifts: st.cleanShifts || 0, playSec: Math.round(st.playSec || 0), drinks: st.drinks || {}, est: st.est || null,
@@ -3462,7 +4758,7 @@ function bcStatsShift(R, grade, avg, secs) {
 function bcStatsNotice(after) {
   openSheet(`<h2>Help improve Barista City</h2>
     <p>Can the game send your play stats to the developer? He uses them to see how players do and to tune the game.</p>
-    <p class="note">It sends your level, coins, drinks served, star ratings, shift results, latte art scores, game settings, the name on your Brag card if you set one, your device type, language, and your approximate city and country from your connection. No email, contacts or photos. You can turn this off anytime in Settings, and that also deletes what was sent.</p>
+    <p class="note">It sends your level, coins, drinks served, star ratings, shift results, latte art scores, farm partners, beans, calibration scores, recipes and certificates, game settings, the name on your Brag card if you set one, your device type, language, and your approximate city and country from your connection. No email, contacts or photos. You can turn this off anytime in Settings, and that also deletes what was sent.</p>
     <div class="pair"><button class="big" id="shareYes">Share my stats</button><button class="big warm" id="shareNo">No thanks</button></div>`, false);
   const done = v => { bcSetShare(v); closeSheet(); if (after) after(); };
   $('shareYes').onclick = () => done(true); $('shareNo').onclick = () => done(false);
@@ -3541,4 +4837,8 @@ function pushOffer(after) {
   $('pushNo').onclick = () => { SFX.play('pop'); S.settings.remind = false; save(); close(); };
   return true;
 }
+
+// Early access: hide what this device hasn't unlocked, open an invite link, check grants (features.js).
+document.querySelectorAll('[data-go="farms"]').forEach(b => { b.style.display = featOn('farms') ? '' : 'none'; });
+featStart();
 }

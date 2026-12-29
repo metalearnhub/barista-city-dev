@@ -84,9 +84,9 @@ function featCelebrate(id) {
   try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
   openSheet(`<div class="ftCard ftWin"><div class="ftBurst" aria-hidden="true">${'<i></i>'.repeat(14)}</div><span class="ftK">UNLOCKED ON THIS DEVICE</span><h2>${f.name}</h2>${featPts(id)}
     <p class="note">You're one of the first players to get it. Tell the developer what you think in About &gt; Rate it.</p>
-    <button class="big" id="ftGo">Meet the farms</button><button class="big warm" id="ftHome" style="margin-top:8px">Back to the café</button></div>`, true);
+    <button class="big" id="ftGo">${id === 'camps' ? 'See the camps' : 'Meet the farms'}</button><button class="big warm" id="ftHome" style="margin-top:8px">Back to the café</button></div>`, true);
   try { SFX.play('ding'); } catch (e) {}
-  $('ftGo').onclick = () => { closeSheet(); if (id === 'farms' && typeof openFarms === 'function') openFarms(); else openHome(); };
+  $('ftGo').onclick = () => { closeSheet(); if (id === 'farms' && typeof openFarms === 'function') openFarms(); else if (id === 'camps' && typeof openCamps === 'function') openCamps(); else openHome(); };
   $('ftHome').onclick = () => { closeSheet(); openHome(); };
 }
 // On open and when coming back: ask the server which features this device holds.
