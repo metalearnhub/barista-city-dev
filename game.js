@@ -3665,7 +3665,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.3';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.4';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -3683,6 +3683,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.4', 'December 29, 2026', ['Early access: new features now come first to players who accept an email invite. Leave your email in Settings > Early access to get invites. Open the invite on the phone you play on and tap Get the update.', 'If you skip an invite, your game keeps working exactly as before.']],
   ['Beta 1.3', 'December 29, 2026', ['Barista journey: a guided path of 13 stages with missions you can always see. Finish missions to collect coin rewards and open stage chests, and see what each stage unlocks before you reach it. Open the map from the home screen or the menu.', 'Older saves start at the stage that fits their level and get a catch-up chest.', 'End shift: pause any time and end the shift early. You keep what you earned, but an early end gets no S bonus or clean-shift credit.', 'A new home screen outside the café, with your next missions, Daily quests and the Open button.', 'Calm café music outside the café, and new sounds for missions, rewards and chests.', 'Optional reminders: after your first mission reward the game can ask to send you one reminder after a day away. Turn it off anytime in Settings.']],
   ['Beta 1.2.1', 'December 28, 2026', ['The game link now opens the download page first for new players. Installed apps, download links and players with progress go straight to the game.']],
   ['Beta 1.2', 'December 28, 2026', ['Premium gear: every upgrade on your bar is redrawn in steel, chrome, gold, walnut and copper. Higher upgrades shine, and the top ones sparkle.', 'Upgrades: each card shows the gear. Tap it to see it big, with its brand, cost and what it boosts.', 'Latte art follows the classic patterns: a solid heart, a stacked tulip and a fern-like rosetta. You pour with the cup turned, and it turns upright with the handle on the right when served.', 'Your pitcher on the latte art screen changes as you upgrade it.', 'Brag card: a new MY BAR row shows your machine, grinder and pitcher.', 'Fixed: importing progress could be lost while the game reloaded.']],
