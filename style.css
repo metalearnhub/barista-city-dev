@@ -528,7 +528,7 @@ body.devBuild::after{content:"DEV";position:fixed;left:6px;bottom:6px;z-index:99
 .cpRow .cpFace{width:58px;height:58px}.cpRowT{display:flex;flex-direction:column;gap:3px;min-width:0}.cpRowT small{opacity:.8}
 .cpArts{display:flex;gap:4px;flex-wrap:wrap}.cpMini{width:30px;height:30px;display:inline-block}
 .cpBadge{display:inline-block;align-self:flex-start;font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;background:rgba(255,255,255,.12)}
-.cpBadge.buy{background:#2aa392;color:#fff}.cpBadge.off{opacity:.7}.cpBadge.t1{background:#b0703c;color:#fff}.cpBadge.t2{background:#a9b1b9;color:#222}.cpBadge.t3{background:#e0a526;color:#2a1a08}
+.cpBadge.buy{background:#2aa392;color:#fff;min-height:0;padding:2px 10px;border-radius:99px;font-size:13px}.cpBadge.off{opacity:.7}.cpBadge.t1{background:#b0703c;color:#fff}.cpBadge.t2{background:#a9b1b9;color:#222}.cpBadge.t3{background:#e0a526;color:#2a1a08}
 .cpHero{display:flex;gap:12px;align-items:center;margin:10px 0;border-radius:18px;padding:10px;background:linear-gradient(160deg,var(--cc),rgba(0,0,0,.35))}
 .cpHero img{width:110px;height:110px;border-radius:14px;object-fit:cover;flex:none}.cpHero img.cpLocked{filter:grayscale(1) brightness(.55)}
 .cpHero .k{font-size:12px;font-weight:800;opacity:.85}.cpHero h2{margin:2px 0}.cpHero p{margin:0}
