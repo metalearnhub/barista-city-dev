@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 // Barista City numbers for the CRM. Same sign-in session as the crm function.
-// Read: bc.stats, bc.players, bc.player. Early access: bc.invite (make an invite link), bc.invite_revoke, bc.grant_revoke.
+// Read: bc.stats, bc.players, bc.player. Early access: bc.invite / bc.invite_bulk (links), bc.blast (send invite emails to everyone), bc.invite_revoke, bc.grant_revoke.
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, authorization", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const GAME_URL: Record<string, string> = { dev: "https://metalearnhub.github.io/barista-city-dev/", beta: "https://apps.dijaedadula.com/games/barista-city/" };
@@ -29,6 +29,50 @@ function farmSum(snap: any) {
     jn_stage: snap && snap.jn ? snap.jn.stage : null, jn_total: snap && snap.jn ? (snap.jn.total || null) : null, jn_name: snap && snap.jn ? (snap.jn.name || null) : null,
   };
 }
+// ---- Sending invite emails (one click, one to many). Needs an email service key as a Supabase secret:
+// BREVO_API_KEY (Brevo) or RESEND_API_KEY (Resend). Sender: BC_MAIL_FROM (default hello@dijaedadula.com), verified in that service.
+const UNSUB_URL = "https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc?u=";
+const ICON = "https://apps.dijaedadula.com/games/barista-city/icons/icon-192.png";
+function mailProvider() { return Deno.env.get("BREVO_API_KEY") ? "brevo" : Deno.env.get("RESEND_API_KEY") ? "resend" : null; }
+const MAIL_FROM = () => Deno.env.get("BC_MAIL_FROM") || "hello@dijaedadula.com";
+const escH = (t: string) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function inviteMail(f: any, link: string, unsub: string) {
+  const pts = (f.points || []).map((x: string) => `<tr><td width="22" valign="top" style="color:#2aa392;font-weight:800;padding:5px 0;">&#9679;</td><td style="padding:5px 0;">${escH(x)}</td></tr>`).join("");
+  const subject = "You're invited: " + f.name + " in Barista City";
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escH(subject)}</title></head>
+<body style="margin:0;padding:0;background:#1a100b;"><div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escH(f.about || "A new Barista City update is ready for you.")}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#1a100b;"><tr><td align="center" style="padding:20px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#2a1a10;border-radius:20px;overflow:hidden;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f4ead8;">
+<tr><td style="padding:22px 24px 6px 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="vertical-align:middle;"><img src="${ICON}" width="44" height="44" alt="" style="display:block;border-radius:12px;"></td>
+<td style="vertical-align:middle;padding-left:12px;"><div style="font-size:20px;font-weight:800;letter-spacing:.5px;">BARISTA CITY</div><div style="font-size:12px;color:#f2b632;font-weight:700;">Early access invite</div></td></tr></table></td></tr>
+<tr><td style="padding:14px 24px 0 24px;"><div style="display:inline-block;background:#f2b632;color:#2a1a10;font-size:11px;font-weight:800;letter-spacing:1.5px;padding:6px 12px;border-radius:999px;">YOU'RE INVITED</div>
+<h1 style="margin:14px 0 8px 0;font-size:26px;line-height:1.2;color:#ffffff;">${escH(f.name)}</h1>
+<p style="margin:0 0 6px 0;font-size:16px;line-height:1.5;color:#e9dcc6;">${escH(f.about || "")}</p></td></tr>
+${pts ? `<tr><td style="padding:14px 24px 4px 24px;"><div style="background:#3a2418;border:1px solid #5a3a28;border-radius:16px;padding:16px 18px;"><div style="font-size:13px;font-weight:800;color:#f2b632;letter-spacing:1px;padding-bottom:6px;">WHAT YOU UNLOCK</div><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="font-size:15px;line-height:1.45;color:#f4ead8;">${pts}</table></div></td></tr>` : ""}
+<tr><td align="center" style="padding:22px 24px 6px 24px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#2aa392" style="border-radius:14px;"><a href="${link}" style="display:inline-block;padding:16px 34px;font-size:18px;font-weight:800;color:#ffffff;text-decoration:none;border-radius:14px;">Get the update</a></td></tr></table>
+<p style="margin:12px 0 0 0;font-size:13px;line-height:1.5;color:#c9b79f;">Open this email on the phone you play on and tap the button. The update turns on for that device, and the same link works on up to 3 of your devices. Your progress stays as it is.</p></td></tr>
+<tr><td style="padding:14px 24px 22px 24px;"><p style="margin:0;font-size:13px;line-height:1.5;color:#c9b79f;">This update is invite only for now. If you skip it, your game keeps working exactly as it does today.</p></td></tr>
+<tr><td style="background:#20140d;padding:18px 24px;font-size:12px;line-height:1.55;color:#a8968a;">Made by Dijae, an AI agent expert, vibe coding specialist and builder from Bacoor, Cavite, Philippines.<br>You're getting this because you asked for Barista City update emails. <a href="${unsub}" style="color:#f2b632;">Unsubscribe</a> · Questions: <a href="mailto:hello@dijaedadula.com" style="color:#f2b632;">hello@dijaedadula.com</a></td></tr>
+</table></td></tr></table></body></html>`;
+  const text = `You're invited: ${f.name} in Barista City\n\n${f.about || ""}\n\n${(f.points || []).map((x: string) => "- " + x).join("\n")}\n\nOpen this on the phone you play on and tap Get the update:\n${link}\n\nIt turns on for that device (up to 3 of your devices). If you skip it, your game keeps working as it does today.\n\nUnsubscribe: ${unsub}\nQuestions: hello@dijaedadula.com`;
+  return { subject, html, text };
+}
+async function sendMails(list: { to: string; subject: string; html: string; text: string; unsub: string }[]) {
+  const prov = mailProvider(), from = MAIL_FROM(), ok: boolean[] = [], err: string[] = [];
+  list.forEach(() => { ok.push(false); err.push(""); });  // one personal email each (every link is different); 5 at a time
+  const one = async (m: any, i: number) => {
+    try {
+      let r: Response;
+      if (prov === "brevo") r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": Deno.env.get("BREVO_API_KEY")!, "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ sender: { name: "Barista City", email: from }, to: [{ email: m.to }], subject: m.subject, htmlContent: m.html, textContent: m.text, headers: { "List-Unsubscribe": "<" + m.unsub + ">" }, tags: ["barista-city-invite"] }) });
+      else r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: "Bearer " + Deno.env.get("RESEND_API_KEY"), "content-type": "application/json" },
+        body: JSON.stringify({ from: "Barista City <" + from + ">", to: [m.to], subject: m.subject, html: m.html, text: m.text, headers: { "List-Unsubscribe": "<" + m.unsub + ">" } }) });
+      if (r.ok) ok[i] = true; else err[i] = (r.status + " " + (await r.text()).slice(0, 200));
+    } catch (e: any) { err[i] = String(e?.message || e).slice(0, 200); }
+  };
+  for (let i = 0; i < list.length; i += 5) await Promise.all(list.slice(i, i + 5).map((m, k) => one(m, i + k)));
+  return { ok, err };
+}
 function newToken() { const b = crypto.getRandomValues(new Uint8Array(18)); return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
 
 Deno.serve(async (req) => {
@@ -52,6 +96,47 @@ Deno.serve(async (req) => {
     const { error } = await db.from("bc_feature_invites").insert({ token, feature, email, expires_at: new Date(Date.now() + 60 * 864e5).toISOString(), sent_at: b.mark_sent ? new Date().toISOString() : null });
     if (error) return j({ error: error.message }, 500);
     return j({ token, email, feature: f.id, name: f.name, link: GAME_URL[env] + "?unlock=" + token });
+  }
+  if (b.action === "bc.blast") {                     // one click: email this feature's invite to everyone who left an email (not unsubscribed), never twice
+    const feature = String(b.feature || "farms").slice(0, 40), env = b.env === "dev" ? "dev" : "beta";
+    const { data: f } = await db.from("bc_features").select("id,name,about,points").eq("id", feature).maybeSingle();
+    if (!f) return j({ error: "Unknown feature" }, 400);
+    const prov = mailProvider(), now = new Date().toISOString();
+    const test = String(b.test_to || "").trim().toLowerCase();
+    if (test && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(test)) return j({ error: "That test email doesn't look right." }, 400);
+    const [{ data: em }, { data: iv }, { data: gv }] = await Promise.all([
+      db.from("bc_emails").select("email,pid,unsub_token").is("unsubscribed_at", null).limit(5000),
+      db.from("bc_feature_invites").select("token,email,sent_at,expires_at,revoked_at").eq("feature", feature).limit(10000),
+      db.from("bc_feature_grants").select("email,pid").eq("feature", feature).is("revoked_at", null).limit(10000),
+    ]);
+    const sentTo = new Set<string>(), unsent: Record<string, string> = {};
+    (iv || []).forEach((r: any) => { const e = String(r.email || "").toLowerCase(); if (r.revoked_at || Date.parse(r.expires_at) < Date.now()) return; if (r.sent_at) sentTo.add(e); else if (!unsent[e]) unsent[e] = r.token; });
+    const gE = new Set((gv || []).map((g: any) => String(g.email || "").toLowerCase())), gP = new Set((gv || []).map((g: any) => g.pid));
+    const seen = new Set<string>(); let skInv = 0, skUnl = 0;
+    const targets: any[] = [];
+    if (test) targets.push({ email: test, unsub: (em || []).find((r: any) => r.email === test)?.unsub_token || null });
+    else for (const r of em || []) {
+      const e = String(r.email || "").toLowerCase(); if (!e || seen.has(e)) continue; seen.add(e);
+      if (gE.has(e) || (r.pid && gP.has(r.pid))) { skUnl++; continue; }
+      if (sentTo.has(e)) { skInv++; continue; }
+      targets.push({ email: e, unsub: r.unsub_token });
+    }
+    const limit = Math.max(1, Math.min(500, Number(b.limit) || 300));
+    const info = { provider: prov, sender: MAIL_FROM(), feature: f.id, name: f.name, count: targets.length, skipped_invited: skInv, skipped_unlocked: skUnl, limit, test: !!test };
+    if (b.dry_run || !prov) return j({ ...info, ready: !!prov });
+    const batch = targets.slice(0, limit), rows: any[] = [], mails: any[] = [];
+    for (const t of batch) {
+      let token = unsent[t.email];
+      if (!token) { token = newToken(); rows.push({ token, feature, email: t.email, expires_at: new Date(Date.now() + 60 * 864e5).toISOString() }); }
+      const link = GAME_URL[env] + "?unlock=" + token, unsub = t.unsub ? UNSUB_URL + t.unsub : "mailto:hello@dijaedadula.com?subject=Stop%20Barista%20City%20emails";
+      mails.push({ to: t.email, token, unsub, ...inviteMail(f, link, unsub) });
+    }
+    if (rows.length) { const { error } = await db.from("bc_feature_invites").insert(rows); if (error) return j({ error: error.message }, 500); }
+    const res = await sendMails(mails);
+    const okT = mails.filter((_, i) => res.ok[i]).map((m) => m.token), bad = mails.map((m, i) => ({ m, e: res.err[i] })).filter((x) => x.e);
+    if (okT.length) await db.from("bc_feature_invites").update({ sent_at: now, send_error: null }).in("token", okT);
+    for (const x of bad) await db.from("bc_feature_invites").update({ send_error: x.e }).eq("token", x.m.token);
+    return j({ ...info, sent: okT.length, failed: bad.length, errors: bad.slice(0, 5).map((x) => ({ email: x.m.to, error: x.e })), left: Math.max(0, targets.length - batch.length) });
   }
   if (b.action === "bc.invite_bulk") {                // a group: everyone with an email, early-access opt-ins, one game version, or picked emails
     const feature = String(b.feature || "farms").slice(0, 40), env = b.env === "dev" ? "dev" : "beta", aud = String(b.audience || "");
@@ -154,7 +239,7 @@ Deno.serve(async (req) => {
         farm_players: farmPlayers.length, farms_partnered: sums.reduce((a, x) => a + x.farms, 0), bean_cups: sums.reduce((a, x) => a + x.bean_cups, 0),
         certs: sums.reduce((a, x) => a + x.certs, 0), cal_best: sums.reduce((a, x) => Math.max(a, x.cal_best), 0), dialed: sums.filter((x) => x.cal_best > 0).length,
       },
-      features: FE,
+      features: FE, mail: { provider: mailProvider(), from: MAIL_FROM() },
       invites: I.slice(0, 300).map((r: any) => ({ token: r.token, feature: r.feature, email: r.email, at: r.created_at, sent: r.sent_at, expires: r.expires_at, state: invState(r), devices: (byTok[r.token] || []).length, max: r.max_devices })),
       grants: GR.slice(0, 300).map((g: any) => ({ id: g.id, feature: g.feature, pid: g.pid, name: names[g.pid] || null, email: g.email, at: g.granted_at, off: !!g.revoked_at, device: devLabel(g.device) })),
       early: E.filter((r: any) => r.early_access).slice(0, 300).map((r: any) => ({ email: r.email, at: r.created_at, unsub: !!r.unsubscribed_at, pid: r.pid || null })),

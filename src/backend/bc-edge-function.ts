@@ -39,9 +39,18 @@ function newToken() {
   return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+const mask = (e: string) => { const [u, d] = String(e || "").split("@"); return u && d ? u[0] + "***@" + d : ""; };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, PID = /^[a-z0-9-]{16,40}$/;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  if (req.method === "GET") {                                        // one-click unsubscribe from the link in our emails: ?u=<unsub_token>
+    const u = new URL(req.url).searchParams.get("u") || "";
+    const txt = (t: string, st = 200) => new Response(t, { status: st, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (!UUID.test(u)) return txt("This unsubscribe link isn't complete. Write to hello@dijaedadula.com and we'll take you off the list.", 400);
+    const { data } = await db.from("bc_emails").update({ unsubscribed_at: new Date().toISOString(), early_access: false }).eq("unsub_token", u).select("email");
+    return txt(data && data.length ? "Done. " + mask(data[0].email) + " won't get Barista City emails any more. Your game keeps working as before." : "We couldn't find that address. Write to hello@dijaedadula.com and we'll take you off the list.");
+  }
   if (req.method !== "POST") return json(req, { error: "POST only" }, 405);
   let b: any; try { b = await req.json(); } catch { return json(req, { error: "bad json" }, 400); }
   const GAME = GAMES[req.headers.get("origin") || ""] || GAMES["https://apps.dijaedadula.com"];
@@ -109,9 +118,23 @@ Deno.serve(async (req) => {
       const row: any = { email, source: clip(b.source, 30), version: clip(b.version, 30), consent_text: clip(b.consent_text, 300), ip, unsubscribed_at: null };
       if (b.early === true) row.early_access = true;                       // also wants invites to try new features first
       const epid = clip(b.pid, 40); if (epid && /^[a-z0-9-]{16,40}$/.test(epid)) row.pid = epid;
+      const etok = clip(b.token, 64); if (etok && /^[A-Za-z0-9_-]{10,64}$/.test(etok)) row.dl_token = etok;   // download page: ties the email to that download link
       const { error } = await db.from("bc_emails").upsert(row, { onConflict: "email" });
       if (error) throw error;
-      return json(req, { status: "ok" });
+      return json(req, { status: "ok", masked: mask(email) });
+    }
+    if (b.action === "email_status" || b.action === "early") {       // does this device already have an email on file? / one-tap early access with it
+      const pid = clip(b.pid, 40) || ""; if (!PID.test(pid)) return json(req, { has: false });
+      const { data: rows } = await db.from("bc_emails").select("id,email,early_access").eq("pid", pid).is("unsubscribed_at", null).order("created_at", { ascending: false }).limit(1);
+      let r: any = rows && rows[0];
+      const tok = clip(b.token, 64) || "";
+      if (!r && /^[A-Za-z0-9_-]{10,64}$/.test(tok)) {                  // email left on the download page: find it by that download link, then tie it to this device
+        const { data: t2 } = await db.from("bc_emails").select("id,email,early_access").eq("dl_token", tok).is("unsubscribed_at", null).limit(1);
+        r = t2 && t2[0]; if (r) await db.from("bc_emails").update({ pid }).eq("id", r.id).is("pid", null);
+      }
+      if (!r) return json(req, { has: false });
+      if (b.action === "early" && !r.early_access) await db.from("bc_emails").update({ early_access: true }).eq("id", r.id);
+      return json(req, { has: true, masked: mask(r.email), early: b.action === "early" ? true : !!r.early_access });
     }
     if (b.action === "features" || b.action === "invite" || b.action === "claim") {     // early access: a feature turns on only for devices that claimed an emailed invite
       const pid = clip(b.pid, 40) || "";

@@ -91,6 +91,17 @@ try {
 // First open on this device (for the "update waiting" notice in a player's first 7 days). Devices from before this build start counting now.
 const BC_FIRSTK = 'barista-city-first', BC_NUDGEK = 'barista-city-ftnudge', BC_ASKEDK = 'barista-city-early-asked';
 try { if (!localStorage.getItem(BC_FIRSTK)) localStorage.setItem(BC_FIRSTK, String(Date.now())); } catch (e) {}
+// Email on file for this device (set here, by the download page, or found on the server by device id / download link), so we never ask twice.
+const BC_EMAILK = 'barista-city-email';
+const bcMask = e => { const [u, d] = String(e || '').split('@'); return u && d ? u[0] + '***@' + d : ''; };
+function bcEmailFile() { try { const o = JSON.parse(localStorage.getItem(BC_EMAILK) || 'null'); return o && o.m ? o : null; } catch (e) { return null; } }
+function bcEmailKeep(masked, early) { try { const o = bcEmailFile() || {}; localStorage.setItem(BC_EMAILK, JSON.stringify({ m: masked || o.m, early: !!(early || o.early) })); } catch (e) {} }
+function bcDlToken() { try { return localStorage.getItem('barista-city-dltoken') || null; } catch (e) { return null; } }
+function bcEmailCheck() {                                   // once per open, only while we don't know yet
+  if (bcEmailFile() || !window.fetch) return;
+  const tok = bcDlToken(), pid = bcPid(!!tok); if (!pid) return;
+  bcSend({ action: 'email_status', pid, token: tok }).then(j => { if (j && j.has) { bcEmailKeep(j.masked, j.early); if (j.early) { try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} } } }).catch(() => {});
+}
 function featOn(id) { return BC_FEAT_ALL || !!BC_FEAT[id]; }
 function featSet(list) {
   const nx = {}; (list || []).forEach(id => { if (BC_FEATS[id]) nx[id] = 1; });
@@ -204,13 +215,19 @@ function featStart() {
   else if (t) setTimeout(() => featClaimUI(t), 900);
   if (BC_FEAT_ALL) setTimeout(() => toast('Dev: every early-access feature is on (?feat=off to stop)'), 1200);
   setTimeout(featRefresh, 2500);
+  setTimeout(bcEmailCheck, 3500);
   if (!m && !t) setTimeout(featNudge, /[?&]nudge=1/.test(location.search) ? 1500 : 6000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) featRefresh(); });
 }
 // Settings: what this device has unlocked, and the opt-in for invite emails.
 function featSettingsHtml() {
-  const on = Object.keys(BC_FEATS).filter(featOn);
-  return `<h3>Early access</h3><p class="note">${on.length ? 'Unlocked on this device: ' + on.map(id => BC_FEATS[id].name).join(', ') + '.' : 'New features come to players who accept an email invite first. Leave your email to get invites.'}</p>
+  const on = Object.keys(BC_FEATS).filter(featOn), f = bcEmailFile();
+  const head = `<h3>Early access</h3><p class="note">${on.length ? 'Unlocked on this device: ' + on.map(id => BC_FEATS[id].name).join(', ') + '. ' : ''}`;
+  if (f && f.early) return head + `You're on the early access list. Invites go to ${f.m}.</p>`;
+  if (f) return head + `New features come to players who accept an email invite first. We have your email (${f.m}), so there's nothing to type.</p>
+    <label class="bcCheck"><input type="checkbox" id="ftEmailOk"> Yes, email me invites to try new Barista City features before everyone else.</label>
+    <button class="big warm" id="ftJoin">Get early access invites</button><p class="note" id="ftJoinMsg"></p>`;
+  return head + `${on.length ? '' : 'New features come to players who accept an email invite first. Leave your email to get invites.'}</p>
     <input id="ftEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" style="width:100%;box-sizing:border-box">
     <label class="bcCheck"><input type="checkbox" id="ftEmailOk"> Yes, email me invites to try new Barista City features before everyone else.</label>
     <button class="big warm" id="ftJoin">Get early access invites</button><p class="note" id="ftJoinMsg"></p>`;
@@ -218,10 +235,13 @@ function featSettingsHtml() {
 function featSettingsBind() {
   const b = $('ftJoin'); if (!b) return;
   b.onclick = async () => {
-    const em = $('ftEmail').value.trim(), tx = $('ftJoinMsg');
+    const em = $('ftEmail') ? $('ftEmail').value.trim() : '', tx = $('ftJoinMsg');
     if (!$('ftEmailOk').checked) { tx.textContent = 'Tick the box so we know you want the invites.'; return; }
     tx.textContent = 'Sending…';
-    try { await bcSend({ action: 'email', email: em, agree: true, early: true, pid: bcPid(true), source: 'early-access', consent_text: 'Yes, email me invites to try new Barista City features before everyone else.' }); try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} const nz = document.getElementById('ftNudge'); if (nz) nz.remove(); tx.textContent = "You're on the early access list. The invite comes by email; open its link on this phone."; }
+    try {
+      if (!$('ftEmail')) { const j = await bcSend({ action: 'early', pid: bcPid(true), token: bcDlToken() }); if (!j || !j.has) { try { localStorage.removeItem(BC_EMAILK); } catch (e) {} tx.textContent = "We couldn't find your email. Open Settings again to type it."; return; } bcEmailKeep(j.masked, true); }
+      else { const j = await bcSend({ action: 'email', email: em, agree: true, early: true, pid: bcPid(true), token: bcDlToken(), source: 'early-access', consent_text: 'Yes, email me invites to try new Barista City features before everyone else.' }); bcEmailKeep((j && j.masked) || bcMask(em.toLowerCase()), true); }
+      try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} const nz = document.getElementById('ftNudge'); if (nz) nz.remove(); tx.textContent = "You're on the early access list. The invite comes by email; open its link on this phone."; }
     catch (e) { tx.textContent = e.message; }
   };
 }
@@ -3762,7 +3782,7 @@ function updatePauseBtn() { const b = $('pauseBtn'); if (b) b.hidden = !G.runnin
 if (restoreShift()) { closeSheet(); renderAll(); showPaused(true); }
 Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift, showPaused, endShiftEarly, jnCheck, jnClaim, jnOpenChest, jnCatchup, jnInit, openJourney, openStage, jnBoard, JN, jnCur, jnClaimable });
 Object.assign(window.__bc, { MACH, mach, smartScreens, pmGroupScreen });
-Object.assign(window.__bc, { bcSnap, featOn, featSet, featNudge, featNudgeDue, featNudgeSheet, featClaimUI, featCelebrate, featRefresh, openShop, openSettings, openHome, openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });
+Object.assign(window.__bc, { bcSnap, featOn, featSet, featNudge, featNudgeDue, featNudgeSheet, bcEmailFile, bcEmailCheck, featClaimUI, featCelebrate, featRefresh, openShop, openSettings, openHome, openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });
 campExpose();
 
 // =====================================================================
@@ -4381,7 +4401,11 @@ function openAbout(tab) {
     <h3>What are you playing on?</h3>${bcPick('device', [['phone', 'Phone'], ['tablet', 'Tablet'], ['computer', 'Computer']])}
     <h3>Anything to tell the developer?</h3><textarea id="bcMsg" rows="4" maxlength="2000" placeholder="Ideas, bugs, drinks you want…"></textarea>
     <button class="big" id="bcSendRate">Send</button><p class="note" id="bcRateTxt"></p>`;
-  if (t === 'news') body = `
+  const onFile = bcEmailFile();
+  if (t === 'news' && onFile) body = `
+    <p>You're on the update list. We email ${onFile.m} when a new version is out, so there's nothing to type.</p>
+    <p class="note">To stop the emails or change your address, write to hello@dijaedadula.com, or use Unsubscribe in any of our emails.</p>`;
+  else if (t === 'news') body = `
     <p>Get an email when a new version of Barista City is out. This is separate from everything else, and you can stop it any time.</p>
     <input id="bcEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
     <label class="bcCheck"><input type="checkbox" id="bcEmailOk"> Yes, email me about new Barista City versions.</label>
@@ -4403,12 +4427,12 @@ function openAbout(tab) {
       catch (e) { tx.textContent = e.message; $('bcSendRate').disabled = false; }
     };
   }
-  if (t === 'news') {
+  if (t === 'news' && $('bcSendEmail')) {
     $('bcSendEmail').onclick = async () => {
       const em = $('bcEmail').value.trim(), tx = $('bcEmailTxt');
       if (!$('bcEmailOk').checked) { tx.textContent = 'Tick the box so we know you want the emails.'; return; }
       $('bcSendEmail').disabled = true; tx.textContent = 'Saving…';
-      try { await bcSend({ action: 'email', email: em, agree: true, source: 'game', consent_text: 'Yes, email me about new Barista City versions.' }); tx.textContent = "You're on the list. We'll email you when a new version is out."; }
+      try { const j = await bcSend({ action: 'email', email: em, agree: true, pid: bcPid(true), token: bcDlToken(), source: 'game', consent_text: 'Yes, email me about new Barista City versions.' }); bcEmailKeep((j && j.masked) || bcMask(em.toLowerCase()), false); tx.textContent = "You're on the list. We'll email you when a new version is out."; }
       catch (e) { tx.textContent = e.message; $('bcSendEmail').disabled = false; }
     };
   }

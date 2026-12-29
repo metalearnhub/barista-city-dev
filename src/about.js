@@ -63,7 +63,11 @@ function openAbout(tab) {
     <h3>What are you playing on?</h3>${bcPick('device', [['phone', 'Phone'], ['tablet', 'Tablet'], ['computer', 'Computer']])}
     <h3>Anything to tell the developer?</h3><textarea id="bcMsg" rows="4" maxlength="2000" placeholder="Ideas, bugs, drinks you want…"></textarea>
     <button class="big" id="bcSendRate">Send</button><p class="note" id="bcRateTxt"></p>`;
-  if (t === 'news') body = `
+  const onFile = bcEmailFile();
+  if (t === 'news' && onFile) body = `
+    <p>You're on the update list. We email ${onFile.m} when a new version is out, so there's nothing to type.</p>
+    <p class="note">To stop the emails or change your address, write to hello@dijaedadula.com, or use Unsubscribe in any of our emails.</p>`;
+  else if (t === 'news') body = `
     <p>Get an email when a new version of Barista City is out. This is separate from everything else, and you can stop it any time.</p>
     <input id="bcEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
     <label class="bcCheck"><input type="checkbox" id="bcEmailOk"> Yes, email me about new Barista City versions.</label>
@@ -85,12 +89,12 @@ function openAbout(tab) {
       catch (e) { tx.textContent = e.message; $('bcSendRate').disabled = false; }
     };
   }
-  if (t === 'news') {
+  if (t === 'news' && $('bcSendEmail')) {
     $('bcSendEmail').onclick = async () => {
       const em = $('bcEmail').value.trim(), tx = $('bcEmailTxt');
       if (!$('bcEmailOk').checked) { tx.textContent = 'Tick the box so we know you want the emails.'; return; }
       $('bcSendEmail').disabled = true; tx.textContent = 'Saving…';
-      try { await bcSend({ action: 'email', email: em, agree: true, source: 'game', consent_text: 'Yes, email me about new Barista City versions.' }); tx.textContent = "You're on the list. We'll email you when a new version is out."; }
+      try { const j = await bcSend({ action: 'email', email: em, agree: true, pid: bcPid(true), token: bcDlToken(), source: 'game', consent_text: 'Yes, email me about new Barista City versions.' }); bcEmailKeep((j && j.masked) || bcMask(em.toLowerCase()), false); tx.textContent = "You're on the list. We'll email you when a new version is out."; }
       catch (e) { tx.textContent = e.message; $('bcSendEmail').disabled = false; }
     };
   }
