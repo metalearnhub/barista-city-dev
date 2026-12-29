@@ -1846,23 +1846,25 @@ function openFoamChoice(go) {
 
 // ---------------- Hints: what to drag where ----------------
 function waitingOrders() { return G.guests.filter(g => g.state === 'waiting').sort((a, b) => (a.id === G.focusId ? -1 : 0) - (b.id === G.focusId ? -1 : 0) || a.bornAt - b.bornAt); }
+// The milk spec for the hint bar: amount, foam and temperature this order needs
+function milkHint(s) { const F = FOAMS[s.foam]; return `${s.milk} ml, ${F.name.toLowerCase()} ${F.range.join('–')}%, ${s.temp.join('–')} °C`; }
 function milkSteps(g, c, why = '') {
-  const s = g.spec;
+  const s = g.spec, mh = milkHint(s), fn = FOAMS[s.foam].name.toLowerCase();
   const ready = W.pits.find(p => p.milk && p.milk.steamed && !p.job && G.t - p.milk.at < [20, 26, 40][tier('thermo')]);
-  if (ready) return c ? { text: `Pour the steamed milk: drag the pitcher onto ${g.name}'s cup`, from: 'pit:' + ready.id, to: 'cup:' + c.id } : null;
+  if (ready) return c ? { text: `Pour the steamed milk (${fn}): drag the pitcher onto ${g.name}'s cup`, from: 'pit:' + ready.id, to: 'cup:' + c.id } : null;
   const steaming = W.pits.find(p => p.job && p.job.k === 'steam');
   if (steaming) return { wait: true, text: 'The milk is steaming…' };
   const stale = W.pits.find(p => p.milk && p.milk.steamed && !p.job);
   if (stale) return { text: 'That milk waited too long and separated. Pour it out in the knock box.', from: 'pit:' + stale.id, to: 'knock' };
   const onWand = W.pits.find(p => p.loc.k === 'wand' && p.milk && !p.milk.steamed);
-  if (onWand) return { text: `Tap the steam wand to steam the milk to 60 °C${why}`, from: 'wand:' + onWand.loc.i };
+  if (onWand) return { text: autoMachines() ? `Tap the steam wand: ${mh}${why}` : `Tap the steam wand and pick ${fn} ${FOAMS[s.foam].range.join('–')}%: ${s.milk} ml, ${s.temp.join('–')} °C${why}`, from: 'wand:' + onWand.loc.i };
   const wrong = W.pits.find(p => p.milk && !p.milk.steamed && p.milk.type !== s.milkType && !W.pits.some(q => q !== p && !q.milk));
   if (wrong) return { text: 'That pitcher has the wrong milk. Pour it out.', from: 'pit:' + wrong.id, to: 'knock' };
   const filled = W.pits.find(p => p.milk && !p.milk.steamed && p.milk.type === s.milkType);
   const freeWand = wandXs().findIndex((x, i) => !pitAt('wand', i));
-  if (filled && freeWand >= 0) return { text: `Hang the pitcher on the steam wand${why}`, from: 'pit:' + filled.id, to: 'wand:' + freeWand };
+  if (filled && freeWand >= 0) return { text: `Hang the pitcher on the steam wand${why} · ${mh}`, from: 'pit:' + filled.id, to: 'wand:' + freeWand };
   const empty = W.pits.find(p => !p.milk && !p.job);
-  if (empty) return { text: `Fill a pitcher with ${MILKS[s.milkType].name.toLowerCase()}${why}`, from: 'milk:' + s.milkType, to: 'pit:' + empty.id };
+  if (empty) return { text: `Fill a pitcher with ${MILKS[s.milkType].name.toLowerCase()}${why} · ${mh}`, from: 'milk:' + s.milkType, to: 'pit:' + empty.id };
   return { wait: true, text: 'Waiting for a free pitcher…' };
 }
 function shotSteps(g, c) {
@@ -3683,7 +3685,7 @@ openHome();
 requestAnimationFrame(frame);
 
 // Test hooks (used by automated checks)
-window.__bc = { tapAt, setDrawer: k => { drawer = k; liveScene(); }, get picked() { return picked; }, get S() { return S; }, G, W, evaluate, specFor, spawnGuest, startShift, startTutorial, startPractice, tick, addXp, nextHint, dropOn, tapIt, dropTargets, nearestTarget, keyPos, serveCup, planFor, endShift, openMachine, machineAct, doHint };
+window.__bc = { tapAt, setDrawer: k => { drawer = k; liveScene(); }, get picked() { return picked; }, get S() { return S; }, G, W, evaluate, specFor, spawnGuest, startShift, startTutorial, startPractice, tick, addXp, nextHint, dropOn, tapIt, dropTargets, nearestTarget, keyPos, serveCup, planFor, endShift, openMachine, machineAct, doHint, milkSteps, milkHint };
 
 // ---------------- Pause, and keep the shift when the app is closed ----------------
 const SHIFT_KEY = 'barista-city-shift-v1';
@@ -4337,7 +4339,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.6';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.6.1';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -4355,6 +4357,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.6.1', 'December 29, 2026', ['If you already gave us your email, on the download page or in the game, the game stops asking for it. About > Updates and Settings > Early access show the address on file instead, and early access is one tap.']],
   ['Beta 1.6', 'December 29, 2026', ['Early access update: barista camps. Seasoned Barista and Pro players with an invite can enroll in six camps, each with its own coach, and learn 16 new latte arts, from the swan and the crown to the 8-layer tulip, the bear, the unicorn and 3D foam art.', 'Watch the coach, practise in drills and pass a three-cup test to graduate Bronze, Silver or Gold. Each camp gives a certificate, a camp-only portrait and a latte cup.', 'Guests order the arts you graduate in and tip more for them.', 'Camps open once you play on Barista or Pro and have strong gear or a strong record. The camps screen shows what is left.', 'Without an invite your game stays exactly as it was.']],
   ['Beta 1.5', 'December 29, 2026', ['Early access update: players with an invite also get faster espresso machines (steaming from 7 s down to 4 s and shots from 9.5 s down to 6 s across the tiers), steadier foam, milk temperature and shots on better machines, and smart drip-tray screens on the Brevora Tre that show the cup and each shot\u2019s weight and time. Pro players can turn the screens off in Settings.', 'Without an invite your game stays exactly as it was.']],
   ['Beta 1.4.1', 'December 29, 2026', ['In your first week, a small note tells you when an invite-only update is waiting. Tap See what\u2019s new to read what it adds and leave your email for an invite. It shows a few times at most and never during a shift.']],

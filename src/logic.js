@@ -299,23 +299,25 @@ function openFoamChoice(go) {
 
 // ---------------- Hints: what to drag where ----------------
 function waitingOrders() { return G.guests.filter(g => g.state === 'waiting').sort((a, b) => (a.id === G.focusId ? -1 : 0) - (b.id === G.focusId ? -1 : 0) || a.bornAt - b.bornAt); }
+// The milk spec for the hint bar: amount, foam and temperature this order needs
+function milkHint(s) { const F = FOAMS[s.foam]; return `${s.milk} ml, ${F.name.toLowerCase()} ${F.range.join('–')}%, ${s.temp.join('–')} °C`; }
 function milkSteps(g, c, why = '') {
-  const s = g.spec;
+  const s = g.spec, mh = milkHint(s), fn = FOAMS[s.foam].name.toLowerCase();
   const ready = W.pits.find(p => p.milk && p.milk.steamed && !p.job && G.t - p.milk.at < [20, 26, 40][tier('thermo')]);
-  if (ready) return c ? { text: `Pour the steamed milk: drag the pitcher onto ${g.name}'s cup`, from: 'pit:' + ready.id, to: 'cup:' + c.id } : null;
+  if (ready) return c ? { text: `Pour the steamed milk (${fn}): drag the pitcher onto ${g.name}'s cup`, from: 'pit:' + ready.id, to: 'cup:' + c.id } : null;
   const steaming = W.pits.find(p => p.job && p.job.k === 'steam');
   if (steaming) return { wait: true, text: 'The milk is steaming…' };
   const stale = W.pits.find(p => p.milk && p.milk.steamed && !p.job);
   if (stale) return { text: 'That milk waited too long and separated. Pour it out in the knock box.', from: 'pit:' + stale.id, to: 'knock' };
   const onWand = W.pits.find(p => p.loc.k === 'wand' && p.milk && !p.milk.steamed);
-  if (onWand) return { text: `Tap the steam wand to steam the milk to 60 °C${why}`, from: 'wand:' + onWand.loc.i };
+  if (onWand) return { text: autoMachines() ? `Tap the steam wand: ${mh}${why}` : `Tap the steam wand and pick ${fn} ${FOAMS[s.foam].range.join('–')}%: ${s.milk} ml, ${s.temp.join('–')} °C${why}`, from: 'wand:' + onWand.loc.i };
   const wrong = W.pits.find(p => p.milk && !p.milk.steamed && p.milk.type !== s.milkType && !W.pits.some(q => q !== p && !q.milk));
   if (wrong) return { text: 'That pitcher has the wrong milk. Pour it out.', from: 'pit:' + wrong.id, to: 'knock' };
   const filled = W.pits.find(p => p.milk && !p.milk.steamed && p.milk.type === s.milkType);
   const freeWand = wandXs().findIndex((x, i) => !pitAt('wand', i));
-  if (filled && freeWand >= 0) return { text: `Hang the pitcher on the steam wand${why}`, from: 'pit:' + filled.id, to: 'wand:' + freeWand };
+  if (filled && freeWand >= 0) return { text: `Hang the pitcher on the steam wand${why} · ${mh}`, from: 'pit:' + filled.id, to: 'wand:' + freeWand };
   const empty = W.pits.find(p => !p.milk && !p.job);
-  if (empty) return { text: `Fill a pitcher with ${MILKS[s.milkType].name.toLowerCase()}${why}`, from: 'milk:' + s.milkType, to: 'pit:' + empty.id };
+  if (empty) return { text: `Fill a pitcher with ${MILKS[s.milkType].name.toLowerCase()}${why} · ${mh}`, from: 'milk:' + s.milkType, to: 'pit:' + empty.id };
   return { wait: true, text: 'Waiting for a free pitcher…' };
 }
 function shotSteps(g, c) {
