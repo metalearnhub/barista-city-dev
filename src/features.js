@@ -25,7 +25,16 @@ function featSet(list) {
   return { gained, lost };
 }
 const featInShift = () => typeof G !== 'undefined' && G.running && !G.ended && !G.practice;
-function featReload(hash) { const u = new URL(location.href); u.searchParams.delete('unlock'); u.hash = hash || ''; location.replace(u.href); }
+// A change of hash alone doesn't reload the page, so set the address first, then reload for real.
+function featReload(hash) {
+  const u = new URL(location.href); u.searchParams.delete('unlock'); u.hash = hash || '';
+  try { history.replaceState(null, '', u.href); } catch (e) {}
+  location.reload();
+}
+// bcSend with a time limit, so a slow network shows a message instead of waiting forever.
+function featSend(body, ms) {
+  return Promise.race([bcSend(body), new Promise((_, no) => setTimeout(() => no(new Error('This is taking too long. Check your connection and tap Get the update again.')), ms || 15000))]);
+}
 
 // The invite link opens the game with ?unlock=TOKEN (the download gate keeps it for a first visit).
 function featPendingToken() {
@@ -43,7 +52,7 @@ function featClaimUI(token) {
   openSheet(`<div class="ftCard"><span class="ftK">EARLY ACCESS INVITE</span><h2>Get the update</h2><p class="note" id="ftInfo">Checking your invite…</p><div id="ftAct"></div></div>`, true);
   const pid = bcPid(true), act = h => { const a = $('ftAct'); if (a) a.innerHTML = h; }, info = h => { const a = $('ftInfo'); if (a) a.innerHTML = h; };
   const bad = msg => { featDrop(); info(msg); act(`<button class="big" id="ftOk">Back to the café</button>`); $('ftOk').onclick = () => { closeSheet(); openHome(); }; };
-  bcSend({ action: 'invite', pid, token }).then(j => {
+  featSend({ action: 'invite', pid, token }).then(j => {
     const f = BC_FEATS[j.feature] || { name: j.name || 'New feature', pts: [] };
     if (j.status === 'already') { featDrop(); featSet(Object.keys(BC_FEAT).concat(j.feature)); featReload('unlocked=' + j.feature); return; }
     if (j.status === 'invalid') return bad('This invite link isn\u2019t valid. Check that the whole link from the email was opened.');
@@ -57,10 +66,10 @@ function featClaimUI(token) {
     $('ftGet').onclick = async () => {
       $('ftGet').disabled = true; $('ftMsg').textContent = 'Unlocking…';
       try {
-        const r = await bcSend({ action: 'claim', pid, token });
-        if (r.status === 'ok' || r.status === 'already') { featDrop(); featSet(Object.keys(BC_FEAT).concat(r.feature)); try { SFX.play('ding'); } catch (e) {} featReload('unlocked=' + r.feature); }
+        const r = await featSend({ action: 'claim', pid, token });
+        if (r.status === 'ok' || r.status === 'already') { featDrop(); featSet(Object.keys(BC_FEAT).concat(r.feature)); try { SFX.play('ding'); } catch (e) {} $('ftMsg').textContent = 'Unlocked! Opening it now…'; featReload('unlocked=' + r.feature); }
         else { $('ftMsg').textContent = r.status === 'full' ? 'This invite has already been used on its 3 devices.' : 'That didn\u2019t work. Please open the email link again.'; $('ftGet').disabled = false; }
-      } catch (e) { $('ftMsg').textContent = e.message; $('ftGet').disabled = false; }
+      } catch (e) { $('ftMsg').textContent = e.message; $('ftGet').disabled = false; $('ftGet').textContent = 'Try again'; }
     };
   }).catch(e => { info(e.message + ' Your invite is kept, so it opens again next time.'); act(`<button class="big" id="ftOk">Back to the café</button>`); $('ftOk').onclick = () => { closeSheet(); openHome(); }; });
 }
