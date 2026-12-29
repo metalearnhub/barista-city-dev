@@ -76,7 +76,7 @@ const BC_FEATS = {
   farms: { name: 'Farm partners & bean calibration', short: 'Farm partners',
     pts: ['Partner with three Philippine coffee farms and read their letters', 'Keep a bean pantry, buy bags at your Farm stall and earn origin tips', 'Dial in each new bag in 3 test shots: grind, dose, yield and taste', 'Earn bean certificates and two new Journey stages', 'Faster espresso machines with steadier milk, and smart drip-tray screens on the Brevora Tre'] },
   camps: { name: 'Barista camps & 16 new latte arts', short: 'Barista camps',
-    pts: ['Enroll in six barista camps, each with its own coach', 'Learn 16 new latte arts: swan, crown, 8-layer tulip, bear, unicorn, 3D foam art and more', 'Pass three-cup tests to graduate Bronze, Silver or Gold', 'Earn camp certificates, camp-only portraits and latte cups', 'Guests order your new arts and tip more for them', 'Compete in the Golden Pitcher Cup against six rival baristas for trophies, real plaques, trophy pitchers and fame'] } };
+    pts: ['Enroll in six barista camps, each with its own coach', 'Learn 16 new latte arts: swan, crown, 8-layer tulip, bear, unicorn, 3D foam art and more', 'Pass three-cup tests to graduate Bronze, Silver or Gold', 'Earn camp certificates, camp-only portraits and latte cups', 'Guests order your new arts and tip more for them', 'Compete in the Golden Pitcher Cup against six rival baristas for trophies, real plaques, trophy pitchers and fame', 'Star guests walk in once your café is famous: they rate you and sign your autograph book'] } };
 let BC_FEAT = {};
 try { BC_FEAT = JSON.parse(localStorage.getItem(BC_FEATK) || '{}') || {}; } catch (e) { BC_FEAT = {}; }
 // Dev only: ?feat=all turns every feature on for testing on this device, ?feat=off turns that back off.
@@ -1207,7 +1207,7 @@ function liveGuests() {
     const f = clamp(g.patience / g.maxP, 0, 1), mood = g.state === 'leaving' ? g.mood : f > 0.5 ? 2 : f > 0.25 ? 1 : 0, col = f > 0.5 ? '#2aa392' : f > 0.25 ? '#f2b632' : '#e2564a';
     const hi = over === g.id || hint === g.id || (picked && picked.it.startsWith('cup:') && g.state === 'waiting');
     s += `<g data-g="${g.id}" transform="translate(${x.toFixed(1)},0)">${hi ? `<rect class="${over === g.id ? 'gover' : 'gtarget'}" x="${-bw / 2 - 2}" y="1" width="${bw + 4}" height="${GH - 3}" rx="10"/>` : ''}
-      <g transform="translate(0,${GH + 2}) scale(0.55)">${person(g.look, { sit: true, mood })}</g>`;
+      ${g.star && typeof starFace === 'function' ? starFace(g, GH) : `<g transform="translate(0,${GH + 2}) scale(0.55)">${person(g.look, { sit: true, mood })}</g>`}`;
     if (g.state === 'waiting') s += `<g transform="translate(0,14)"><rect x="${-bw / 2}" y="-11" width="${bw}" height="24" rx="8" fill="#fff" stroke="${g.id === G.focusId ? '#2aa392' : '#3a2116'}" stroke-width="${g.id === G.focusId ? 2.5 : 1.3}"/>
         <text x="0" y="3" text-anchor="middle" font-size="${bw < 70 ? 10 : 11}" font-weight="800" fill="#3a2116">${shortName(g.spec)}</text>
         <rect x="${-bw / 2 + 5}" y="9" width="${bw - 10}" height="3" rx="1.5" fill="#e6dccb"/><rect x="${-bw / 2 + 5}" y="9" width="${((bw - 10) * f).toFixed(1)}" height="3" rx="1.5" fill="${col}"/>
@@ -1781,6 +1781,7 @@ function walkout(g) {
   G.res.walkouts++; S.stats.walkouts++; S.rep = clamp(S.rep * 0.9 + 0.4, 0, 5);
   g.mood = 0; SFX.play('walkout'); toast(`${g.name} got tired of waiting and left`, 'warn');
   G.res.xp -= 12; addXp(-12); G.combo = 0;
+  try { starWalkout(g); } catch (e) {}
   removeGuest(g, 'walkout');
 }
 function serveCup(c, g) {
@@ -1797,7 +1798,8 @@ function serveCup(c, g) {
     if (tier('pastry') && ev.stars >= 4) { coins += 2; addGFloat(g.slot, 30, '+2 pastry', '#e0b060', 13); }
     if (typeof farmOnServe === 'function') { try { tip += farmOnServe(g, ev, mul); } catch (e) {} }
     try { tip += campTip(g, c, mul); } catch (e) {}
-    try { tip += gpTip(g, c, tip); } catch (e) {}                   // plaques and fame (cup.js)                 // camp arts: bigger art tips (camps.js)   // partner bean: origin tip, trust, certificates
+    try { tip += gpTip(g, c, tip); } catch (e) {}                   // plaques and fame (cup.js)
+    try { tip += starServed(g, ev, c, tip); } catch (e) {}           // star guests rate and sign (stars.js)                 // camp arts: bigger art tips (camps.js)   // partner bean: origin tip, trust, certificates
     const points = Math.round((ev.q * 100 + sp * 40 + (c.drink.art ? c.drink.art.score * 30 : 0)) * mul);
     xp = [0, -8, 1, 6, 10, 14][ev.stars] + (c.drink.art && c.drink.art.score > 0.8 ? 3 : 0);
     if (combo >= 2) { const b = (combo - 1) * 4; coins += b; G.res.combos = Math.max(G.res.combos || 0, combo); addGFloat(g.slot, 62, `Combo ×${combo}`, '#b9a6ff', 16); SFX.play('combo'); }
@@ -1984,6 +1986,7 @@ function startShift() {
     res: { served: 0, walkouts: 0, stars: [], coins: 0, tips: 0, points: 0, xp: 0, rush: 0, quests: 0, combos: 0, lvl0: S.lvl, perfShots: 0, perfMilks: 0, drinks: {}, arts: [], t0: Date.now() } });
   renderAll(); toast('Café is open!', 'good');
   try { farmShiftStart(); } catch (e) {}
+  try { starShiftStart(); } catch (e) {}
 }
 function startPractice(id) {
   SFX.init(); startAudio(); closeSheet(); resetWorld();
@@ -2013,6 +2016,7 @@ function endShift() {
     <p>${R.lvlUp ? `You reached <b>level ${S.lvl}</b>, ${rankName(S.lvl)}.` : R.lvlDown ? `You dropped to level ${S.lvl}.` : `Level ${S.lvl}: ${S.xp} / ${xpNeed(S.lvl)} XP.`} Café rating ${S.rep.toFixed(1)} stars.</p>
     ${typeof jnSummary === 'function' ? jnSummary() : ''}
     ${typeof farmSummary === 'function' ? farmSummary() : ''}
+    ${typeof starSummary === 'function' ? starSummary() : ''}
     <div class="pair"><button class="big" id="againBtn">Next shift</button><button class="big warm" id="shopBtn2">Upgrades</button></div>
     <button class="big ghost bragGo" id="bragBtn2">Brag about it</button>
     <button class="big ghost" id="homeBtn2" style="margin-top:8px">Go outside</button>`, true);
@@ -2035,12 +2039,13 @@ function tick(dt) {
     if (G.tutorial && G.tutSpec && G.t >= G.tutSpawnAt) { const g = spawnGuest(G.tutSpec, { name: 'Mia' }); G.tutSpec = null; G.focusId = g.id; }
     for (const g of G.guests) if (g.state === 'walking' && G.t - g.bornAt >= 0.9) g.state = 'waiting';
     if (!G.practice && !G.tutorial) {
+      try { starTick(); } catch (e) {}
       G.spawnIn -= dt;
       const here = G.guests.filter(g => g.state !== 'leaving').length;
       if (G.spawnIn <= 0 && G.t < G.dur) {
         if (here < capacity()) spawnGuest();
         const base = clamp(26 - S.lvl * 0.8 - (S.rep - 3) * 2, 10, 28);
-        G.spawnIn = base * (mode() === 'easy' ? 1.25 : 1) * (isRush() ? 0.6 : 1) / (tier('sign') ? 1.2 : 1) * rnd(0.8, 1.2);
+        G.spawnIn = base * (mode() === 'easy' ? 1.25 : 1) * (isRush() ? 0.6 : 1) / (tier('sign') ? 1.2 : 1) * (G.busy ? 0.8 : 1) * rnd(0.8, 1.2);
       }
       for (const g of G.guests) { if (g.state !== 'waiting') continue; g.patience -= dt; if (g.patience <= 0) walkout(g); }
       if (G.t >= G.dur && !G.guests.some(g => g.state !== 'leaving') && !G.ended) endShift();
@@ -2298,7 +2303,7 @@ function jnGo(go) {
   if (go === 'shop') { openShop(); return; }
   if (go === 'farms') { openPantry(); return; }
   if (go === 'camps') { campTab = 'camps'; openCamps(); return; }
-  if (go === 'cup' || go === 'wall') { gpTab = go === 'wall' ? 'wall' : 'cup'; openCup(); return; }
+  if (go === 'cup' || go === 'wall' || go === 'stars') { gpTab = go; openCup(); return; }
   if (go === 'art') { if (G.running && !G.practice) { closeSheet(); toast('Pour latte art for a guest, or practice after the shift'); return; } closeSheet(); openArtPractice(); return; }
   if (G.running) { closeSheet(); return; }
   startShift();
@@ -3707,6 +3712,7 @@ function gpCupLook() {
   const d = { body: '#fbf8f2', rim: '#d9cfbf', gold: false };
   if (!gpOn() || !S.gpc.serve) return d;
   if (S.gpc.serve === 'champ') return S.gpc.won.nat ? { body: '#1b1b1f', rim: '#d4a72c', gold: true } : d;
+  if (String(S.gpc.serve).startsWith('star-')) { const k = S.gpc.serve.slice(5); return typeof starCups === 'function' && starCups().some(s => s.k === k) ? starCupLook(k) : d; }
   const c = CAMP[S.gpc.serve], t = c && S.camps.grad[c.id]; if (!t) return d;
   return { body: c.col, rim: t >= 3 ? '#d4a72c' : '#00000033', gold: t >= 3 };
 }
@@ -3828,7 +3834,7 @@ function gpGift(k) {
 
 // ---------- screens ----------
 let gpTab = 'cup';
-function gpTabs(on) { return `<div class="tabs">${[['cup', 'The cup'], ['rivals', 'Rivals'], ['wall', 'Café wall']].map(([k, n]) => `<button class="tab${on === k ? ' on' : ''}" data-gtab="${k}">${n}</button>`).join('')}</div>`; }
+function gpTabs(on) { return `<div class="tabs">${[['cup', 'The cup'], ['rivals', 'Rivals'], ['wall', 'Café wall'], ['stars', 'Star guests']].map(([k, n]) => `<button class="tab${on === k ? ' on' : ''}" data-gtab="${k}">${n}</button>`).join('')}</div>`; }
 function gpBindTabs() { document.querySelectorAll('[data-gtab]').forEach(b => b.onclick = () => { gpTab = b.dataset.gtab; openCup(); }); }
 function gpFameBar() { const b = gpBonus(); return `<div class="gpFame"><b>${(S.gpc.fame || 0).toLocaleString()}</b><span>Fame</span><small>+${b.all}% on every tip (plaques +${b.plq}%, fame +${b.fame}%)</small></div>`; }
 function openCup() {
@@ -3842,6 +3848,7 @@ function openCup() {
   gpCheckNew(true);
   if (gpTab === 'rivals') return openCupRivals();
   if (gpTab === 'wall') return openCafeWall();
+  if (gpTab === 'stars' && typeof openStars === 'function') return openStars();
   const run = featInShift();
   openSheet(`<h2>Golden Pitcher Cup</h2>${gpTabs('cup')}${gpFameBar()}
     <p class="note">Three rounds against a rival: a set art, a free pour and a mirror pair. Win 2 of 3 to take the level. You pour your camp arts.</p>
@@ -3872,7 +3879,8 @@ function openCafeWall() {
   const yr = new Date().getFullYear(), plq = GP_PLQ.map(p => p.has() ? `<figure>${gpPlaqueSVG(Object.assign({ who: gpWho(), yr }, p))}<figcaption><b>${p.t.replace(/\b(\w)(\w*)/g, (m, a, b) => a + b.toLowerCase())}</b></figcaption></figure>`
     : `<figure class="cpLock"><span>?</span><figcaption>${p.how}${p.need ? ` · ${Math.min(...p.need()).toLocaleString()} of ${p.need()[1].toLocaleString()}` : ''}</figcaption></figure>`).join('');
   const cups = [...CAMPS.map(c => ({ id: c.id, n: c.n, t: S.camps.grad[c.id], svg: S.camps.grad[c.id] ? campCup(c, S.camps.grad[c.id] >= 3) : '' })),
-    { id: 'champ', n: 'Champion cup', t: S.gpc.won.nat ? 3 : 0, svg: S.gpc.won.nat ? campCup({ id: 'champx', col: '#1b1b1f', arts: ['crown'] }, true) : '', how: 'Win the National final' }];
+    { id: 'champ', n: 'Champion cup', t: S.gpc.won.nat ? 3 : 0, svg: S.gpc.won.nat ? campCup({ id: 'champx', col: '#1b1b1f', arts: ['crown'] }, true) : '', how: 'Win the National final' },
+    ...(typeof STARS !== 'undefined' ? STARS.map(st => { const has = starCups().some(s => s.k === st.k); return { id: 'star-' + st.k, n: `${st.n.split(' ')[0]}'s signed cup`, t: has ? 3 : 0, svg: has ? campCup({ id: 'st' + st.k, col: st.col, arts: ['heartin'] }, true) : '', how: `Three 5-star visits from ${st.n.split(' ')[0]}` }; }) : [])];
   const pits = GP_PIT_IDS.map(id => { const p = GP_PITCH[id], has = p.has(), use = S.gpc.pitcher === id;
     return `<figure class="${has ? '' : 'cpLock'} ${use ? 'gpUse' : ''}">${has ? gpPitcherSVG(GP_PIT0.find(x => x.id === id)) : '<span>?</span>'}<figcaption><b>${p.n}</b><br><small>${has ? p.trail : p.how}${!has && p.need ? ` · ${Math.min(...p.need()).toLocaleString()} of ${p.need()[1].toLocaleString()}` : ''}</small>${has ? `<button class="${use ? 'warm' : 'ghost'}" data-gpp="${id}">${use ? 'In your hand' : 'Pour with it'}</button>` : ''}</figcaption></figure>`; }).join('');
   openSheet(`<h2>Golden Pitcher Cup</h2>${gpTabs('wall')}${gpFameBar()}${GP_DEFS}
@@ -3917,6 +3925,126 @@ document.querySelectorAll('[data-go="cup"]').forEach(b => { b.style.display = fe
 function gpExpose() {
   Object.assign(window.__bc || (window.__bc = {}), { GP_LV, GP_RIV, GP_PLQ, GP_PITCH, gpInit, gpUnlocked, gpArts, gpLvOpen, gpEnter, gpRoundIntro, gpPoured, gpFinish, gpBonus, gpTip, gpCheckNew, gpPitcher, gpCupLook, gpSnap, gpPlaques, gpPitchers, openCup, openCafeWall, openCupRivals, gpHome, campOpen, campFee, GP_DEFS, GP_PIT0, gpPlaqueSVG, gpPitcherSVG, gpTrophySVG });
 }
+// ---------------- Star guests (phase 3 of the camps, early access 'camps') ----------------
+// Invented celebrities (original characters, no look-alikes) walk in during a shift once your café has fame.
+// You see their face and how they like their coffee. They rate your café in the café feed, beside invented rival
+// cafés, and sign their photo card when you serve them well. Three 5-star visits earn their signed latte cup.
+var STAR_READY = false;
+const STAR_FAME = 25;                                               // fame needed before stars start to visit
+const STARS = [
+  { k: 'lia', n: 'Lia Santelices', kind: 'Café vlogger', like: 'Spanish latte, less sweet', col: '#e0607a', drink: 'spanish', mods: s => { s.pumps.condensed = 1; s.mods.push('Less sweet: 1 pump'); },
+    about: 'Rates every café she visits on her channel.', rivals: [['Kapihan Uno', 4], ['Brew Lane', 3]],
+    lines: { 5: 'Spanish latte, less sweet, exactly the way I asked. Better than Kapihan Uno down the street. Signed!', 4: 'Really good, just a little off from how I take it. I\'ll be back.', 3: 'It was okay. Kapihan Uno still wins for me.', 1: 'Not what I ordered. Not going on my channel.' } },
+  { k: 'marco', n: 'Marco Villaflor', kind: 'Teleserye actor', like: 'Caffè latte, oat milk, latte art on top', col: '#2a1a12', drink: 'latte', mods: s => { s.milkType = 'oat'; s.mods.push('Oat milk'); },
+    art: true, about: 'Comes in between shoots and brings a crowd.', rivals: [['Tasa Corner', 4], ['Kapihan Uno', 3]],
+    lines: { 5: 'Oat latte with art like that? My whole crew is coming tomorrow. Signed!', 4: 'Great latte. The art could be sharper, but I loved it.', 3: 'Fine for a quick one between takes.', 1: 'I waited for that? My manager won\'t be happy.' } },
+  { k: 'tinay', n: 'DJ Tinay Arceo', kind: 'Morning radio host', like: 'Double espresso, fast', col: '#0e9f8e', drink: 'espresso', mods: s => { s.mods.push('In a hurry, on air in 10'); }, fast: true,
+    about: 'Shouts out the best café of the week on air.', rivals: [['Brew Lane', 4], ['Tasa Corner', 2]],
+    lines: { 5: 'Fast and perfect! You\'re my café of the week on air tomorrow. Signed!', 4: 'Quick and tasty. Almost shout-out worthy.', 3: 'Okay, but Brew Lane pulls a better shot.', 1: 'I was late for my show. No shout-out today.' } },
+  { k: 'bong', n: 'Chef Bong Lazaro', kind: 'TV cooking host', like: 'Long black, no sugar', col: '#7a4a2a', drink: 'longblack', mods: s => { s.mods.push('No sugar, judge mode on'); },
+    about: 'Judges your beans as hard as your art.', rivals: [['Tasa Corner', 3], ['Kapihan Uno', 3]],
+    lines: { 5: 'Clean, bold, balanced. This is how a long black should taste. Signed!', 4: 'Good extraction. Your water order needs care, but well done.', 3: 'Drinkable. Tasa Corner is about the same.', 1: 'Sour and thin. I\'d send that back on my show.' } }
+];
+const STAR = Object.fromEntries(STARS.map(s => [s.k, s]));
+function starInit() { S.stars = Object.assign({ v: 1, visits: {}, five: {}, signed: {}, signedAt: {}, feed: [], busy: false, served: 0 }, S.stars || {}); return S.stars; }
+starInit();
+function starOn() { return STAR_READY && featOn('camps') && typeof gpOn === 'function' && gpOn(); }
+function starEligible() { return STARS.filter(s => typeof DRINK !== 'undefined' && DRINK[s.drink] && DRINK[s.drink].lvl <= S.lvl); }
+function starSigned() { return STARS.filter(s => S.stars.signed[s.k]); }
+function starCups() { return STARS.filter(s => (S.stars.five[s.k] || 0) >= 3); }
+
+// ---------- a visit ----------
+function starShiftStart() {
+  G.star = null; G.starRoll = null; G.busy = false;
+  if (!starOn()) return;
+  if (S.stars.busy) { G.busy = true; S.stars.busy = false; save(); }      // a signature last shift: a busier café this shift
+  const fame = (S.gpc && S.gpc.fame) || 0; if (fame < STAR_FAME || !starEligible().length) return;
+  const p = Math.min(0.6, 0.25 + fame / 400) + (G.busy ? 0.15 : 0);
+  if (Math.random() < p) G.starRoll = 0.25 + Math.random() * 0.35;           // when in the shift the star walks in
+}
+function starTick() {
+  if (!starOn() || G.star || G.starRoll == null || !G.running || G.practice || G.tutorial) return;
+  if (G.t < G.dur * G.starRoll || G.t >= G.dur * 0.9) return;
+  const here = G.guests.filter(g => g.state !== 'leaving').length; if (here >= capacity()) return;
+  starArrive();
+}
+function starPick() { const el = starEligible(), fresh = el.filter(s => !S.stars.signed[s.k]); return pick(fresh.length ? fresh : el); }
+function starSpec(st) {
+  const s = specFor(DRINK[st.drink], S.lvl, false); st.mods(s);
+  if (st.art && s.artOk) { const cp = typeof campOrderArts === 'function' ? campOrderArts() : [], pats = Object.keys(LATTE_ART).filter(k => k !== 'free' && LATTE_ART[k].lvl <= S.lvl);
+    s.art = cp.includes('swan') ? 'swan' : cp.length ? pick(cp) : pick(pats); s.mods.push(`${LATTE_ART[s.art].name} art please`); }
+  return s;
+}
+function starArrive(k) {
+  const st = k ? STAR[k] : starPick(); if (!st) return null;
+  const g = spawnGuest(starSpec(st), { name: st.n }); g.star = st.k; g.type = 'regular';
+  g.maxP = g.patience = g.maxP * (st.fast ? 0.9 : 1.3);
+  G.star = st.k; S.stars.visits[st.k] = (S.stars.visits[st.k] || 0) + 1; save();
+  if (SFX.play) SFX.play('fanfare'); toast(`★ ${st.n} just walked in! ${st.like}.`, 'good');
+  return g;
+}
+// called from serveCup (logic.js) after the drink is judged; returns the extra tip
+function starServed(g, ev, c, tip) {
+  if (!g || !g.star || !starOn()) return 0; const st = STAR[g.star], stars = ev.stars;
+  S.stars.served++; let fame = stars >= 5 ? 20 : stars >= 4 ? 10 : stars >= 3 ? 3 : 0, signed = false, cup = false;
+  if (stars >= 4) { signed = !S.stars.signed[st.k]; S.stars.signed[st.k] = (S.stars.signed[st.k] || 0) + 1; if (signed) S.stars.signedAt[st.k] = Date.now(); S.stars.busy = true; }
+  if (stars >= 5) { S.stars.five[st.k] = (S.stars.five[st.k] || 0) + 1; cup = S.stars.five[st.k] === 3; }
+  S.gpc.fame = (S.gpc.fame || 0) + fame;
+  starFeed(st, stars);
+  const extra = Math.round(Math.max(tip, 4) * (stars >= 5 ? 2 : stars >= 4 ? 1 : 0));
+  if (extra) addGFloat(g.slot, 76, `+${extra} star tip`, '#ffd76a', 14);
+  G.starDone = { k: st.k, stars, signed, cup, fame };
+  setTimeout(() => toast(stars >= 4 ? `${st.n} rated you ${'★'.repeat(stars)}${signed ? ' and signed your autograph book!' : ''}${cup ? ' You earned their signed latte cup!' : ''}` : `${st.n} rated you ${'★'.repeat(Math.max(1, stars))}. ${STAR[st.k].lines[Math.max(1, Math.min(3, stars))]}`, stars >= 4 ? 'good' : 'warn'), 600);
+  if (typeof bcStatsSync === 'function') try { bcStatsSync(); } catch (e) {}
+  return extra;
+}
+function starWalkout(g) { if (!g || !g.star || !starOn()) return; const st = STAR[g.star]; starFeed(st, 1); G.starDone = { k: st.k, stars: 1, left: true }; save(); }
+function starFeed(st, stars) {
+  const line = st.lines[stars >= 5 ? 5 : stars >= 4 ? 4 : stars >= 3 ? 3 : 1];
+  S.stars.feed.unshift({ k: st.k, stars: Math.max(1, stars), line, at: Date.now() }); S.stars.feed = S.stars.feed.slice(0, 30);
+}
+function starSummary() {
+  const d = G.starDone; if (!starOn() || !d) return ''; const st = STAR[d.k];
+  return `<div class="stSum"><img src="${CAMP_IMG}${st.k}.jpg" alt=""><div><b>${st.n} ${d.left ? 'left without a coffee' : `rated you ${'★'.repeat(d.stars)}`}</b><small>${d.left ? 'Star guests wait a little longer, but not forever.' : st.lines[d.stars >= 5 ? 5 : d.stars >= 4 ? 4 : d.stars >= 3 ? 3 : 1]}</small>${d.signed ? '<small>New signature in your autograph book. Next shift will be busier.</small>' : ''}${d.cup ? `<small>You earned ${st.n.split(' ')[0]}'s signed latte cup.</small>` : ''}</div></div>`;
+}
+// the star in the guest strip: their portrait instead of a drawn guest
+function starFace(g, GH) {
+  const id = 'stc' + g.id, cy = GH - 22;
+  return `<defs><clipPath id="${id}"><circle cx="0" cy="${cy}" r="19"/></clipPath></defs><circle cx="0" cy="${cy}" r="21" fill="#ffd76a"/>
+    <image href="${CAMP_IMG}${g.star}.jpg" x="-19" y="${cy - 19}" width="38" height="38" clip-path="url(#${id})" preserveAspectRatio="xMidYMin slice"/>
+    <circle cx="15" cy="${cy - 15}" r="7" fill="#ffd76a" stroke="#3a2116" stroke-width="1"/><text x="15" y="${cy - 11.5}" text-anchor="middle" font-size="9" font-weight="800" fill="#3a2116">★</text>`;
+}
+// the signed latte cup of a star, served in from the café wall
+function starCupLook(k) { const st = STAR[k]; return st ? { body: '#fbf4ea', rim: st.col, gold: true } : null; }
+
+// ---------- screens ----------
+function starCard(st) {
+  const sg = S.stars.signed[st.k], dt = sg ? new Date(S.stars.signedAt[st.k] || Date.now()).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+  return `<div class="stCard ${sg ? '' : 'stLock'}" style="--sc:${st.col}"><img src="${CAMP_IMG}${st.k}.jpg" alt="${st.n}"><div class="stCardT"><span class="k">${st.kind.toUpperCase()}</span><b>${st.n}</b>
+    <small><b>Likes:</b> ${st.like}</small><small>${st.about}</small>
+    ${sg ? `<div class="stSign">${st.n.split(' ').slice(-2).join(' ')}</div><small>Signed ${dt} · ${S.stars.five[st.k] || 0} of 3 five-star visits${(S.stars.five[st.k] || 0) >= 3 ? ' · signed cup earned' : ''}</small>` : `<small>${S.stars.visits[st.k] ? `Visited ${S.stars.visits[st.k]}× · serve 4 stars or better to get the signature` : 'Not visited yet'}</small>`}</div></div>`;
+}
+function openStars() {
+  const fame = (S.gpc && S.gpc.fame) || 0, feed = S.stars.feed;
+  openSheet(`<h2>Golden Pitcher Cup</h2>${gpTabs('stars')}
+    <p class="note">${fame < STAR_FAME ? `Star guests start visiting at ${STAR_FAME} fame. You have ${fame}. Win cup rounds and earn plaques to get there.` : 'Star guests can walk in during any shift. Their face shows in the line. Serve them 4 stars or better for a signature, and three 5-star visits for their signed latte cup.'}</p>
+    <h3>Autograph book · ${starSigned().length} of ${STARS.length}</h3><div class="stBook">${STARS.map(starCard).join('')}</div>
+    <h3>Café feed</h3><div class="stFeed">${feed.length ? feed.slice(0, 12).map(f => { const st = STAR[f.k]; return `<div class="stPost"><img src="${CAMP_IMG}${f.k}.jpg" alt=""><div><b>${st.n}</b> rated your café <span class="stSt">${'★'.repeat(f.stars)}${'☆'.repeat(5 - f.stars)}</span><p>“${f.line}”</p>
+      <small>${st.n.split(' ')[0]} also rated ${st.rivals.map(([n, r]) => `${n} ${'★'.repeat(r)}`).join(' · ')}</small></div></div>`; }).join('') : '<p class="note">No star reviews yet.</p>'}</div>`, false);
+  gpBindTabs();
+}
+
+// ---------- Barista Journey: one more stage (only with the early access) ----------
+Object.assign(JM, { stServed: n => [S.stars.served || 0, n], stSigned: n => [starSigned().length, n], stFive: n => [Object.values(S.stars.five).reduce((a, b) => a + b, 0), n] });
+if (featOn('camps')) {
+  const n0 = JN.length, lv0 = JN[n0 - 1].lv;
+  JN.push({ n: n0 + 1, name: 'Star treatment', lv: lv0 + 1, chest: 900, m: [['s1a', 'Serve a star guest', 120, 60, 'stars', 'stServed', 1], ['s1b', 'Get a star\u2019s signature', 160, 80, 'stars', 'stSigned', 1], ['s1c', 'Serve 3 five-star drinks to star guests', 200, 90, 'stars', 'stFive', 3]],
+    u: [{ k: 'rank', t: 'Celebrity café' }] });
+  if (S.jn && S.jn.stage === n0 && S.jn.cleared.includes(n0)) { S.jn.stage = n0 + 1; JN[n0].m.forEach(m => { if (jnDone(jnMis(m))) S.jn.seen[m[0]] = 1; }); save(); }
+}
+STAR_READY = true;
+function starSnap() { const s = S.stars; return s ? { visits: Object.assign({}, s.visits), signed: Object.keys(s.signed), five: Object.assign({}, s.five), served: s.served || 0 } : null; }
+function starExpose() { Object.assign(window.__bc || (window.__bc = {}), { STARS, starInit, starOn, starShiftStart, starTick, starArrive, starServed, starWalkout, starSummary, starFace, openStars, starSnap, starCups, starSigned }); }
 // ---------------- Game navigation: bottom tab bar, home hub tiles, the "Me" screen ----------------
 // The tab bar shows on the menu screens (the café hub and everything opened from it). It never shows on the bar
 // during a shift, so the whole bar stays on one screen. Invite-only places (farms, camps, cup) only show with featOn.
@@ -4264,7 +4392,7 @@ function openSettings() {
   $('tutBtn').onclick = () => { if (G.running && !G.practice && !G.tutorial) { toast('Finish the shift first'); return; } closeSheet(); SFX.init(); startAudio(); startTutorial(); };
   $('resetBtn').onclick = () => {
     if (!resetArmed) { resetArmed = true; $('resetBtn').textContent = 'Tap again to erase everything'; setTimeout(() => resetArmed = false, 3000); return; }
-    S = fresh(); jnInit(); farmInit(); campInit(); gpInit(); save(); resetArmed = false; G.running = false; G.tutorial = false; G.guests = []; resetWorld(); renderAll(); openHome();
+    S = fresh(); jnInit(); farmInit(); campInit(); gpInit(); starInit(); save(); resetArmed = false; G.running = false; G.tutorial = false; G.guests = []; resetWorld(); renderAll(); openHome();
   };
 }
 
@@ -4400,6 +4528,7 @@ Object.assign(window.__bc, { MACH, mach, smartScreens, pmGroupScreen });
 Object.assign(window.__bc, { bcSnap, featOn, featSet, featNudge, featNudgeDue, featNudgeSheet, bcEmailFile, bcEmailCheck, featClaimUI, featCelebrate, featRefresh, openShop, openSettings, openHome, openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });
 campExpose();
 gpExpose();
+starExpose();
 
 // =====================================================================
 // Latte art. The phone is the cup (tilt it, knock it on the table),
@@ -5335,7 +5464,7 @@ function bcSnap() {
   const st = S.stats, ab = st.artBest || {};
   let jc = null; try { jc = S.jn ? jnCur() : null; } catch (e) {}
   return { jn: S.jn ? { stage: S.jn.stage, cleared: S.jn.cleared.length, claimed: Object.values(S.jn.claimed).filter(v => v === 1).length, total: JN.length, name: jc ? jc.name : null } : null,
-    feat: Object.keys(BC_FEATS).filter(featOn), farm: bcFarmSnap(), camps: campSnap(), gpc: gpSnap(), lvl: S.lvl, xp: S.xp, coins: S.coins, rep: Math.round(S.rep * 100) / 100, mode: S.settings.mode, gear: S.gear, tutDone: !!S.tutDone,
+    feat: Object.keys(BC_FEATS).filter(featOn), farm: bcFarmSnap(), camps: campSnap(), gpc: gpSnap(), stars: starSnap(), lvl: S.lvl, xp: S.xp, coins: S.coins, rep: Math.round(S.rep * 100) / 100, mode: S.settings.mode, gear: S.gear, tutDone: !!S.tutDone,
     quests: (S.quests || []).map(q => ({ kind: q.kind, need: q.need, prog: q.prog })),
     stats: { served: st.served, five: st.five, shifts: st.shifts, walkouts: st.walkouts, bestShift: st.bestShift, bestArt: st.bestArt, bestStreak: st.bestStreak || 0, bestCombo: st.bestCombo || 0,
       perfectShots: st.perfectShots || 0, quests: st.quests || 0, cleanShifts: st.cleanShifts || 0, playSec: Math.round(st.playSec || 0), drinks: st.drinks || {}, est: st.est || null,

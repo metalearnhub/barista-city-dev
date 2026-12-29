@@ -157,6 +157,7 @@ function gpCupLook() {
   const d = { body: '#fbf8f2', rim: '#d9cfbf', gold: false };
   if (!gpOn() || !S.gpc.serve) return d;
   if (S.gpc.serve === 'champ') return S.gpc.won.nat ? { body: '#1b1b1f', rim: '#d4a72c', gold: true } : d;
+  if (String(S.gpc.serve).startsWith('star-')) { const k = S.gpc.serve.slice(5); return typeof starCups === 'function' && starCups().some(s => s.k === k) ? starCupLook(k) : d; }
   const c = CAMP[S.gpc.serve], t = c && S.camps.grad[c.id]; if (!t) return d;
   return { body: c.col, rim: t >= 3 ? '#d4a72c' : '#00000033', gold: t >= 3 };
 }
@@ -278,7 +279,7 @@ function gpGift(k) {
 
 // ---------- screens ----------
 let gpTab = 'cup';
-function gpTabs(on) { return `<div class="tabs">${[['cup', 'The cup'], ['rivals', 'Rivals'], ['wall', 'Café wall']].map(([k, n]) => `<button class="tab${on === k ? ' on' : ''}" data-gtab="${k}">${n}</button>`).join('')}</div>`; }
+function gpTabs(on) { return `<div class="tabs">${[['cup', 'The cup'], ['rivals', 'Rivals'], ['wall', 'Café wall'], ['stars', 'Star guests']].map(([k, n]) => `<button class="tab${on === k ? ' on' : ''}" data-gtab="${k}">${n}</button>`).join('')}</div>`; }
 function gpBindTabs() { document.querySelectorAll('[data-gtab]').forEach(b => b.onclick = () => { gpTab = b.dataset.gtab; openCup(); }); }
 function gpFameBar() { const b = gpBonus(); return `<div class="gpFame"><b>${(S.gpc.fame || 0).toLocaleString()}</b><span>Fame</span><small>+${b.all}% on every tip (plaques +${b.plq}%, fame +${b.fame}%)</small></div>`; }
 function openCup() {
@@ -292,6 +293,7 @@ function openCup() {
   gpCheckNew(true);
   if (gpTab === 'rivals') return openCupRivals();
   if (gpTab === 'wall') return openCafeWall();
+  if (gpTab === 'stars' && typeof openStars === 'function') return openStars();
   const run = featInShift();
   openSheet(`<h2>Golden Pitcher Cup</h2>${gpTabs('cup')}${gpFameBar()}
     <p class="note">Three rounds against a rival: a set art, a free pour and a mirror pair. Win 2 of 3 to take the level. You pour your camp arts.</p>
@@ -322,7 +324,8 @@ function openCafeWall() {
   const yr = new Date().getFullYear(), plq = GP_PLQ.map(p => p.has() ? `<figure>${gpPlaqueSVG(Object.assign({ who: gpWho(), yr }, p))}<figcaption><b>${p.t.replace(/\b(\w)(\w*)/g, (m, a, b) => a + b.toLowerCase())}</b></figcaption></figure>`
     : `<figure class="cpLock"><span>?</span><figcaption>${p.how}${p.need ? ` · ${Math.min(...p.need()).toLocaleString()} of ${p.need()[1].toLocaleString()}` : ''}</figcaption></figure>`).join('');
   const cups = [...CAMPS.map(c => ({ id: c.id, n: c.n, t: S.camps.grad[c.id], svg: S.camps.grad[c.id] ? campCup(c, S.camps.grad[c.id] >= 3) : '' })),
-    { id: 'champ', n: 'Champion cup', t: S.gpc.won.nat ? 3 : 0, svg: S.gpc.won.nat ? campCup({ id: 'champx', col: '#1b1b1f', arts: ['crown'] }, true) : '', how: 'Win the National final' }];
+    { id: 'champ', n: 'Champion cup', t: S.gpc.won.nat ? 3 : 0, svg: S.gpc.won.nat ? campCup({ id: 'champx', col: '#1b1b1f', arts: ['crown'] }, true) : '', how: 'Win the National final' },
+    ...(typeof STARS !== 'undefined' ? STARS.map(st => { const has = starCups().some(s => s.k === st.k); return { id: 'star-' + st.k, n: `${st.n.split(' ')[0]}'s signed cup`, t: has ? 3 : 0, svg: has ? campCup({ id: 'st' + st.k, col: st.col, arts: ['heartin'] }, true) : '', how: `Three 5-star visits from ${st.n.split(' ')[0]}` }; }) : [])];
   const pits = GP_PIT_IDS.map(id => { const p = GP_PITCH[id], has = p.has(), use = S.gpc.pitcher === id;
     return `<figure class="${has ? '' : 'cpLock'} ${use ? 'gpUse' : ''}">${has ? gpPitcherSVG(GP_PIT0.find(x => x.id === id)) : '<span>?</span>'}<figcaption><b>${p.n}</b><br><small>${has ? p.trail : p.how}${!has && p.need ? ` · ${Math.min(...p.need()).toLocaleString()} of ${p.need()[1].toLocaleString()}` : ''}</small>${has ? `<button class="${use ? 'warm' : 'ghost'}" data-gpp="${id}">${use ? 'In your hand' : 'Pour with it'}</button>` : ''}</figcaption></figure>`; }).join('');
   openSheet(`<h2>Golden Pitcher Cup</h2>${gpTabs('wall')}${gpFameBar()}${GP_DEFS}

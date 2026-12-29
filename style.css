@@ -728,3 +728,13 @@ body.hubOn #top button.stat::after{content:'';width:0;height:0;border-left:4px s
 .mdOpt b{font:800 16px/1 var(--display)}.mdOpt small{font-size:12px;font-weight:700;color:var(--muted)}
 .mdOpt.on{background:rgba(42,163,146,.2);border-color:var(--teal);box-shadow:0 3px 0 #1d7a6d}.mdOpt.on svg{stroke:#7fe3d3}
 .mdTxt{font-size:14px;color:var(--cream2);margin:10px 2px 0!important;line-height:1.4}
+/* Star guests (stars.js) */
+.stBook{display:flex;flex-direction:column;gap:10px}
+.stCard{display:flex;gap:12px;align-items:flex-start;background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.02));border:1.5px solid var(--sc);border-radius:16px;padding:10px}
+.stCard img{width:84px;height:84px;border-radius:14px;object-fit:cover;object-position:50% 20%;flex:none;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.stCard.stLock img{filter:grayscale(1) brightness(.6)}.stCardT{display:flex;flex-direction:column;gap:2px;min-width:0}.stCardT small{opacity:.85;font-size:13px}.stCardT .k{font-size:11px;font-weight:800;letter-spacing:.5px;opacity:.8}
+.stSign{font-family:'Brush Script MT','Segoe Script','Lucida Handwriting',cursive;font-size:26px;color:#ffd76a;transform:rotate(-4deg);margin:2px 0 0;line-height:1.1}
+.stFeed{display:flex;flex-direction:column;gap:8px}.stPost{display:flex;gap:10px;background:rgba(255,255,255,.06);border-radius:14px;padding:8px 10px}
+.stPost img,.stSum img{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:50% 20%;flex:none}.stPost p{margin:4px 0;font-style:italic}.stPost small{opacity:.75;font-size:12px}
+.stSt{color:#ffd76a;letter-spacing:1px}
+.stSum{display:flex;gap:10px;align-items:center;background:rgba(255,215,106,.12);border:1.5px solid rgba(255,215,106,.45);border-radius:14px;padding:8px 10px;margin:8px 0;text-align:left}.stSum>div{display:flex;flex-direction:column;gap:2px}.stSum small{opacity:.85}
