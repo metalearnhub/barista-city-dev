@@ -180,7 +180,7 @@ function featNudge() {
 }
 function featNudgeSheet(id) {
   const f = BC_FEATS[id];
-  openSheet(`<div class="ftCard"><span class="ftK">UPDATE WAITING</span><h2>${f.name}</h2><p class="note">It's out now for players with an invite. Leave your email and the invite comes to you.</p>${featPts(id)}${featSettingsHtml()}<button class="big" id="ftNudgeClose" style="margin-top:8px">Not now</button></div>`, true);
+  openSheet(`<div class="ftCard"><span class="ftK">UPDATE WAITING</span><h2>${f.name}</h2><p class="note">It's out now for players with an invite. Leave your email and the invite comes to you.</p>${featPts(id)}${featSettingsHtml()}<button class="ftLater" id="ftNudgeClose">Not now</button></div>`, true);
   featSettingsBind();
   $('ftNudgeClose').onclick = () => closeSheet();
 }
