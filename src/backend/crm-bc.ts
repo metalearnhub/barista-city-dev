@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
   if (b.action === "bc.invite") {                     // makes a one-time invite link; Dijae sends it from his own mail
     const email = String(b.email || "").trim().toLowerCase().slice(0, 200);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return j({ error: "That email doesn't look right." }, 400);
-    const feature = String(b.feature || "farms").slice(0, 40), env = b.env === "beta" ? "beta" : "dev";
+    const feature = String(b.feature || "farms").slice(0, 40), env = b.env === "dev" ? "dev" : "beta";
     const { data: f } = await db.from("bc_features").select("id,name").eq("id", feature).maybeSingle();
     if (!f) return j({ error: "Unknown feature" }, 400);
     const token = newToken();
@@ -53,6 +53,38 @@ Deno.serve(async (req) => {
     if (error) return j({ error: error.message }, 500);
     return j({ token, email, feature: f.id, name: f.name, link: GAME_URL[env] + "?unlock=" + token });
   }
+  if (b.action === "bc.invite_bulk") {                // a group: everyone with an email, early-access opt-ins, one game version, or picked emails
+    const feature = String(b.feature || "farms").slice(0, 40), env = b.env === "dev" ? "dev" : "beta", aud = String(b.audience || "");
+    const { data: f } = await db.from("bc_features").select("id,name").eq("id", feature).maybeSingle();
+    if (!f) return j({ error: "Unknown feature" }, 400);
+    const { data: em } = await db.from("bc_emails").select("email,version,early_access,unsubscribed_at,pid").is("unsubscribed_at", null).limit(5000);
+    const E = em || [];
+    let list: string[] = [];
+    if (aud === "all") list = E.map((r: any) => r.email);
+    else if (aud === "early") list = E.filter((r: any) => r.early_access).map((r: any) => r.email);
+    else if (aud === "version") {
+      const v = String(b.version || "");
+      const { data: pv } = await db.from("bc_players").select("id").eq("version", v).limit(5000);
+      const pids = new Set((pv || []).map((x: any) => x.id));
+      list = E.filter((r: any) => r.version === v || (r.pid && pids.has(r.pid))).map((r: any) => r.email);
+    } else if (aud === "picked") list = (Array.isArray(b.emails) ? b.emails : []).map((x: any) => String(x || "").trim().toLowerCase()).filter((x: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x));
+    else return j({ error: "Pick who to invite" }, 400);
+    list = [...new Set(list.map((x) => x.toLowerCase()))].slice(0, 500);
+    let skipped = 0;
+    if (b.skip_invited !== false && list.length) {
+      const now = new Date().toISOString();
+      const [{ data: iv }, { data: gv }] = await Promise.all([
+        db.from("bc_feature_invites").select("email").eq("feature", feature).is("revoked_at", null).gt("expires_at", now).in("email", list),
+        db.from("bc_feature_grants").select("email").eq("feature", feature).is("revoked_at", null).in("email", list),
+      ]);
+      const had = new Set([...(iv || []), ...(gv || [])].map((x: any) => String(x.email || "").toLowerCase()));
+      const before = list.length; list = list.filter((x) => !had.has(x)); skipped = before - list.length;
+    }
+    const rows = list.map((email) => ({ token: newToken(), feature, email, expires_at: new Date(Date.now() + 60 * 864e5).toISOString() }));
+    if (rows.length) { const { error } = await db.from("bc_feature_invites").insert(rows); if (error) return j({ error: error.message }, 500); }
+    return j({ name: f.name, feature, skipped, invites: rows.map((r) => ({ email: r.email, token: r.token, link: GAME_URL[env] + "?unlock=" + r.token })) });
+  }
+  if (b.action === "bc.invites_sent") { const t = (Array.isArray(b.tokens) ? b.tokens : []).map((x: any) => String(x).slice(0, 64)).slice(0, 500); if (t.length) await db.from("bc_feature_invites").update({ sent_at: new Date().toISOString() }).in("token", t); return j({ ok: true }); }
   if (b.action === "bc.invite_sent") { await db.from("bc_feature_invites").update({ sent_at: new Date().toISOString() }).eq("token", String(b.token || "").slice(0, 64)); return j({ ok: true }); }
   if (b.action === "bc.invite_revoke") { await db.from("bc_feature_invites").update({ revoked_at: new Date().toISOString() }).eq("token", String(b.token || "").slice(0, 64)); return j({ ok: true }); }
   if (b.action === "bc.grant_revoke") { await db.from("bc_feature_grants").update({ revoked_at: new Date().toISOString() }).eq("id", Number(b.id) || 0); return j({ ok: true }); }
@@ -126,6 +158,7 @@ Deno.serve(async (req) => {
       invites: I.slice(0, 300).map((r: any) => ({ token: r.token, feature: r.feature, email: r.email, at: r.created_at, sent: r.sent_at, expires: r.expires_at, state: invState(r), devices: (byTok[r.token] || []).length, max: r.max_devices })),
       grants: GR.slice(0, 300).map((g: any) => ({ id: g.id, feature: g.feature, pid: g.pid, name: names[g.pid] || null, email: g.email, at: g.granted_at, off: !!g.revoked_at, device: devLabel(g.device) })),
       early: E.filter((r: any) => r.early_access).slice(0, 300).map((r: any) => ({ email: r.email, at: r.created_at, unsub: !!r.unsubscribed_at, pid: r.pid || null })),
+      versions: (() => { const m: Record<string, number> = {}; E.filter((r: any) => !r.unsubscribed_at && r.version).forEach((r: any) => { m[r.version] = (m[r.version] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[0] < a[0] ? -1 : 1).map(([k, n]) => ({ k, n })); })(),
       beans: top(beanCount), partners: top(partnerCount),
       recommend: count(C.map((r: any) => r.csat && r.csat.recommend)), who: count(C.map((r: any) => r.csat && r.csat.who)),
       days, countries: count(T.map((r: any) => r.country)), cities: count(T.map((r: any) => [r.city, r.country].filter(Boolean).join(", "))),
