@@ -2222,19 +2222,19 @@ function jnSumRefresh() {
 // only after each farm agrees in writing. The "Real origin" notes are sourced facts about the region, not about the farm.
 // One game day = one shift: roast dates, resting and freshness count shifts, so time away costs nothing.
 const FARMS = [
-  { id: 'passroad', name: 'Pass Road Growers', place: 'Ilocos Sur', type: 'Fine Robusta', col: '#8a5a33', leaf: '#4f7a3a',
+  { id: 'passroad', name: 'Pass Road Growers', place: 'Ilocos Sur', type: 'Fine Robusta', col: '#c9a273', leaf: '#4f7a3a',
     from: 'Manang Lorna, Pass Road Growers',
     letter: 'Word reached our hills that your café keeps serving five-star cups. Our pickers chose only the ripest red cherries this season. Would you try our Robusta?',
     gate: { t: 'Serve 15 five-star drinks', f: () => [(S.stats.five || 0), 15], lv: 3 },
     story: 'Forty families farm the slopes above an old mountain road. They dry their cherries whole on raised beds, which gives this Robusta its sweet, nutty body. It holds up well under milk.',
     real: { t: 'Real origin: Ilocos Sur farmers in Gregorio del Pilar and Sigay took the top 5 Robusta places at the 2023 Philippine Coffee Quality Competition.', src: 'MindaNews, June 2023', url: 'https://mindanews.com/business/2023/06/mindanao-coffee-farmers-sweep-pcqc-2023/' } },
-  { id: 'ulap', name: 'Ulap Ridge Farm', place: 'Benguet', type: 'Highland Arabica', col: '#b0703c', leaf: '#3d6b47',
+  { id: 'ulap', name: 'Ulap Ridge Farm', place: 'Benguet', type: 'Highland Arabica', col: '#d8b98a', leaf: '#3d6b47',
     from: 'Kuya Ben, Ulap Ridge Farm',
     letter: 'Your café rating is the talk of the mountain trail. We grow Typica up in the clouds, washed and dried slowly. We think your milk and your hands would do it justice.',
     gate: { t: 'Reach a 4.5 café rating with 60+ drinks served', f: () => [Math.round(S.rep * 10) / 10 >= 4.5 && (S.stats.served || 0) >= 60 ? 1 : 0, 1], lv: 5 },
     story: 'The farm sits at 1,600 m where the mist comes in every afternoon. Old Typica trees ripen slowly in the cold, so the cup is bright and floral, like lemon peel and jasmine.',
     real: { t: 'Real origin: Benguet Arabica dates back to the 1870s, and the 2025 national Arabica champion came from La Trinidad, Benguet.', src: 'Wikipedia · Benguet coffee; BusinessWorld 2025', url: 'https://en.wikipedia.org/wiki/Benguet_coffee' } },
-  { id: 'baraco', name: 'Baraco Hill Heritage', place: 'Batangas', type: 'Barako (Liberica)', col: '#5a3320', leaf: '#556b2f',
+  { id: 'baraco', name: 'Baraco Hill Heritage', place: 'Batangas', type: 'Barako (Liberica)', col: '#a87c50', leaf: '#556b2f',
     from: 'Lolo Andoy, Baraco Hill Heritage',
     letter: 'My grandfather planted these Barako trees. Few cafés still serve them. You earned a certificate with another farm\'s beans, so we know you treat coffee with respect. Here is ours.',
     gate: { t: 'Earn any Bronze bean certificate and serve 150 drinks', f: () => [farmCertCount(1) >= 1 && (S.stats.served || 0) >= 150 ? 1 : 0, 1], lv: 7 },
@@ -2261,7 +2261,7 @@ const BEANS = [
 const BEAN = Object.fromEntries(BEANS.map(b => [b.id, b]));
 const BAG_G = 500, SAMPLE_G = 250, DOSE_G = 18, EX_WEEK = 2, SHIFT_TRUST_CAP = 10;
 const TIERS = ['', 'Bronze', 'Silver', 'Gold', 'Heritage'];
-const TIER_COL = [['#555', '#333'], ['#c98a4b', '#8a5a35'], ['#b9c2c8', '#7f8a91'], ['#f2b632', '#b07b14'], ['#2aa392', '#1d7a6d']];
+const TIER_COL = [['#a8968a', '#7a685c'], ['#c98a4b', '#8a5a35'], ['#b9c2c8', '#7f8a91'], ['#f2b632', '#b07b14'], ['#2aa392', '#1d7a6d']];
 const TIER_PTS = [0, 10, 25, 50, 100];
 // Certificates in this update. Calibrated arrives with the calibration game.
 const CERTS = [
@@ -2310,7 +2310,7 @@ const activeBean = () => { const a = S.farm.active; return a && BEAN[a] && grams
 
 // ---------- art ----------
 const farmSeal = (t, size = 44) => { const [a, b] = TIER_COL[t]; return `<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true"><path d="M14 30l-4 16 8-4 6 6 2-16zM34 30l4 16-8-4-6 6-2-16z" fill="${b}"/><circle cx="24" cy="20" r="16" fill="${a}"/><circle cx="24" cy="20" r="11" fill="none" stroke="#fff8" stroke-width="2"/><ellipse cx="24" cy="20" rx="4.5" ry="6.5" fill="#5a3320"/><path d="M24 14c-2 4-2 8 0 12" stroke="#f4ead8" stroke-width="1.4" fill="none"/></svg>`; };
-const beanArt = (b, size = 56) => { const f = FARM[b.farm]; return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="${b.ex ? '#f2b632' : '#e0a05e'}"/><path d="M4 42c10-6 18-16 28-28 6 10 14 20 28 28-10 9-46 11-56 0z" fill="${f.leaf}"/><path d="M14 52h36l-3-16H17z" fill="${f.col}"/><path d="M17 36l2-6h26l2 6" fill="#3a2116"/><rect x="22" y="40" width="20" height="9" rx="2" fill="#f4ead8"/><ellipse cx="32" cy="44.5" rx="3" ry="4" fill="#5a3320"/><path d="M32 41c-1.2 2.2-1.2 4.8 0 7" stroke="#f4ead8" stroke-width="1" fill="none"/></svg>`; };
+const beanArt = (b, size = 56) => { const f = FARM[b.farm]; return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="${b.ex ? '#f2b632' : '#f0c48a'}"/><path d="M3 40L17 21l8 9 11-16 25 26z" fill="${f.leaf}"/><path d="M36 14l-4 6 3-1 2 3 2-4z" fill="#f4ead8" opacity=".85"/><path d="M19 59c-4-8-3-17 3-24l2-3c5-2 11-2 16 0l2 3c6 7 7 16 3 24z" fill="${f.col}" stroke="#3a2116" stroke-width="1.6"/><path d="M23 31c5 2 13 2 18 0" stroke="#3a2116" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M24 30l-3-4M40 30l3-4" stroke="#3a2116" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="32" cy="46" rx="6" ry="8" fill="#3a2116" transform="rotate(-18 32 46)"/><path d="M33 39c-3 4-3 10-1 14" stroke="${f.col}" stroke-width="1.6" fill="none" transform="rotate(-18 32 46)"/></svg>`; };
 const stampArt = `<svg class="fmStamp" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" fill="#c0392b"/><circle cx="30" cy="30" r="21" fill="none" stroke="#f4ead8" stroke-width="2" stroke-dasharray="3 3"/><path d="M18 36c6-14 18-16 24-4-8-2-14 0-24 4z" fill="#f4ead8"/><path d="M30 22v16" stroke="#c0392b" stroke-width="2"/></svg>`;
 if (typeof JN_ICON === 'object') JN_ICON.bean = id => beanArt(BEAN[id] || BEANS[0], 40);
 
