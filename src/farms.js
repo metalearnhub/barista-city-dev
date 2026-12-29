@@ -259,7 +259,7 @@ function openFarms() {
       return `<div class="fmFarm">${beanArt(BEAN[f.id], 46)}<span><b>${f.name}</b><small>${f.place} · ${f.type} · partner since day ${p.since}</small>
         <span class="fmTrust"><span class="pill xpP">Trust ${L}</span><span class="jnBar"><i style="width:${Math.min(100, (pts - lo) / (hi - lo) * 100)}%"></i></span></span>
         <small>${nx ? `Trust ${nx[0]}: ${nx[1]}` : 'Every trust level: a little more love from the farm'} · up to +${SHIFT_TRUST_CAP} a shift</small></span></div>`; }
-    if (lt) return `<div class="fmFarm">${beanArt(BEAN[f.id], 46)}<span><b>${f.name}</b><small>${f.place} · sent you a letter</small><button class="chip" data-fmletter="${f.id}">Read the letter</button></span></div>`;
+    if (lt || farmGateOk(f)) return `<div class="fmFarm">${beanArt(BEAN[f.id], 46)}<span><b>${f.name}</b><small>${f.place} · sent you a letter</small><button class="chip" data-fmletter="${f.id}">Read the letter</button></span></div>`;
     const [a, n] = f.gate.f(), lvOk = S.lvl >= f.gate.lv;
     return `<div class="fmFarm locked">${jnSvg('<circle cx="20" cy="20" r="18" fill="#4a2f21"/><rect x="13" y="19" width="14" height="11" rx="2" fill="#a88b72"/><path d="M16 19v-3a4 4 0 018 0v3" fill="none" stroke="#a88b72" stroke-width="2.4"/>')}<span><b>${f.name}</b><small>${f.place} · ${f.type}</small>
       <small>${lvOk ? f.gate.t : `Level ${f.gate.lv}, then: ${f.gate.t.toLowerCase()}`}</small>${n > 1 && lvOk ? `<span class="jnBar"><i style="width:${Math.min(100, a / n * 100)}%"></i></span>` : ''}</span></div>`;
