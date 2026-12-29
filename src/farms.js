@@ -133,6 +133,7 @@ function farmAccept(fid, back) {
 
 // ---------- in play ----------
 function farmShiftStart() {
+  if (!featOn('farms')) return;                                   // early access: farm partners unlock by email invite
   S.farm.gain = {}; S.farm.shiftLog = { cups: 0, tips: 0, trust: {}, certs: [], beans: {} };
   const b = activeBean();
   if (b) { setTimeout(() => toast(`Grinding ${b.name} today`, 'good'), 900); }
@@ -140,6 +141,7 @@ function farmShiftStart() {
 }
 // Called by serveCup for a paid cup. Returns the origin tip to add.
 function farmOnServe(g, ev, mul) {
+  if (!featOn('farms')) return 0;
   const b = activeBean(); if (!b) return 0;
   const bag = openBag(b.id); if (!bag) return 0;
   const fr = freshOf(bag);
@@ -179,6 +181,7 @@ function farmCertCheck(bid) {
 }
 // After a shift: what the beans did, and a letter if one arrived.
 function farmSummary() {
+  if (!featOn('farms')) return '';
   const L = S.farm.shiftLog, nl = farmNewLetter();
   let h = '';
   if (L && L.cups) {
@@ -194,7 +197,7 @@ function farmBindSummary(back) { document.querySelectorAll('[data-fmletter]').fo
 
 // ---------- home screen block ----------
 function farmHome() {
-  if (!S.tutDone) return '';
+  if (!S.tutDone || !featOn('farms')) return '';
   const nl = farmNextLetter(), ps = farmPartners(), b = activeBean(), goal = farmNextGoal();
   if (!ps.length && !nl) {
     if (!goal) return '';
@@ -221,6 +224,7 @@ function farmTabs(on) {
 }
 function farmBindTabs() { document.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => ({ pantry: openPantry, farms: openFarms, certs: openCerts, stall: openStall })[b.dataset.fmt]()); }
 function openPantry() {
+  if (!featOn('farms')) { openHome(); return; }
   const owned = beansOwned(), a = activeBean();
   const rows = owned.map(b => { const r = S.farm.rec[b.id] || {}, g = gramsOf(b.id), on = a && a.id === b.id, c = S.farm.certs[b.id] || {};
     const best = Math.max(0, ...Object.values(c));
@@ -260,6 +264,7 @@ function openBean(id, back) {
   $('fmBack').onclick = () => { beanFace = 'front'; (back || openPantry)(); };
 }
 function openFarms() {
+  if (!featOn('farms')) { openHome(); return; }
   const rows = FARMS.map(f => {
     const p = S.farm.partners[f.id], L = farmTrust(f.id), lt = S.farm.letters[f.id];
     if (p) { const pts = p.pts || 0, lo = trustNeed(L), hi = trustNeed(L + 1), nx = TRUST_REWARDS.find(r => r[0] > L);
@@ -325,6 +330,7 @@ Object.assign(JM, {
   certs: (t, n) => [farmCertCount(t), n],
   calib: p => [Math.max(0, ...Object.values(S.farm.rec).map(r => r.calBest || 0)), p]
 });
+if (featOn('farms')) {                                            // early access: the Origins stages only exist once farms are unlocked
 JN.push(
   { n: 14, name: 'First beans', lv: 22, chest: 350, m: [['s14a', 'Accept a farm\'s sample beans', 60, 40, 'farms', 'farmAcc', 1], ['s14b', 'Serve 20 cups of partner beans', 80, 45, 'play', 'beanCups', 20], ['s14c', 'Reach trust 3 with a farm', 90, 50, 'farms', 'trust', 3], ['s14d', 'Dial in a bag scoring 70%+', 70, 40, 'farms', 'calib', 70]],
     u: [{ k: 'bean', a: 'passroad-x', t: 'Exclusive lots' }, { k: 'rank', t: 'Origin barista' }] },
@@ -333,3 +339,4 @@ JN.push(
 );
 // Saves that finished stage 13 before the Origins chapter existed move on to stage 14.
 if (S.jn && S.jn.stage === 13 && S.jn.cleared.includes(13)) { S.jn.stage = 14; JN[13].m.forEach(m => { if (jnDone(jnMis(m))) S.jn.seen[m[0]] = 1; }); save(); }
+}

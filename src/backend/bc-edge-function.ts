@@ -1,4 +1,5 @@
-// Barista City Beta: consent log, one-time download links, CSAT, feedback, ratings, update emails and opt-in gameplay stats.
+// Barista City Beta: consent log, one-time download links, CSAT, feedback, ratings, update emails, opt-in gameplay stats
+// and early-access features unlocked per device by an emailed invite (features / invite / claim).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -105,9 +106,39 @@ Deno.serve(async (req) => {
       const email = (clip(b.email, 200) || "").trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json(req, { error: "That email doesn't look right." }, 400);
       if (b.agree !== true) return json(req, { error: "Tick the box to get update emails." }, 400);
-      const { error } = await db.from("bc_emails").upsert({ email, source: clip(b.source, 30), version: clip(b.version, 30), consent_text: clip(b.consent_text, 300), ip, unsubscribed_at: null }, { onConflict: "email" });
+      const row: any = { email, source: clip(b.source, 30), version: clip(b.version, 30), consent_text: clip(b.consent_text, 300), ip, unsubscribed_at: null };
+      if (b.early === true) row.early_access = true;                       // also wants invites to try new features first
+      const epid = clip(b.pid, 40); if (epid && /^[a-z0-9-]{16,40}$/.test(epid)) row.pid = epid;
+      const { error } = await db.from("bc_emails").upsert(row, { onConflict: "email" });
       if (error) throw error;
       return json(req, { status: "ok" });
+    }
+    if (b.action === "features" || b.action === "invite" || b.action === "claim") {     // early access: a feature turns on only for devices that claimed an emailed invite
+      const pid = clip(b.pid, 40) || "";
+      if (!/^[a-z0-9-]{16,40}$/.test(pid)) return json(req, { error: "bad id" }, 400);
+      if (b.action === "features") {
+        const { data: all } = await db.from("bc_features").select("id").eq("released_to_all", true);
+        const { data: g } = await db.from("bc_feature_grants").select("feature").eq("pid", pid).is("revoked_at", null);
+        return json(req, { status: "ok", features: [...new Set([...(all || []).map((x: any) => x.id), ...(g || []).map((x: any) => x.feature)])] });
+      }
+      const token = clip(b.token, 64) || "";
+      if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return json(req, { status: "invalid" });
+      const { data: inv } = await db.from("bc_feature_invites").select("token, feature, email, expires_at, max_devices, revoked_at, bc_features(name, about)").eq("token", token).maybeSingle();
+      if (!inv) return json(req, { status: "invalid" });
+      const f: any = (inv as any).bc_features || {};
+      const info = { feature: inv.feature, name: f.name || inv.feature, about: f.about || "" };
+      const { data: mine } = await db.from("bc_feature_grants").select("id, revoked_at").eq("feature", inv.feature).eq("pid", pid).maybeSingle();
+      if (mine && !mine.revoked_at) return json(req, { status: "already", ...info });
+      if (inv.revoked_at) return json(req, { status: "revoked", ...info });
+      if (Date.parse(inv.expires_at) < Date.now()) return json(req, { status: "expired", ...info });
+      const { count } = await db.from("bc_feature_grants").select("id", { count: "exact", head: true }).eq("invite_token", token).is("revoked_at", null);
+      const left = Math.max(0, (inv.max_devices || 1) - (count || 0));
+      if (!left) return json(req, { status: "full", ...info });
+      if (b.action === "invite") return json(req, { status: "ok", devices_left: left, ...info });
+      const grant = { feature: inv.feature, pid, email: inv.email, invite_token: token, device: dev, granted_at: new Date().toISOString(), revoked_at: null };
+      const { error } = await db.from("bc_feature_grants").upsert(grant, { onConflict: "feature,pid" });
+      if (error) throw error;
+      return json(req, { status: "ok", devices_left: left - 1, ...info });
     }
     if (b.action === "stats" || b.action === "stats_delete") {        // gameplay stats, only sent after the player agreed in the game
       const pid = clip(b.pid, 40) || "";

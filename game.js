@@ -56,6 +56,121 @@ function toast(msg, cls = '') {
   while ($('toast').children.length > 3) $('toast').firstChild.remove();
 }
 function volume(d) { return d.layers.reduce((a, l) => a + l.ml, 0) + (d.milk && !d.milk.cold ? d.milk.ml * d.milk.foam / 100 : 0); }
+// ---------------- Early access: new features unlock per device after the player accepts an emailed invite ----------------
+// The code ships to everyone; a feature only shows when this device holds a grant from the server (bc edge function:
+// features / invite / claim). The grant list is cached in localStorage so the game starts offline with the right features.
+// Not a hard lock: the code is in the page. It decides what the game shows, not who can read the code.
+const BC_FEATK = 'barista-city-feat-v1', BC_UNLOCKK = 'barista-city-unlock', BC_FEATDEV = 'barista-city-feat-dev';
+const BC_FEATS = {
+  farms: { name: 'Farm partners & bean calibration', short: 'Farm partners',
+    pts: ['Partner with three Philippine coffee farms and read their letters', 'Keep a bean pantry, buy bags at your Farm stall and earn origin tips', 'Dial in each new bag in 3 test shots: grind, dose, yield and taste', 'Earn bean certificates and two new Journey stages'] } };
+let BC_FEAT = {};
+try { BC_FEAT = JSON.parse(localStorage.getItem(BC_FEATK) || '{}') || {}; } catch (e) { BC_FEAT = {}; }
+// Dev only: ?feat=all turns every feature on for testing on this device, ?feat=off turns that back off.
+let BC_FEAT_ALL = false;
+try {
+  if (window.BC_ENV === 'dev') {
+    const f = new URLSearchParams(location.search).get('feat');
+    if (f === 'all') localStorage.setItem(BC_FEATDEV, 'all'); else if (f === 'off') localStorage.removeItem(BC_FEATDEV);
+    BC_FEAT_ALL = localStorage.getItem(BC_FEATDEV) === 'all';
+  }
+} catch (e) {}
+function featOn(id) { return BC_FEAT_ALL || !!BC_FEAT[id]; }
+function featSet(list) {
+  const nx = {}; (list || []).forEach(id => { if (BC_FEATS[id]) nx[id] = 1; });
+  const gained = Object.keys(nx).filter(id => !BC_FEAT[id]), lost = Object.keys(BC_FEAT).filter(id => !nx[id]);
+  BC_FEAT = nx; try { localStorage.setItem(BC_FEATK, JSON.stringify(nx)); } catch (e) {}
+  return { gained, lost };
+}
+const featInShift = () => typeof G !== 'undefined' && G.running && !G.ended && !G.practice;
+function featReload(hash) { const u = new URL(location.href); u.searchParams.delete('unlock'); u.hash = hash || ''; location.replace(u.href); }
+
+// The invite link opens the game with ?unlock=TOKEN (the download gate keeps it for a first visit).
+function featPendingToken() {
+  let t = null;
+  try { t = new URLSearchParams(location.search).get('unlock'); } catch (e) {}
+  if (t && /^[A-Za-z0-9_-]{16,64}$/.test(t)) { try { localStorage.setItem(BC_UNLOCKK, t); } catch (e) {} }
+  else { try { t = localStorage.getItem(BC_UNLOCKK); } catch (e) {} }
+  if (location.search.includes('unlock=')) { try { const u = new URL(location.href); u.searchParams.delete('unlock'); history.replaceState(null, '', u.href); } catch (e) {} }
+  return t && /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : null;
+}
+const featDrop = () => { try { localStorage.removeItem(BC_UNLOCKK); } catch (e) {} };
+const featPts = id => `<ul class="ftPts">${(BC_FEATS[id] ? BC_FEATS[id].pts : []).map(p => `<li>${p}</li>`).join('')}</ul>`;
+function featClaimUI(token) {
+  if (featInShift()) { toast('Your update invite is waiting. Finish the shift to open it.', 'good'); return; }
+  openSheet(`<div class="ftCard"><span class="ftK">EARLY ACCESS INVITE</span><h2>Get the update</h2><p class="note" id="ftInfo">Checking your invite…</p><div id="ftAct"></div></div>`, true);
+  const pid = bcPid(true), act = h => { const a = $('ftAct'); if (a) a.innerHTML = h; }, info = h => { const a = $('ftInfo'); if (a) a.innerHTML = h; };
+  const bad = msg => { featDrop(); info(msg); act(`<button class="big" id="ftOk">Back to the café</button>`); $('ftOk').onclick = () => { closeSheet(); openHome(); }; };
+  bcSend({ action: 'invite', pid, token }).then(j => {
+    const f = BC_FEATS[j.feature] || { name: j.name || 'New feature', pts: [] };
+    if (j.status === 'already') { featDrop(); featSet(Object.keys(BC_FEAT).concat(j.feature)); featReload('unlocked=' + j.feature); return; }
+    if (j.status === 'invalid') return bad('This invite link isn\u2019t valid. Check that the whole link from the email was opened.');
+    if (j.status === 'expired') return bad(`This invite for ${f.name} has expired. Reply to the email and ask for a new one.`);
+    if (j.status === 'revoked') return bad('This invite was turned off by the developer.');
+    if (j.status === 'full') return bad('This invite has already been used on its 3 devices. Reply to the email if you need it on another phone.');
+    info(`<b>${f.name}</b> is ready for you.`);
+    act(`${featPts(j.feature)}<p class="note">Tap below on the phone you play on. It unlocks on this device only${j.devices_left > 1 ? `, and the same email link works on ${j.devices_left - 1} more of your devices` : ''}. Your progress stays as it is.</p>
+      <button class="big" id="ftGet">Get the update</button><button class="big warm" id="ftLater" style="margin-top:8px">Not now</button><p class="note" id="ftMsg"></p>`);
+    $('ftLater').onclick = () => { closeSheet(); openHome(); };
+    $('ftGet').onclick = async () => {
+      $('ftGet').disabled = true; $('ftMsg').textContent = 'Unlocking…';
+      try {
+        const r = await bcSend({ action: 'claim', pid, token });
+        if (r.status === 'ok' || r.status === 'already') { featDrop(); featSet(Object.keys(BC_FEAT).concat(r.feature)); try { SFX.play('ding'); } catch (e) {} featReload('unlocked=' + r.feature); }
+        else { $('ftMsg').textContent = r.status === 'full' ? 'This invite has already been used on its 3 devices.' : 'That didn\u2019t work. Please open the email link again.'; $('ftGet').disabled = false; }
+      } catch (e) { $('ftMsg').textContent = e.message; $('ftGet').disabled = false; }
+    };
+  }).catch(e => { info(e.message + ' Your invite is kept, so it opens again next time.'); act(`<button class="big" id="ftOk">Back to the café</button>`); $('ftOk').onclick = () => { closeSheet(); openHome(); }; });
+}
+// The "unlocked" moment after the page comes back with the feature on.
+function featCelebrate(id) {
+  const f = BC_FEATS[id]; if (!f || !featOn(id)) return;
+  try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
+  openSheet(`<div class="ftCard ftWin"><div class="ftBurst" aria-hidden="true">${'<i></i>'.repeat(14)}</div><span class="ftK">UNLOCKED ON THIS DEVICE</span><h2>${f.name}</h2>${featPts(id)}
+    <p class="note">You're one of the first players to get it. Tell the developer what you think in About &gt; Rate it.</p>
+    <button class="big" id="ftGo">Meet the farms</button><button class="big warm" id="ftHome" style="margin-top:8px">Back to the café</button></div>`, true);
+  try { SFX.play('ding'); } catch (e) {}
+  $('ftGo').onclick = () => { closeSheet(); if (id === 'farms' && typeof openFarms === 'function') openFarms(); else openHome(); };
+  $('ftHome').onclick = () => { closeSheet(); openHome(); };
+}
+// On open and when coming back: ask the server which features this device holds.
+function featRefresh() {
+  const pid = bcPid(false); if (!pid || !window.fetch) return;
+  bcSend({ action: 'features', pid }).then(j => {
+    if (!j || !Array.isArray(j.features)) return;
+    const ch = featSet(j.features); if (!ch.gained.length && !ch.lost.length) return;
+    if (featInShift()) return;                                   // takes effect on the next open
+    const key = 'bc-feat-' + JSON.stringify(BC_FEAT); let tried = false; try { tried = sessionStorage.getItem(key); sessionStorage.setItem(key, '1'); } catch (e) {}
+    if (!tried) featReload(ch.gained.length ? 'unlocked=' + ch.gained[0] : '');
+  }).catch(() => {});
+}
+function featStart() {
+  const m = location.hash.match(/unlocked=([a-z0-9-]+)/);
+  const t = featPendingToken();
+  if (m && featOn(m[1])) setTimeout(() => featCelebrate(m[1]), 700);
+  else if (t) setTimeout(() => featClaimUI(t), 900);
+  if (BC_FEAT_ALL) setTimeout(() => toast('Dev: every early-access feature is on (?feat=off to stop)'), 1200);
+  setTimeout(featRefresh, 2500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) featRefresh(); });
+}
+// Settings: what this device has unlocked, and the opt-in for invite emails.
+function featSettingsHtml() {
+  const on = Object.keys(BC_FEATS).filter(featOn);
+  return `<h3>Early access</h3><p class="note">${on.length ? 'Unlocked on this device: ' + on.map(id => BC_FEATS[id].name).join(', ') + '.' : 'New features come to players who accept an email invite first. Leave your email to get invites.'}</p>
+    <input id="ftEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" style="width:100%;box-sizing:border-box">
+    <label class="bcCheck"><input type="checkbox" id="ftEmailOk"> Yes, email me invites to try new Barista City features before everyone else.</label>
+    <button class="big warm" id="ftJoin">Get early access invites</button><p class="note" id="ftJoinMsg"></p>`;
+}
+function featSettingsBind() {
+  const b = $('ftJoin'); if (!b) return;
+  b.onclick = async () => {
+    const em = $('ftEmail').value.trim(), tx = $('ftJoinMsg');
+    if (!$('ftEmailOk').checked) { tx.textContent = 'Tick the box so we know you want the invites.'; return; }
+    tx.textContent = 'Sending…';
+    try { await bcSend({ action: 'email', email: em, agree: true, early: true, pid: bcPid(true), source: 'early-access', consent_text: 'Yes, email me invites to try new Barista City features before everyone else.' }); tx.textContent = "You're on the early access list. The invite comes by email; open its link on this phone."; }
+    catch (e) { tx.textContent = e.message; }
+  };
+}
 function genSpec(lv) {
   const pool = unlockedDrinks(lv);
   const weights = pool.map(d => 1 + (d.lvl >= lv - 1 ? 0.8 : 0));
@@ -2352,6 +2467,7 @@ function farmAccept(fid, back) {
 
 // ---------- in play ----------
 function farmShiftStart() {
+  if (!featOn('farms')) return;                                   // early access: farm partners unlock by email invite
   S.farm.gain = {}; S.farm.shiftLog = { cups: 0, tips: 0, trust: {}, certs: [], beans: {} };
   const b = activeBean();
   if (b) { setTimeout(() => toast(`Grinding ${b.name} today`, 'good'), 900); }
@@ -2359,6 +2475,7 @@ function farmShiftStart() {
 }
 // Called by serveCup for a paid cup. Returns the origin tip to add.
 function farmOnServe(g, ev, mul) {
+  if (!featOn('farms')) return 0;
   const b = activeBean(); if (!b) return 0;
   const bag = openBag(b.id); if (!bag) return 0;
   const fr = freshOf(bag);
@@ -2398,6 +2515,7 @@ function farmCertCheck(bid) {
 }
 // After a shift: what the beans did, and a letter if one arrived.
 function farmSummary() {
+  if (!featOn('farms')) return '';
   const L = S.farm.shiftLog, nl = farmNewLetter();
   let h = '';
   if (L && L.cups) {
@@ -2413,7 +2531,7 @@ function farmBindSummary(back) { document.querySelectorAll('[data-fmletter]').fo
 
 // ---------- home screen block ----------
 function farmHome() {
-  if (!S.tutDone) return '';
+  if (!S.tutDone || !featOn('farms')) return '';
   const nl = farmNextLetter(), ps = farmPartners(), b = activeBean(), goal = farmNextGoal();
   if (!ps.length && !nl) {
     if (!goal) return '';
@@ -2440,6 +2558,7 @@ function farmTabs(on) {
 }
 function farmBindTabs() { document.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => ({ pantry: openPantry, farms: openFarms, certs: openCerts, stall: openStall })[b.dataset.fmt]()); }
 function openPantry() {
+  if (!featOn('farms')) { openHome(); return; }
   const owned = beansOwned(), a = activeBean();
   const rows = owned.map(b => { const r = S.farm.rec[b.id] || {}, g = gramsOf(b.id), on = a && a.id === b.id, c = S.farm.certs[b.id] || {};
     const best = Math.max(0, ...Object.values(c));
@@ -2479,6 +2598,7 @@ function openBean(id, back) {
   $('fmBack').onclick = () => { beanFace = 'front'; (back || openPantry)(); };
 }
 function openFarms() {
+  if (!featOn('farms')) { openHome(); return; }
   const rows = FARMS.map(f => {
     const p = S.farm.partners[f.id], L = farmTrust(f.id), lt = S.farm.letters[f.id];
     if (p) { const pts = p.pts || 0, lo = trustNeed(L), hi = trustNeed(L + 1), nx = TRUST_REWARDS.find(r => r[0] > L);
@@ -2544,6 +2664,7 @@ Object.assign(JM, {
   certs: (t, n) => [farmCertCount(t), n],
   calib: p => [Math.max(0, ...Object.values(S.farm.rec).map(r => r.calBest || 0)), p]
 });
+if (featOn('farms')) {                                            // early access: the Origins stages only exist once farms are unlocked
 JN.push(
   { n: 14, name: 'First beans', lv: 22, chest: 350, m: [['s14a', 'Accept a farm\'s sample beans', 60, 40, 'farms', 'farmAcc', 1], ['s14b', 'Serve 20 cups of partner beans', 80, 45, 'play', 'beanCups', 20], ['s14c', 'Reach trust 3 with a farm', 90, 50, 'farms', 'trust', 3], ['s14d', 'Dial in a bag scoring 70%+', 70, 40, 'farms', 'calib', 70]],
     u: [{ k: 'bean', a: 'passroad-x', t: 'Exclusive lots' }, { k: 'rank', t: 'Origin barista' }] },
@@ -2552,6 +2673,7 @@ JN.push(
 );
 // Saves that finished stage 13 before the Origins chapter existed move on to stage 14.
 if (S.jn && S.jn.stage === 13 && S.jn.cleared.includes(13)) { S.jn.stage = 14; JN[13].m.forEach(m => { if (jnDone(jnMis(m))) S.jn.seen[m[0]] = 1; }); save(); }
+}
 // ---------------- Bean calibration: dial in each new bag in three test shots ----------------
 // You set grind, dose and yield. The shot time comes out of those, and the taste lands somewhere between sour and bitter.
 // Hit the sweet middle. Each bean has its own recipe, each new bag shifts it a little, and resting or stale beans shift the grind.
@@ -2609,6 +2731,7 @@ const CAL_RANGE = { g: [1, 20, 1], d: [16, 21, 0.5], y: [24, 54, 1] };
 
 let calSet = null, calBack = null, calBag = null;
 function openCalibrate(bid, back) {
+  if (!featOn('farms')) { openHome(); return; }                   // early access: comes with farm partners
   if (G.running && !G.practice) { toast('Dial in your beans between shifts'); return; }
   const bag = openBag(bid); if (!bag) { toast('Buy a bag first'); return; }
   calBack = back || null; calBag = bag;
@@ -2783,8 +2906,9 @@ function gearGuide() {
 }
 let shopTab = 'Espresso';
 function openShop() {
+  if (shopTab === 'Farm stall' && !featOn('farms')) shopTab = 'Espresso';
   if (shopTab === 'Farm stall') { openStall(); return; }
-  const groups = ['Espresso', 'Milk', 'Café', 'Farm stall'];
+  const groups = ['Espresso', 'Milk', 'Café'].concat(featOn('farms') ? ['Farm stall'] : []);
   openSheet(`<h2>Upgrades</h2><p class="note">You have <b style="color:var(--gold)">${S.coins}</b> coins.</p>
     <div class="tabs">${groups.map(g => `<button data-sg="${g}" class="${g === shopTab ? 'on' : ''}">${g}</button>`).join('')}</div>
     <div class="list">${GEAR.filter(g => g.group === shopTab).map(g => { const t = tier(g.id), cur = g.tiers[t], nx = g.tiers[t + 1];
@@ -2829,6 +2953,7 @@ function openSettings() {
     <p class="note">Sends your level, coins, drinks, scores, latte art, shift results, device and approximate location so the game can be tuned. Turning it off also deletes what was sent. <a href="#" id="shareWhat">What's sent</a></p>
     <h3>Reminders</h3><div class="setrow wide"><span>Remind me after a day away</span><input type="checkbox" id="remindOn" ${S.settings.remind === true ? 'checked' : ''} style="width:26px;height:26px"></div>
     <p class="note">${pushOk() ? 'One friendly notification about your next mission or reward when you haven\u2019t played for a day. Never at night, at most one per time away.' : pushIos() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on.' : 'This browser can\u2019t show game reminders.'}</p>
+    ${featSettingsHtml()}
     <h3>Progress</h3><p class="note">Move your progress to another copy of Barista City, like Dev and Beta, or another phone.</p>
     <div class="pair"><button class="big warm" id="expBtn">Export progress</button><button class="big warm" id="impBtn">Import progress</button></div>
     <div id="saveBox"></div>
@@ -2836,7 +2961,7 @@ function openSettings() {
   $('remindOn').onchange = async e => { if (e.target.checked) { const ok = await pushOn(); e.target.checked = ok; if (ok) toast('Reminders are on.', 'good'); } else { await pushOff(); toast('Reminders are off.'); } };
   $('shareStats').onchange = e => { bcSetShare(e.target.checked); toast(e.target.checked ? 'Thanks! Your stats will help tune the game.' : 'Stats sharing is off. What was sent is being deleted.'); };
   $('shareWhat').onclick = e => { e.preventDefault(); bcStatsNotice(openSettings); };
-  $('expBtn').onclick = saveExportUI; $('impBtn').onclick = saveImportUI;
+  $('expBtn').onclick = saveExportUI; $('impBtn').onclick = saveImportUI; featSettingsBind();
   bindModePicker(openSettings);
   const vol = (id, k) => $(id).oninput = e => { st[k] = +e.target.value; SFX.setVol(k, st[k]); save(); };
   vol('vMusic', 'music'); vol('vAmb', 'amb'); vol('vSfx', 'sfx');
@@ -2980,7 +3105,7 @@ function updatePauseBtn() { const b = $('pauseBtn'); if (b) b.hidden = !G.runnin
 })();
 if (restoreShift()) { closeSheet(); renderAll(); showPaused(true); }
 Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift, showPaused, endShiftEarly, jnCheck, jnClaim, jnOpenChest, jnCatchup, jnInit, openJourney, openStage, jnBoard, JN, jnCur, jnClaimable });
-Object.assign(window.__bc, { openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });
+Object.assign(window.__bc, { featOn, featSet, featClaimUI, featCelebrate, featRefresh, openShop, openSettings, openHome, openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });
 
 // =====================================================================
 // Latte art. The phone is the cup (tilt it, knock it on the table),
@@ -3578,7 +3703,7 @@ function openAbout(tab) {
       <li>Tap <b>Add to Home screen</b>, then <b>Install</b>.</li><li>Open <b>Barista City</b> from your home screen. It plays full screen and works offline.</li></ol>
     <p class="note">Share it with a friend: <a href="${BC_GET}" target="_blank" rel="noopener">${BC_GET.replace(/^https?:\/\//, '')}</a></p>
     <h3>Changelog</h3>${BC_CHANGES.map(([v, d, l]) => `<div class="bcLog"><b>${v}</b> <span class="note">${d}</span><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}
-    <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; turning it off deletes them. If you turn on reminders, a push address for your device, your time zone and a short note of your next mission are kept so the game can send one reminder after a day away; turning reminders off deletes them. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
+    <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; turning it off deletes them. If you turn on reminders, a push address for your device, your time zone and a short note of your next mission are kept so the game can send one reminder after a day away; turning reminders off deletes them. If you accept an early access invite, the invite's email, a random ID for this device, the device type and the time are kept so the new feature turns on for that device; ask to remove them any time. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
     <p class="note bcVer">Version ${BC_VER_FULL()}</p>`;
   if (t === 'rate') body = `
     <p>How is Barista City so far? It takes under a minute.</p>
@@ -4031,4 +4156,8 @@ function pushOffer(after) {
   $('pushNo').onclick = () => { SFX.play('pop'); S.settings.remind = false; save(); close(); };
   return true;
 }
+
+// Early access: hide what this device hasn't unlocked, open an invite link, check grants (features.js).
+document.querySelectorAll('[data-go="farms"]').forEach(b => { b.style.display = featOn('farms') ? '' : 'none'; });
+featStart();
 }

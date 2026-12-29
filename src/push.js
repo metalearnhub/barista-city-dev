@@ -59,3 +59,7 @@ function pushOffer(after) {
   $('pushNo').onclick = () => { SFX.play('pop'); S.settings.remind = false; save(); close(); };
   return true;
 }
+
+// Early access: hide what this device hasn't unlocked, open an invite link, check grants (features.js).
+document.querySelectorAll('[data-go="farms"]').forEach(b => { b.style.display = featOn('farms') ? '' : 'none'; });
+featStart();

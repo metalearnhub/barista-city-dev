@@ -6,6 +6,7 @@
 var app=(window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: minimal-ui)').matches))||navigator.standalone;
 if(app||(k&&/^[A-Za-z0-9_-]{10,64}$/.test(k))||ls.getItem('barista-city-dltoken')||ls.getItem('barista-city-dlok')||ls.getItem('barista-city-v1')||ls.getItem('barista-city-shift-v1'))return;
 var get=/(^|\.)dijaedadula\.com$/.test(location.hostname)?new URL('get/',location.href.split('#')[0].split('?')[0]).href:'https://apps.dijaedadula.com/games/barista-city/get/',c=q.get('c');
+var u=q.get('unlock');if(u&&/^[A-Za-z0-9_-]{16,64}$/.test(u))ls.setItem('barista-city-unlock',u);
 location.replace(get+(c&&/^[A-Za-z0-9_.~-]{1,400}$/.test(c)?'?c='+encodeURIComponent(c):''));}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Barista City Dev</title>
@@ -36,7 +37,7 @@ location.replace(get+(c&&/^[A-Za-z0-9_.~-]{1,400}$/.test(c)?'?c='+encodeURICompo
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=74">
+<link rel="stylesheet" href="style.css?v=75">
 </head>
 <body>
 <div id="app">
@@ -90,9 +91,9 @@ location.replace(get+(c&&/^[A-Za-z0-9_.~-]{1,400}$/.test(c)?'?c='+encodeURICompo
 <div id="toast" aria-live="polite"></div>
 
 <script>window.BC_ENV='dev';window.BC_PUBLIC='https://apps.dijaedadula.com/games/barista-city/';try{if(!localStorage.getItem('barista-city-v1-backup-dev')){var r=localStorage.getItem('barista-city-v1');if(r)localStorage.setItem('barista-city-v1-backup-dev',r);}}catch(e){}</script><!--DEV-ONLY-->
-<script src="data.js?v=74"></script>
-<script src="audio.js?v=74"></script>
-<script src="game.js?v=74"></script>
+<script src="data.js?v=75"></script>
+<script src="audio.js?v=75"></script>
+<script src="game.js?v=75"></script>
 <script>
 // Installable app + offline play
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

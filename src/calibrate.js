@@ -55,6 +55,7 @@ const CAL_RANGE = { g: [1, 20, 1], d: [16, 21, 0.5], y: [24, 54, 1] };
 
 let calSet = null, calBack = null, calBag = null;
 function openCalibrate(bid, back) {
+  if (!featOn('farms')) { openHome(); return; }                   // early access: comes with farm partners
   if (G.running && !G.practice) { toast('Dial in your beans between shifts'); return; }
   const bag = openBag(bid); if (!bag) { toast('Buy a bag first'); return; }
   calBack = back || null; calBag = bag;
