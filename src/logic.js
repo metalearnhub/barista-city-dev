@@ -247,6 +247,7 @@ function serveCup(c, g) {
     tip = Math.round(g.spec.price * ev.q * ev.q * sp * T.tip * (tier('tipjar') ? 1.2 : 1) * mul);
     if (!g.spec.art && c.drink.art && c.drink.art.poured) { const at = Math.round((1 + 5 * c.drink.art.score) * mul); tip += at; addGFloat(g.slot, 40, `+${at} art tip`, '#fbf4e6', 13); }
     if (tier('pastry') && ev.stars >= 4) { coins += 2; addGFloat(g.slot, 30, '+2 pastry', '#e0b060', 13); }
+    if (typeof farmOnServe === 'function') { try { tip += farmOnServe(g, ev, mul); } catch (e) {} }   // partner bean: origin tip, trust, certificates
     const points = Math.round((ev.q * 100 + sp * 40 + (c.drink.art ? c.drink.art.score * 30 : 0)) * mul);
     xp = [0, -8, 1, 6, 10, 14][ev.stars] + (c.drink.art && c.drink.art.score > 0.8 ? 3 : 0);
     if (combo >= 2) { const b = (combo - 1) * 4; coins += b; G.res.combos = Math.max(G.res.combos || 0, combo); addGFloat(g.slot, 62, `Combo ×${combo}`, '#b9a6ff', 16); SFX.play('combo'); }
@@ -429,6 +430,7 @@ function startShift() {
   Object.assign(G, { running: true, practice: false, tutorial: false, t: 0, dur: 200 + Math.min(S.lvl, 20) * 6, spawnIn: 1, guests: [], focusId: null, ended: false, floats: [], combo: 0, lastServe: -99,
     res: { served: 0, walkouts: 0, stars: [], coins: 0, tips: 0, points: 0, xp: 0, rush: 0, quests: 0, combos: 0, lvl0: S.lvl, perfShots: 0, perfMilks: 0, drinks: {}, arts: [], t0: Date.now() } });
   renderAll(); toast('Café is open!', 'good');
+  try { farmShiftStart(); } catch (e) {}
 }
 function startPractice(id) {
   SFX.init(); startAudio(); closeSheet(); resetWorld();
@@ -457,11 +459,12 @@ function endShift() {
     <div><b>${R.coins}</b><span>coins (${R.tips} tips)</span></div><div><b>×${R.combos || 1}</b><span>best combo</span></div><div><b>${R.xp >= 0 ? '+' : ''}${R.xp}</b><span>XP</span></div></div>
     <p>${R.lvlUp ? `You reached <b>level ${S.lvl}</b>, ${rankName(S.lvl)}.` : R.lvlDown ? `You dropped to level ${S.lvl}.` : `Level ${S.lvl}: ${S.xp} / ${xpNeed(S.lvl)} XP.`} Café rating ${S.rep.toFixed(1)} stars.</p>
     ${typeof jnSummary === 'function' ? jnSummary() : ''}
+    ${typeof farmSummary === 'function' ? farmSummary() : ''}
     <div class="pair"><button class="big" id="againBtn">Next shift</button><button class="big warm" id="shopBtn2">Upgrades</button></div>
     <button class="big ghost bragGo" id="bragBtn2">Brag about it</button>
     <button class="big ghost" id="homeBtn2" style="margin-top:8px">Go outside</button>`, true);
   $('againBtn').onclick = startShift; $('shopBtn2').onclick = openShop; $('bragBtn2').onclick = () => openBrag(); $('homeBtn2').onclick = () => openHome();
-  jnBind(jnSumRefresh);
+  jnBind(jnSumRefresh); try { farmBindSummary(() => openHome()); } catch (e) {}
 }
 
 // ---------------- Main loop ----------------

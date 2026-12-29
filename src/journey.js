@@ -125,7 +125,7 @@ function jnRow(mm, opts = {}) {
   const cl = S.jn.claimed[mm.id], done = jnDone(mm);
   const st = cl ? 'claimed' : done ? 'done' : '';
   const prog = mm.p[1] === 1 ? (done ? 'Done' : 'Not yet') : `${Math.min(mm.p[0], mm.p[1])} / ${mm.p[1]}${/scoring/.test(mm.t) ? '%' : ''}`;
-  const act = opts.noAct ? '' : cl ? '' : done ? `<button class="jnClaim" data-jclaim="${mm.id}">Claim</button>` : `<button class="jnGo" data-jgo="${mm.go}">${{ play: 'Play', shop: 'Shop', art: 'Practice' }[mm.go]}</button>`;
+  const act = opts.noAct ? '' : cl ? '' : done ? `<button class="jnClaim" data-jclaim="${mm.id}">Claim</button>` : `<button class="jnGo" data-jgo="${mm.go}">${{ play: 'Play', shop: 'Shop', art: 'Practice', farms: 'Beans' }[mm.go]}</button>`;
   return `<div class="jnRow ${st}"><span class="jnCk">${cl || done ? JN_ICON.check() : ''}</span>
     <span class="jnTx"><b>${mm.t}</b><small>${cl === 'past' ? 'Done before' : cl ? 'Claimed' : prog} · <span class="pill">+${mm.c}</span> <span class="pill xpP">${mm.x} XP</span></small>
     ${cl ? '' : `<span class="jnBar"><i style="width:${Math.min(100, mm.p[0] / mm.p[1] * 100)}%"></i></span>`}</span>${act}</div>`;
@@ -148,6 +148,7 @@ function jnBind(back) {
 function jnGo(go) {
   SFX.play('pop');
   if (go === 'shop') { openShop(); return; }
+  if (go === 'farms') { openPantry(); return; }
   if (go === 'art') { if (G.running && !G.practice) { closeSheet(); toast('Pour latte art for a guest, or practice after the shift'); return; } closeSheet(); openArtPractice(); return; }
   if (G.running) { closeSheet(); return; }
   startShift();

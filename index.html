@@ -36,7 +36,7 @@ location.replace(get+(c&&/^[A-Za-z0-9_.~-]{1,400}$/.test(c)?'?c='+encodeURICompo
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=68">
+<link rel="stylesheet" href="style.css?v=69">
 </head>
 <body>
 <div id="app">
@@ -66,6 +66,7 @@ location.replace(get+(c&&/^[A-Za-z0-9_.~-]{1,400}$/.test(c)?'?c='+encodeURICompo
     <h2>Barista City</h2>
     <button data-go="home">Café home</button>
     <button data-go="journey">Barista journey</button>
+    <button data-go="farms">Farm partners &amp; beans</button>
     <button data-go="recipes">Recipe book</button>
     <button data-go="shop">Equipment &amp; upgrades</button>
     <button data-go="quests">Daily quests</button>
@@ -89,9 +90,9 @@ location.replace(get+(c&&/^[A-Za-z0-9_.~-]{1,400}$/.test(c)?'?c='+encodeURICompo
 <div id="toast" aria-live="polite"></div>
 
 <script>window.BC_ENV='dev';window.BC_PUBLIC='https://apps.dijaedadula.com/games/barista-city/';try{if(!localStorage.getItem('barista-city-v1-backup-dev')){var r=localStorage.getItem('barista-city-v1');if(r)localStorage.setItem('barista-city-v1-backup-dev',r);}}catch(e){}</script><!--DEV-ONLY-->
-<script src="data.js?v=68"></script>
-<script src="audio.js?v=68"></script>
-<script src="game.js?v=68"></script>
+<script src="data.js?v=69"></script>
+<script src="audio.js?v=69"></script>
+<script src="game.js?v=69"></script>
 <script>
 // Installable app + offline play
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
