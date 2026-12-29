@@ -217,11 +217,12 @@ function artDraw() {
   x.clearRect(0, 0, g.w, g.h);
   // saucer and cup rim
   x.fillStyle = '#efe6d6'; x.beginPath(); x.arc(g.cx, g.cy, g.R * 1.32, 0, 7); x.fill();
-  x.fillStyle = '#fbf8f2'; x.beginPath(); x.arc(g.cx, g.cy, g.R * 1.1, 0, 7); x.fill();
-  x.strokeStyle = '#d9cfbf'; x.lineWidth = g.R * 0.03; x.stroke();
+  const CL = gpCupLook();                                   // the latte cup you serve in (cup.js)
+  x.fillStyle = CL.body; x.beginPath(); x.arc(g.cx, g.cy, g.R * 1.1, 0, 7); x.fill();
+  x.strokeStyle = CL.rim; x.lineWidth = g.R * (CL.gold ? 0.05 : 0.03); x.stroke();
   // the handle: left while you pour; when the art is revealed the cup turns to serve, art upright and handle on the right
   const turnE = a.final ? (a.reveal == null ? 1 : a.reveal) : 0, phi = Math.PI * (1 - turnE);
-  x.fillStyle = '#fbf8f2'; x.beginPath(); x.ellipse(g.cx + Math.cos(phi) * g.R * 1.22, g.cy + Math.sin(phi) * g.R * 1.22, g.R * 0.16, g.R * 0.3, phi, 0, 7); x.fill(); x.stroke();
+  x.fillStyle = CL.body; x.beginPath(); x.ellipse(g.cx + Math.cos(phi) * g.R * 1.22, g.cy + Math.sin(phi) * g.R * 1.22, g.R * 0.16, g.R * 0.3, phi, 0, 7); x.fill(); x.stroke();
   // the drink surface: crema, then the milk shapes you have poured so far (or the final art)
   const lvl = 0.55 + a.fill * 0.45, sr = g.R * (0.78 + lvl * 0.22);
   x.save(); x.beginPath(); x.arc(g.cx, g.cy, sr, 0, 7); x.clip();
@@ -275,15 +276,15 @@ function artDraw() {
       const sg = x.createLinearGradient(tx, ty, sx, sy); sg.addColorStop(0, 'rgba(255,252,245,0.85)'); sg.addColorStop(1, 'rgba(255,252,245,1)');
       x.strokeStyle = sg; x.lineWidth = wdt; x.beginPath(); x.moveTo(tx, ty); x.quadraticCurveTo(sx + 4 * k, ty + 20 * k, sx, sy); x.stroke();
       x.strokeStyle = 'rgba(255,255,255,1)'; x.lineWidth = wdt * 0.3; x.beginPath(); x.moveTo(tx - 2 * k, ty + 2 * k); x.quadraticCurveTo(sx + 2 * k, ty + 22 * k, sx - wdt * 0.15, sy); x.stroke();
-      x.restore();
+      x.restore(); gpSparks(x, sx, sy, k, tt);             // trophy pitcher sparks (cup.js)
     }
     x.save(); x.translate(tx, ty); x.rotate(0.15); x.scale(1.25, 1.25); x.globalAlpha = a.pour ? (a.ph === 'base' ? 0.95 : 0.7) : 0.45;
-    const pt = tier('pitcher'), PC = [['#f4f7f9', '#c9d1d6', '#9aa4ab', '#7d878e'], ['#55545c', '#2b2a30', '#141317', '#0d0c10'], ['#f2b493', '#c97a53', '#8a4529', '#6e3820']][pt];
+    const TP = gpPitcher(), pt = TP ? 2 : tier('pitcher'), PC = TP ? TP.pc : [['#f4f7f9', '#c9d1d6', '#9aa4ab', '#7d878e'], ['#55545c', '#2b2a30', '#141317', '#0d0c10'], ['#f2b493', '#c97a53', '#8a4529', '#6e3820']][pt];
     const pg = x.createLinearGradient(8 * k, 0, 52 * k, 0); pg.addColorStop(0, PC[0]); pg.addColorStop(0.5, PC[1]); pg.addColorStop(1, PC[2]);
     x.fillStyle = pg; x.strokeStyle = PC[3]; x.lineWidth = 1.5;
     x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(10 * k, 2 * k, 14 * k, 10 * k); x.lineTo(46 * k, 10 * k); x.lineTo(50 * k, 62 * k); x.quadraticCurveTo(32 * k, 68 * k, 12 * k, 62 * k); x.lineTo(14 * k, 18 * k); x.quadraticCurveTo(6 * k, 8 * k, 0, 0); x.closePath(); x.fill(); x.stroke();
     x.beginPath(); x.moveTo(46 * k, 20 * k); x.quadraticCurveTo(64 * k, 24 * k, 60 * k, 44 * k); x.quadraticCurveTo(56 * k, 52 * k, 49 * k, 50 * k); x.lineWidth = 5 * k; x.strokeStyle = PC[2]; x.stroke();
-    if (pt) { x.fillStyle = pt === 2 ? '#5a2a14' : '#e8d8c0'; x.font = `800 ${Math.round(7 * k)}px sans-serif`; x.fillText('CIGNETTA', 17 * k, 40 * k); }
+    if (pt) { x.fillStyle = TP ? TP.ink : pt === 2 ? '#5a2a14' : '#e8d8c0'; x.font = `800 ${Math.round(7 * k)}px sans-serif`; x.fillText(TP ? TP.short : 'CIGNETTA', 17 * k, 40 * k); }
     x.restore(); x.globalAlpha = 1;
     x.fillStyle = 'rgba(42,163,146,0.9)'; x.beginPath(); x.arc(sx, sy, 4 * k + 2, 0, 7); x.fill();
   }
@@ -473,7 +474,7 @@ function artScore(a) {
     else if (Math.abs(P.off) > 0.28) { lop = clamp((Math.abs(P.off) - 0.28) / 0.4 + 0.1, 0.1, 0.3); flaws.push([0.88, 'Your swipe missed the middle, so one side is bigger. Swipe left through the centre.']); }
     if (P.len < 0.5) flaws.push([0.92, 'Short pull: swipe the whole length of the arrow.']);
   }
-  let bonus = bonus0 + (a.knocks > 0 ? 0.02 : 0) + tier('pitcher') * 0.02;
+  let bonus = bonus0 + (a.knocks > 0 ? 0.02 : 0) + (gpPitcher() ? 2 : tier('pitcher')) * 0.02;   // a trophy pitcher pours like the best pitcher
   if (a.sensor && a.tiltT > 0.8) {                         // the tilt: tipped while pouring, levelled during the drag
     const fr = a.tiltGood / a.tiltT, tl = pull && P.tl;
     if (fr < 0.35) { size *= 0.82; flaws.push([0.78, 'The cup stayed level while you poured, so the milk never pooled and the art came out thin. Tip the phone toward the pitcher (right side down) as you pour.']); }

@@ -98,3 +98,4 @@ Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift, sho
 Object.assign(window.__bc, { MACH, mach, smartScreens, pmGroupScreen });
 Object.assign(window.__bc, { bcSnap, featOn, featSet, featNudge, featNudgeDue, featNudgeSheet, bcEmailFile, bcEmailCheck, featClaimUI, featCelebrate, featRefresh, openShop, openSettings, openHome, openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });
 campExpose();
+gpExpose();

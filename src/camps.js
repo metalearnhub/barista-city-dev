@@ -19,7 +19,7 @@ const CAMPS = [
     hi: 'Let the wing breathe before the neck.' },
   { id: 'etch', n: 'Etch Studio', col: '#7a5ab8', coach: 'Karla Mendiola', face: 'karla', city: 'Quezon City', pic: 'camp-etch', lv: 17, fee: 1400, arts: ['ripple', 'bear', 'elephant'],
     hi: 'Milk is the canvas. The pick is the brush.' },
-  { id: 'champ', n: 'Champions\' Camp', col: '#b8860b', coach: 'Teo Banaag', face: 'teo', city: 'Iloilo', pic: 'camp-champ', lv: 20, fee: 2000, arts: ['unicorn', 'seahorse', 'foam3d'], needGrad: 3,
+  { id: 'champ', n: 'Champions\' Camp', col: '#b8860b', coach: 'Teo Banaag', face: 'teo', city: 'Iloilo', pic: 'camp-champ', lv: 20, fee: 2000, arts: ['unicorn', 'seahorse', 'foam3d'], needCup: 'city',
     hi: 'Every champion was once a nervous beginner.' }
 ];
 const CAMP = Object.fromEntries(CAMPS.map(c => [c.id, c]));
@@ -196,7 +196,10 @@ function openCampsLocked() {
     ${g.modeOk ? '' : '<button class="big warm" id="cpMode">Change difficulty</button>'}</div>`, false);
   if ($('cpMode')) $('cpMode').onclick = () => openSettings();
 }
-function campOpen(c) { return S.lvl >= c.lv && (!c.needGrad || campGradCount() >= c.needGrad); }
+function campLv(c) { return c.id === 'petal' && S.gpc && S.gpc.beat && S.gpc.beat.nena ? 6 : c.lv; }          // Nena's recommendation (cup.js)
+function campFee(c) { return c.id === 'etch' && S.gpc && S.gpc.beat && S.gpc.beat.karla ? Math.round(c.fee * 0.9) : c.fee; }   // Karla's letter
+function campOpen(c) { return S.lvl >= campLv(c) && (!c.needGrad || campGradCount() >= c.needGrad) && (!c.needCup || !!(S.gpc && S.gpc.won && S.gpc.won[c.needCup])); }
+function campWhy(c) { return S.lvl < campLv(c) ? `Opens at level ${campLv(c)}` : c.needCup ? 'Opens after you win the City Cup' : `Opens after ${c.needGrad} camp certificates`; }
 
 // ---------- the pour ----------
 // called by artStart (art.js) when the chosen art is a camp art
@@ -309,6 +312,7 @@ function campResult() {
   const a = art; if (!a) return; a.stage = 'done'; const res = a.res, el = $('artBox'), d = CART[res.pattern];
   const pic = `<div class="cpPic">${campSvg(d.paint(res.res), true)}</div>`;
   const ctx = a.campCtx;                                    // a camp drill or test (set by campDrill / campTest)
+  if (ctx && ctx.cup) { gpPoured(ctx.cup, res, el); return; }   // a Golden Pitcher Cup round (cup.js)
   const head = res.art ? `${d.n} ${Math.round(res.score * 100)}%` : `${d.n} that didn't form`;
   if (ctx && ctx.test) {
     ctx.scores.push(res.art ? res.score : 0.1);
@@ -338,9 +342,10 @@ function campDraw() {
   const a = art, C = a.camp, cv = a.cv, x = cv.getContext && cv.getContext('2d'); if (!x) return;
   const g = campGeo(), R = g.R; x.clearRect(0, 0, g.w, g.h);
   x.fillStyle = '#efe6d6'; x.beginPath(); x.arc(g.cx, g.cy, R * 1.32, 0, 7); x.fill();
-  x.fillStyle = '#fbf8f2'; x.beginPath(); x.arc(g.cx, g.cy, R * 1.1, 0, 7); x.fill(); x.strokeStyle = '#d9cfbf'; x.lineWidth = R * 0.03; x.stroke();
+  const CL = gpCupLook();                                 // the latte cup you serve in (cup.js)
+  x.fillStyle = CL.body; x.beginPath(); x.arc(g.cx, g.cy, R * 1.1, 0, 7); x.fill(); x.strokeStyle = CL.rim; x.lineWidth = R * (CL.gold ? 0.05 : 0.03); x.stroke();
   const turnE = a.final ? (a.reveal == null ? 1 : a.reveal) : 0, phi = Math.PI * (1 - turnE);   // handle left while pouring, right when served
-  x.fillStyle = '#fbf8f2'; x.beginPath(); x.ellipse(g.cx + Math.cos(phi) * R * 1.22, g.cy + Math.sin(phi) * R * 1.22, R * 0.16, R * 0.3, phi, 0, 7); x.fill(); x.stroke();
+  x.fillStyle = CL.body; x.beginPath(); x.ellipse(g.cx + Math.cos(phi) * R * 1.22, g.cy + Math.sin(phi) * R * 1.22, R * 0.16, R * 0.3, phi, 0, 7); x.fill(); x.stroke();
   const lvl = 0.55 + C.fill * 0.45, sr = R * (0.78 + lvl * 0.22), b0 = clamp(C.fill / 0.5, 0, 1);
   x.save(); x.beginPath(); x.arc(g.cx, g.cy, sr, 0, 7); x.clip();
   const cg = x.createRadialGradient(g.cx, g.cy, sr * 0.2, g.cx, g.cy, sr);
@@ -394,7 +399,8 @@ function campGuides(x, g, sr) {
 function campToolDraw(x, g, sx, sy, k) {
   const s = g.R / 150; x.save();
   if (k === 'pitcher') { const tx = sx + 34 * s, ty = sy - 78 * s; x.strokeStyle = 'rgba(255,252,245,0.95)'; x.lineWidth = 9 * s; x.lineCap = 'round'; x.beginPath(); x.moveTo(tx, ty); x.quadraticCurveTo(sx + 4 * s, ty + 20 * s, sx, sy); x.stroke();
-    x.translate(tx, ty); x.rotate(0.15); x.scale(1.25, 1.25); x.globalAlpha = 0.85; const gr = x.createLinearGradient(8 * s, 0, 52 * s, 0); gr.addColorStop(0, '#f4f7f9'); gr.addColorStop(0.5, '#c9d1d6'); gr.addColorStop(1, '#9aa4ab'); x.fillStyle = gr;
+    gpSparks(x, sx, sy, s, performance.now() / 1000); const TP = gpPitcher(), PCc = TP ? TP.pc : ['#f4f7f9', '#c9d1d6', '#9aa4ab'];
+    x.translate(tx, ty); x.rotate(0.15); x.scale(1.25, 1.25); x.globalAlpha = 0.85; const gr = x.createLinearGradient(8 * s, 0, 52 * s, 0); gr.addColorStop(0, PCc[0]); gr.addColorStop(0.5, PCc[1]); gr.addColorStop(1, PCc[2]); x.fillStyle = gr;
     x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(10 * s, 2 * s, 14 * s, 10 * s); x.lineTo(46 * s, 10 * s); x.lineTo(50 * s, 62 * s); x.quadraticCurveTo(32 * s, 68 * s, 12 * s, 62 * s); x.lineTo(14 * s, 18 * s); x.quadraticCurveTo(6 * s, 8 * s, 0, 0); x.fill(); }
   else if (k === 'pick') { x.strokeStyle = '#d9dee3'; x.lineWidth = 4 * s; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + 50 * s, sy - 70 * s); x.stroke(); x.fillStyle = '#7a4a2a'; x.fillRect(sx + 40 * s, sy - 100 * s, 12 * s, 34 * s); }
   else if (k === 'sauce') { x.fillStyle = '#4a2412'; x.beginPath(); x.moveTo(sx, sy); x.lineTo(sx + 14 * s, sy - 26 * s); x.lineTo(sx + 40 * s, sy - 90 * s); x.lineTo(sx + 70 * s, sy - 78 * s); x.lineTo(sx + 26 * s, sy - 20 * s); x.fill(); }
@@ -419,8 +425,8 @@ function campStatus(c) {
   const g = S.camps.grad[c.id], en = S.camps.enr[c.id];
   if (g) return `<span class="cpBadge t${g}">${CAMP_TIERS[g]} graduate</span>`;
   if (en) return `<span class="cpBadge">Enrolled · ${c.arts.filter(campPassed).length} of ${c.arts.length} arts passed</span>`;
-  if (!campOpen(c)) return `<span class="cpBadge off">${S.lvl < c.lv ? `Opens at level ${c.lv}` : `Opens after ${c.needGrad} camp certificates`}</span>`;
-  return `<span class="cpBadge buy">${c.fee.toLocaleString()} coins to enroll</span>`;
+  if (!campOpen(c)) return `<span class="cpBadge off">${campWhy(c)}</span>`;
+  return `<span class="cpBadge buy">${campFee(c).toLocaleString()} coins to enroll</span>`;
 }
 function openCamps() {
   if (!featOn('camps')) { openHome(); return; }
@@ -443,7 +449,7 @@ function openCampPage(id) {
   openSheet(`<button class="ghost" id="cpBack">‹ All camps</button>
     <div class="cpHero" style="--cc:${c.col}"><img src="${CAMP_IMG}${c.pic}.jpg" alt="${c.n} camp portrait" class="${g ? '' : 'cpLocked'}"><div><span class="k">BARISTA CAMP</span><h2>${c.n}</h2><p>Coach ${c.coach}, ${c.city}</p></div></div>
     <div class="cpCoach">${campFace(c.face)}<p>“${c.hi}”</p></div>
-    ${en ? '' : campOpen(c) ? `<button class="big" id="cpEnroll" ${S.coins < c.fee || run ? 'disabled' : ''}>Enroll for ${c.fee.toLocaleString()} coins</button><p class="note">${run ? 'Enroll between shifts.' : S.coins < c.fee ? `You need ${(c.fee - S.coins).toLocaleString()} more coins.` : 'You can drill as often as you like. Tests are free.'}</p>` : `<p class="note">${S.lvl < c.lv ? `Opens at level ${c.lv}.` : `Opens after you earn ${c.needGrad} camp certificates.`}</p>`}
+    ${en ? '' : campOpen(c) ? `<button class="big" id="cpEnroll" ${S.coins < campFee(c) || run ? 'disabled' : ''}>Enroll for ${campFee(c).toLocaleString()} coins</button><p class="note">${run ? 'Enroll between shifts.' : S.coins < campFee(c) ? `You need ${(campFee(c) - S.coins).toLocaleString()} more coins.` : 'You can drill as often as you like. Tests are free.'}</p>` : `<p class="note">${campWhy(c)}.</p>`}
     ${run && en ? '<p class="note">Drills and tests open between shifts.</p>' : ''}
     <h3>${c.arts.length} arts to learn</h3><div class="cpArts2">${rows}</div>
     <p class="note">${g ? `You graduated with ${CAMP_TIERS[g]}. Retake any test to raise it.` : `Graduate with Gold to get the gold-rim ${c.n} latte cup. Every graduate gets the camp portrait.`}</p>`, false);
@@ -454,8 +460,8 @@ function openCampPage(id) {
   document.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => campPour(b.dataset.ct, { camp: id, k: b.dataset.ct, test: true, scores: [] }));
 }
 function campEnroll(id) {
-  const c = CAMP[id]; if (!campsUnlocked() || S.camps.enr[id] || !campOpen(c) || S.coins < c.fee || featInShift()) return;
-  S.coins -= c.fee; S.camps.enr[id] = Date.now(); save(); if (SFX.play) SFX.play('register'); updateTop(); toast(`Enrolled in ${c.n}`, 'good'); if (typeof bcStatsSync === 'function') bcStatsSync();
+  const c = CAMP[id]; if (!campsUnlocked() || S.camps.enr[id] || !campOpen(c) || S.coins < campFee(c) || featInShift()) return;
+  S.coins -= campFee(c); S.camps.enr[id] = Date.now(); save(); if (SFX.play) SFX.play('register'); updateTop(); toast(`Enrolled in ${c.n}`, 'good'); if (typeof bcStatsSync === 'function') bcStatsSync();
   openCampPage(id);
 }
 function openCampWatch(k) {
@@ -499,7 +505,7 @@ function campGraduated(c, tier, was) {
 function campCert(c, tier) {
   const dt = new Date(S.camps.gradAt[c.id] || Date.now()).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   return `<div class="cpCert t${tier}" style="--cc:${c.col}"><div class="cpSeal">${CAMP_TIERS[tier][0]}</div><span class="k">BARISTA CITY · ${c.n.toUpperCase()}</span>
-    <h3>Certificate of ${CAMP_TIERS[tier]}</h3><p>This certifies that <b>${(S.brag && S.brag.name) || 'our barista'}</b> has completed ${c.n} and can pour ${c.arts.map(a => CART[a].n.toLowerCase()).join(', ')}.</p>
+    <h3>Certificate of ${CAMP_TIERS[tier]}</h3><p>This certifies that <b>${(S.settings && S.settings.name) || 'our barista'}</b> has completed ${c.n} and can pour ${c.arts.map(a => CART[a].n.toLowerCase()).join(', ')}.</p>
     <div class="cpSign"><span>Coach ${c.coach}</span><small>${dt}</small></div></div>`;
 }
 function openCampCerts() {
@@ -522,7 +528,7 @@ function campCup(c, gold) {
     <g transform="translate(70 35) scale(.62 .2) translate(-42 -42)" fill="${CW}">${CART[c.arts[0]].paint(campPerfect(c.arts[0]))}</g>${gold ? `<path d="M30 60 q40 20 80 0" stroke="url(#${id}g)" stroke-width="2.5" fill="none"/>` : ''}</svg>`;
 }
 function openCampCups() {
-  openSheet(`<h2>Barista camps</h2>${campTabs('cups')}<p class="note">Each camp gives its own porcelain latte cup. Graduate with Gold for the gold rim. Serving in your cups comes with the café wall in the next update.</p>
+  openSheet(`<h2>Barista camps</h2>${campTabs('cups')}<p class="note">Each camp gives its own porcelain latte cup. Graduate with Gold for the gold rim. Pick the cup you serve in on the café wall of the Golden Pitcher Cup.</p>
     <div class="cpCups">${CAMPS.map(c => { const t = S.camps.grad[c.id]; return `<figure class="${t ? '' : 'cpLock'}">${t ? campCup(c, t >= 3) : '<span>?</span>'}<figcaption>${c.n}${t >= 3 ? ' · gold rim' : ''}</figcaption></figure>`; }).join('')}</div>`, false);
   campBindTabs();
 }

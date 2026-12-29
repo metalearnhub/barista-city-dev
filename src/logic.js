@@ -249,7 +249,8 @@ function serveCup(c, g) {
     if (!g.spec.art && c.drink.art && c.drink.art.poured) { const at = Math.round((1 + 5 * c.drink.art.score) * mul); tip += at; addGFloat(g.slot, 40, `+${at} art tip`, '#fbf4e6', 13); }
     if (tier('pastry') && ev.stars >= 4) { coins += 2; addGFloat(g.slot, 30, '+2 pastry', '#e0b060', 13); }
     if (typeof farmOnServe === 'function') { try { tip += farmOnServe(g, ev, mul); } catch (e) {} }
-    try { tip += campTip(g, c, mul); } catch (e) {}                 // camp arts: bigger art tips (camps.js)   // partner bean: origin tip, trust, certificates
+    try { tip += campTip(g, c, mul); } catch (e) {}
+    try { tip += gpTip(g, c, tip); } catch (e) {}                   // plaques and fame (cup.js)                 // camp arts: bigger art tips (camps.js)   // partner bean: origin tip, trust, certificates
     const points = Math.round((ev.q * 100 + sp * 40 + (c.drink.art ? c.drink.art.score * 30 : 0)) * mul);
     xp = [0, -8, 1, 6, 10, 14][ev.stars] + (c.drink.art && c.drink.art.score > 0.8 ? 3 : 0);
     if (combo >= 2) { const b = (combo - 1) * 4; coins += b; G.res.combos = Math.max(G.res.combos || 0, combo); addGFloat(g.slot, 62, `Combo ×${combo}`, '#b9a6ff', 16); SFX.play('combo'); }

@@ -21,6 +21,7 @@ function openHome() {
     ${S.tutDone ? jnBoard() : ''}
     ${farmHome()}
     ${campHome()}
+    ${gpHome()}
     ${running ? '<button class="big" id="resumeBtn">Back to the bar</button>' : `<button class="big" id="openBtn">${S.tutDone ? 'Open the café' : 'Start the tutorial'}</button>`}
     <div class="res"><div><b>${S.coins}</b><span>coins</span></div><div><b>${S.rep.toFixed(1)}</b><span>café rating</span></div><div><b>${S.stats.served}</b><span>drinks served</span></div></div>
     <p class="note">${goalDone ? 'You did it: Master barista with a 5-star café. Keep going for Coffee legend.' : `Goal: reach Master barista (level ${GOAL_LEVEL}) with a café rating of 4.5+ stars.`}</p>
@@ -29,7 +30,7 @@ function openHome() {
     <div class="pair" style="margin-top:14px"><button class="big warm" id="recBtn">Recipe book</button><button class="big warm" id="shopBtn">Upgrades</button></div>`, false);
   if ($('openBtn')) $('openBtn').onclick = startShift;
   if ($('resumeBtn')) $('resumeBtn').onclick = closeSheet;
-  $('recBtn').onclick = openRecipes; $('shopBtn').onclick = openShop; bindModePicker(openHome); jnBind(openHome); farmBindHome(openHome); campBindHome(); jnDot();
+  $('recBtn').onclick = openRecipes; $('shopBtn').onclick = openShop; bindModePicker(openHome); jnBind(openHome); farmBindHome(openHome); campBindHome(); gpBindHome(); jnDot();
   if (!S.welcomed) welcome();
 }
 function welcome() {
@@ -146,7 +147,7 @@ function openSettings() {
   $('tutBtn').onclick = () => { if (G.running && !G.practice && !G.tutorial) { toast('Finish the shift first'); return; } closeSheet(); SFX.init(); startAudio(); startTutorial(); };
   $('resetBtn').onclick = () => {
     if (!resetArmed) { resetArmed = true; $('resetBtn').textContent = 'Tap again to erase everything'; setTimeout(() => resetArmed = false, 3000); return; }
-    S = fresh(); jnInit(); farmInit(); campInit(); save(); resetArmed = false; G.running = false; G.tutorial = false; G.guests = []; resetWorld(); renderAll(); openHome();
+    S = fresh(); jnInit(); farmInit(); campInit(); gpInit(); save(); resetArmed = false; G.running = false; G.tutorial = false; G.guests = []; resetWorld(); renderAll(); openHome();
   };
 }
 
@@ -172,7 +173,7 @@ $('menuBtn').onclick = () => { $('drawer').hidden = false; };
 $('drawerBg').onclick = () => { $('drawer').hidden = true; };
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
   $('drawer').hidden = true;
-  ({ home: openHome, journey: () => openJourney(), farms: () => openPantry(), camps: () => { campTab = 'camps'; openCamps(); }, recipes: openRecipes, shop: openShop, quests: openQuests, settings: openSettings })[b.dataset.go]();
+  ({ home: openHome, journey: () => openJourney(), farms: () => openPantry(), camps: () => { campTab = 'camps'; openCamps(); }, cup: () => { gpTab = 'cup'; openCup(); }, recipes: openRecipes, shop: openShop, quests: openQuests, settings: openSettings })[b.dataset.go]();
 });
 $('sheetClose').onclick = () => closeSheet();
 $('soundBtn').onclick = () => { S.settings.muted = !S.settings.muted; SFX.mute(S.settings.muted); save(); updateTop(); };
