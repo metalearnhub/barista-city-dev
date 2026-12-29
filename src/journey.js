@@ -149,6 +149,7 @@ function jnGo(go) {
   SFX.play('pop');
   if (go === 'shop') { openShop(); return; }
   if (go === 'farms') { openPantry(); return; }
+  if (go === 'camps') { campTab = 'camps'; openCamps(); return; }
   if (go === 'art') { if (G.running && !G.practice) { closeSheet(); toast('Pour latte art for a guest, or practice after the shift'); return; } closeSheet(); openArtPractice(); return; }
   if (G.running) { closeSheet(); return; }
   startShift();

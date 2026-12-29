@@ -29,7 +29,8 @@ function specFor(d, lv, mods) {
   if (s.id === 'mocha' && Math.random() < 0.35) { s.whip = true; s.mods.push('Whipped cream'); }
   if (s.artOk && lv >= 3 && Math.random() < 0.38) {
     const pats = Object.keys(LATTE_ART).filter(k => k !== 'free' && LATTE_ART[k].lvl <= lv);
-    s.art = pick(pats); s.mods.push(`${LATTE_ART[s.art].name} art please`);
+    const cp = campOrderArts();                                   // graduated camp arts (early access) join the orders
+    s.art = cp.length && Math.random() < 0.45 ? pick(cp) : pick(pats); s.mods.push(`${LATTE_ART[s.art].name} art please`);
   }
   return s;
 }

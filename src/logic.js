@@ -248,7 +248,8 @@ function serveCup(c, g) {
     tip = Math.round(g.spec.price * ev.q * ev.q * sp * T.tip * (tier('tipjar') ? 1.2 : 1) * mul);
     if (!g.spec.art && c.drink.art && c.drink.art.poured) { const at = Math.round((1 + 5 * c.drink.art.score) * mul); tip += at; addGFloat(g.slot, 40, `+${at} art tip`, '#fbf4e6', 13); }
     if (tier('pastry') && ev.stars >= 4) { coins += 2; addGFloat(g.slot, 30, '+2 pastry', '#e0b060', 13); }
-    if (typeof farmOnServe === 'function') { try { tip += farmOnServe(g, ev, mul); } catch (e) {} }   // partner bean: origin tip, trust, certificates
+    if (typeof farmOnServe === 'function') { try { tip += farmOnServe(g, ev, mul); } catch (e) {} }
+    try { tip += campTip(g, c, mul); } catch (e) {}                 // camp arts: bigger art tips (camps.js)   // partner bean: origin tip, trust, certificates
     const points = Math.round((ev.q * 100 + sp * 40 + (c.drink.art ? c.drink.art.score * 30 : 0)) * mul);
     xp = [0, -8, 1, 6, 10, 14][ev.stars] + (c.drink.art && c.drink.art.score > 0.8 ? 3 : 0);
     if (combo >= 2) { const b = (combo - 1) * 4; coins += b; G.res.combos = Math.max(G.res.combos || 0, combo); addGFloat(g.slot, 62, `Combo ×${combo}`, '#b9a6ff', 16); SFX.play('combo'); }
@@ -260,6 +261,7 @@ function serveCup(c, g) {
     if (g.shotScore >= 0.9) S.stats.perfectShots = (S.stats.perfectShots || 0) + 1; S.stats.drinks[g.spec.id] = (S.stats.drinks[g.spec.id] || 0) + 1;
     if (g.shotScore >= 0.9) R.perfShots = (R.perfShots || 0) + 1; if (g.milkScore >= 0.9) R.perfMilks = (R.perfMilks || 0) + 1; if (R.drinks) R.drinks[g.spec.id] = (R.drinks[g.spec.id] || 0) + 1;
     if (c.drink.art) S.stats.bestArt = Math.max(S.stats.bestArt, c.drink.art.score);
+    if (c.drink.art && c.drink.art.score >= 0.7) S.stats.artServed = (S.stats.artServed || 0) + 1;   // for the camps unlock
     questEvent('drink', g.spec.id); if (ev.stars === 5) questEvent('five');
     if (g.shotScore >= 0.9) questEvent('shot'); if (g.milkScore >= 0.9) questEvent('milk');
     if (c.drink.art && c.drink.art.score >= 0.75) questEvent('art');

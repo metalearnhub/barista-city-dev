@@ -26,7 +26,9 @@ function artHold(k) {
   return { tilt, axisOk: other < 10 || tilt >= other - 3, side };
 }
 function artSet() { const st = S.settings.art = Object.assign({ b0: 0, g0: 0, tilt: 1, knock: 2, offset: 44, ask: 'ask', motion: true }, S.settings.art || {}); delete st.cam; return st; }
-function artPatOk(k) { return LATTE_ART[k] && (LATTE_ART[k].lvl <= S.lvl || (art && art.practice)); }
+function artPatOk(k) { return LATTE_ART[k] && (LATTE_ART[k].camp ? campCanPour(k) : (LATTE_ART[k].lvl <= S.lvl || (art && art.practice))); }
+const artPats = () => ART_PATS.concat(CAMP_READY ? CART_IDS.filter(campCanPour) : []);
+const artSteps = k => CAMP_READY && CART[k] ? CART[k].how : ART_STEPS[k];
 
 // ---------- sensors ----------
 const artSensor = { tx: 0, ty: 0, rg: 0, rb: 0, has: false, beta: null, gamma: null, lastA: null, knocks: 0, lastKnock: 0, on: false };
@@ -70,18 +72,18 @@ function openArt(p, c, need, practice) {
 }
 function artIntro() {
   const a = art, el = $('artBox'), who = a.o ? a.o.name : 'This guest';
-  const pats = ART_PATS.map(k => `<button class="artPat${a.target === k ? ' on' : ''}" data-pat="${k}" ${artPatOk(k) ? '' : 'disabled'}>${artIcon(k)}<span>${LATTE_ART[k].name}${artPatOk(k) ? '' : ` · lvl ${LATTE_ART[k].lvl}`}</span></button>`).join('');
+  const pats = artPats().map(k => `<button class="artPat${a.target === k ? ' on' : ''}" data-pat="${k}" ${artPatOk(k) ? '' : 'disabled'}>${CART[k] ? campIcon(k) : artIcon(k)}<span>${LATTE_ART[k].name}${artPatOk(k) ? '' : ` · lvl ${LATTE_ART[k].lvl}`}</span></button>`).join('');
   el.innerHTML = `<div class="artCard">
     <h2>${a.practice ? 'Practice latte art' : a.need ? `${who} asked for a ${LATTE_ART[a.need].name.toLowerCase()}` : 'Latte art is optional'}</h2>
     <p>${a.practice ? 'No guest is waiting. Try the controls as often as you like.' : a.need ? 'Pour it to serve this order.' : 'Pour a good one for an extra tip.'}</p>
     ${a.need ? '' : `<div class="artPats">${pats}</div>`}
-    <canvas id="artDemo" width="220" height="220"></canvas>
-    <ol class="artHow">${ART_STEPS[a.target].map(s => `<li>${s}</li>`).join('')}</ol>
+    ${CART[a.target] ? '<div class="cpDemo" id="artDemoC"></div>' : '<canvas id="artDemo" width="220" height="220"></canvas>'}
+    <ol class="artHow">${artSteps(a.target).map(s => `<li>${s}</li>`).join('')}</ol>
     <p class="artTiltTip">On a phone, tilt is part of it: tip the phone toward the pitcher (right side down) while you pour, then bring it back to level as you drag left. Computers skip this.</p>
     <button class="big" id="artGo">Start pouring</button>
     <button class="ghost wide" id="artSkip">${a.practice ? 'Close' : a.need ? 'Pour without art' : 'Just pour'}</button>
     <button class="ghost wide" id="artCalBtn">Controls</button></div>`;
-  artDemo($('artDemo'), a.target);
+  if (CART[a.target]) campDemo($('artDemoC'), a.target, true); else artDemo($('artDemo'), a.target);
   if (!(typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function')) artSensorsOn();
   el.querySelectorAll('[data-pat]').forEach(b => b.onclick = () => { a.target = b.dataset.pat; artSet().last = a.target; save(); artIntro(); });
   $('artGo').onclick = async () => { await artAskMotion(); artStart(); };
@@ -94,6 +96,7 @@ function artIcon(k) {
   return `<svg viewBox="0 0 ${N} ${N}" class="artIco"><circle cx="${N / 2}" cy="${N / 2}" r="${N / 2}" fill="#6b3d20"/><g fill="#fbf4e6">${s}</g></svg>`;
 }
 function artStart() {
+  if (CART[art.target]) { campPourStart(); return; }               // a camp art: its own moves (camps.js)
   const a = art, el = $('artBox'), N = ART_N; a.high = false; a.sensor = artSensor.has; a.oErr = 0; a.oT = 0; a.wrongWay = false; a.el = null; a.final = null; a.reveal = null; a.stepShown = null;
   Object.assign(a, { ph: 'base', phT: 0, fill: 0, base: 0, baseRel: null, hold: 0, hits: 0, beat: 0, beatT: -0.8, beatDown: 0, beatHit: false, leaves: 0, laneT: 0, flipX: null, dirX: 0, pullStart: null, pullRes: null, pullTries: 0, holdAt: null, tilt0: null, prevDown: false, idle: 0, tiltGood: 0, tiltT: 0, tiltPeak: 0, tiltNow: null });
   a.stage = 'pour'; a.knocks = 0;

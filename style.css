@@ -521,3 +521,48 @@ body.devBuild::after{content:"DEV";position:fixed;left:6px;bottom:6px;z-index:99
 @keyframes ftNudgeIn{from{transform:translateY(-16px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.ftNudge{animation:none}}
 .ftLater{display:block;width:100%;margin-top:6px;padding:12px;background:none;border:0;color:#c9b79f;font:inherit;font-weight:700;cursor:pointer}
+/* ---- Barista camps (early access) ---- */
+#artBox .artPats{flex-wrap:wrap}#artBox .artPat{min-width:30%}
+.cIco svg{width:100%;height:100%;display:block}
+.cpDemo{width:220px;max-width:70vw;margin:6px auto;position:relative}.cpDemo svg{width:100%;height:auto;display:block}
+.cpDemoT{display:block;text-align:center;font-size:14px;font-weight:700;margin-top:6px;min-height:2.6em}
+.cpPic{width:220px;max-width:70vw;margin:0 auto}.cpPic svg{width:100%;height:auto}
+.cpHome{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:linear-gradient(160deg,#3b2a4a,#251a2f);border:1.5px solid rgba(190,160,255,.4);border-radius:18px;padding:10px 12px;margin-bottom:12px;color:inherit;min-height:56px}
+.cpHome span{display:flex;flex-direction:column}.cpHome small{opacity:.8}
+.cpFace{width:48px;height:48px;border-radius:50%;object-fit:cover;object-position:50% 18%;flex:none;background:#3a2a20}
+.cpList{display:flex;flex-direction:column;gap:10px}
+.cpRow{display:flex;gap:12px;align-items:flex-start;text-align:left;background:rgba(255,255,255,.06);border:1.5px solid var(--cc);border-left-width:6px;border-radius:16px;padding:10px;color:inherit;width:100%}
+.cpRow .cpFace{width:58px;height:58px}.cpRowT{display:flex;flex-direction:column;gap:3px;min-width:0}.cpRowT small{opacity:.8}
+.cpArts{display:flex;gap:4px;flex-wrap:wrap}.cpMini{width:30px;height:30px;display:inline-block}
+.cpBadge{display:inline-block;align-self:flex-start;font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;background:rgba(255,255,255,.12)}
+.cpBadge.buy{background:#2aa392;color:#fff}.cpBadge.off{opacity:.7}.cpBadge.t1{background:#b0703c;color:#fff}.cpBadge.t2{background:#a9b1b9;color:#222}.cpBadge.t3{background:#e0a526;color:#2a1a08}
+.cpHero{display:flex;gap:12px;align-items:center;margin:10px 0;border-radius:18px;padding:10px;background:linear-gradient(160deg,var(--cc),rgba(0,0,0,.35))}
+.cpHero img{width:110px;height:110px;border-radius:14px;object-fit:cover;flex:none}.cpHero img.cpLocked{filter:grayscale(1) brightness(.55)}
+.cpHero .k{font-size:12px;font-weight:800;opacity:.85}.cpHero h2{margin:2px 0}.cpHero p{margin:0}
+.cpCoach{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.06);border-radius:14px;padding:8px 10px;margin:8px 0}.cpCoach p{margin:0;font-style:italic}
+.cpArts2{display:flex;flex-direction:column;gap:8px}
+.cpArt{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.05);border-radius:14px;padding:8px}
+.cpIco{width:64px;height:64px;flex:none;display:block}.cpArtT{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.cpArtT small{opacity:.8}
+.cpBtns{display:flex;gap:6px;margin-top:4px}.cpBtns button{flex:1;min-height:40px;border-radius:12px;font-weight:800;padding:6px 4px}
+.cpBtns .ghost{background:transparent;border:2px solid rgba(255,255,255,.25);color:inherit}.cpBtns .warm{background:#2aa392;color:#fff;border:0}
+.cpBtns button:disabled{opacity:.45}
+.cpHow{padding-left:20px;line-height:1.5}
+.cpRes,.cpGrad{text-align:center}.cpRes .k,.cpGrad .k{font-size:12px;font-weight:800;letter-spacing:.5px;opacity:.85}
+.cpGradPic{width:min(260px,70vw);border-radius:18px;display:block;margin:12px auto 4px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.cpCupRow{display:flex;gap:10px;align-items:center;justify-content:center;margin:8px 0}.cpCup{width:110px;height:auto}
+.cpCert{position:relative;margin:10px 0;padding:18px 16px 14px;border-radius:14px;background:#fbf4e6;color:#3a2218;text-align:center;border:3px double var(--cc);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.cpCert .k{font-size:11px;font-weight:800;letter-spacing:.6px;color:var(--cc)}.cpCert h3{font-family:'Baloo 2',sans-serif;font-size:22px;margin:4px 0}.cpCert p{margin:6px 0;font-size:14px}
+.cpSeal{position:absolute;top:-12px;right:-8px;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:20px;color:#2a1a08;background:radial-gradient(circle at 35% 30%,#fff2c0,#d49b22 60%,#8a5a10);box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.cpCert.t1 .cpSeal{background:radial-gradient(circle at 35% 30%,#ffd2b0,#b8582a 60%,#6a2e12);color:#fff}.cpCert.t2 .cpSeal{background:radial-gradient(circle at 35% 30%,#fff,#a9b1b9 60%,#6d747c)}
+.cpSign{display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid rgba(0,0,0,.15);margin-top:10px;padding-top:6px}.cpSign span{font-family:'Brush Script MT','Segoe Script',cursive;font-size:20px}.cpSign small{opacity:.7}
+.cpPhotos,.cpCups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cpPhotos figure,.cpCups figure{margin:0;text-align:center;font-size:13px;font-weight:700}
+.cpPhotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;display:block}
+.cpCups svg{width:100%;height:auto}
+.cpLock>span{display:grid;place-items:center;aspect-ratio:1;border-radius:14px;background:rgba(255,255,255,.07);font-size:34px;font-weight:800;opacity:.6}
+.cpCups .cpLock>span{aspect-ratio:140/110}
+.cpGate .k{font-size:12px;font-weight:800;letter-spacing:.5px;opacity:.85}.cpGate h3{margin:12px 0 4px}
+.cpReq{list-style:none;padding:0;margin:4px 0;display:flex;flex-direction:column;gap:6px}
+.cpReq li{display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px}
+.cpReq li b{width:20px;flex:none;opacity:.6}.cpReq li.on b{color:#3fd0a0;opacity:1}.cpReq li span{flex:1;display:flex;flex-direction:column;gap:3px}.cpReq small{opacity:.8}
+.cpBar{height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;display:block}.cpBar i{display:block;height:100%;background:#2aa392}
