@@ -17,6 +17,9 @@ try {
     BC_FEAT_ALL = localStorage.getItem(BC_FEATDEV) === 'all';
   }
 } catch (e) {}
+// First open on this device (for the "update waiting" notice in a player's first 7 days). Devices from before this build start counting now.
+const BC_FIRSTK = 'barista-city-first', BC_NUDGEK = 'barista-city-ftnudge', BC_ASKEDK = 'barista-city-early-asked';
+try { if (!localStorage.getItem(BC_FIRSTK)) localStorage.setItem(BC_FIRSTK, String(Date.now())); } catch (e) {}
 function featOn(id) { return BC_FEAT_ALL || !!BC_FEAT[id]; }
 function featSet(list) {
   const nx = {}; (list || []).forEach(id => { if (BC_FEATS[id]) nx[id] = 1; });
@@ -95,6 +98,34 @@ function featRefresh() {
     if (!tried) featReload(ch.gained.length ? 'unlocked=' + ch.gained[0] : '');
   }).catch(() => {});
 }
+// A small card in a player's first 7 days when an update exists that this device doesn't have yet.
+// At most 3 times, 2 days apart, never during a shift, never after they asked for invites.
+function featNudgeDue() {
+  if (featInShift() || typeof S === 'undefined' || !S.tutDone) return null;
+  const miss = Object.keys(BC_FEATS).filter(id => !featOn(id)); if (!miss.length) return null;
+  let first = 0, n = { c: 0, t: 0 }, asked = false;
+  try { first = +localStorage.getItem(BC_FIRSTK) || 0; n = JSON.parse(localStorage.getItem(BC_NUDGEK) || '{"c":0,"t":0}'); asked = !!localStorage.getItem(BC_ASKEDK); } catch (e) {}
+  const now = Date.now();
+  if (asked || !first || now - first > 7 * 864e5 || n.c >= 3 || now - n.t < 2 * 864e5) return null;
+  return miss[0];
+}
+function featNudge() {
+  let force = false; try { force = window.BC_ENV === 'dev' && new URLSearchParams(location.search).get('nudge') === '1'; } catch (e) {}   // Dev only: ?nudge=1 previews the card
+  const id = force ? Object.keys(BC_FEATS)[0] : featNudgeDue(); if (!id || document.getElementById('ftNudge')) return;
+  try { const n = JSON.parse(localStorage.getItem(BC_NUDGEK) || '{"c":0,"t":0}'); localStorage.setItem(BC_NUDGEK, JSON.stringify({ c: (n.c || 0) + 1, t: Date.now() })); } catch (e) {}
+  const el = document.createElement('div'); el.id = 'ftNudge'; el.className = 'ftNudge'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span class="ftNudgeTx"><b>Update waiting:</b> ${BC_FEATS[id].short}</span><button id="ftNudgeGo">See what's new</button><button id="ftNudgeX" aria-label="Not now">✕</button>`;
+  document.body.appendChild(el);
+  $('ftNudgeX').onclick = () => el.remove();
+  const iv = setInterval(() => { if (!el.isConnected) return clearInterval(iv); if (featInShift() || Date.now() - t0 > 30000) { el.remove(); clearInterval(iv); } }, 1000), t0 = Date.now();
+  $('ftNudgeGo').onclick = () => { el.remove(); featNudgeSheet(id); };
+}
+function featNudgeSheet(id) {
+  const f = BC_FEATS[id];
+  openSheet(`<div class="ftCard"><span class="ftK">UPDATE WAITING</span><h2>${f.name}</h2><p class="note">It's out now for players with an invite. Leave your email and the invite comes to you.</p>${featPts(id)}${featSettingsHtml()}<button class="big" id="ftNudgeClose" style="margin-top:8px">Not now</button></div>`, true);
+  featSettingsBind();
+  $('ftNudgeClose').onclick = () => closeSheet();
+}
 function featStart() {
   const m = location.hash.match(/unlocked=([a-z0-9-]+)/);
   const t = featPendingToken();
@@ -102,6 +133,7 @@ function featStart() {
   else if (t) setTimeout(() => featClaimUI(t), 900);
   if (BC_FEAT_ALL) setTimeout(() => toast('Dev: every early-access feature is on (?feat=off to stop)'), 1200);
   setTimeout(featRefresh, 2500);
+  if (!m && !t) setTimeout(featNudge, /[?&]nudge=1/.test(location.search) ? 1500 : 6000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) featRefresh(); });
 }
 // Settings: what this device has unlocked, and the opt-in for invite emails.
@@ -118,7 +150,7 @@ function featSettingsBind() {
     const em = $('ftEmail').value.trim(), tx = $('ftJoinMsg');
     if (!$('ftEmailOk').checked) { tx.textContent = 'Tick the box so we know you want the invites.'; return; }
     tx.textContent = 'Sending…';
-    try { await bcSend({ action: 'email', email: em, agree: true, early: true, pid: bcPid(true), source: 'early-access', consent_text: 'Yes, email me invites to try new Barista City features before everyone else.' }); tx.textContent = "You're on the early access list. The invite comes by email; open its link on this phone."; }
+    try { await bcSend({ action: 'email', email: em, agree: true, early: true, pid: bcPid(true), source: 'early-access', consent_text: 'Yes, email me invites to try new Barista City features before everyone else.' }); try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} const nz = document.getElementById('ftNudge'); if (nz) nz.remove(); tx.textContent = "You're on the early access list. The invite comes by email; open its link on this phone."; }
     catch (e) { tx.textContent = e.message; }
   };
 }
