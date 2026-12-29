@@ -1,5 +1,5 @@
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.4.1';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.5';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -17,6 +17,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.5', 'December 29, 2026', ['Early access update: players with an invite also get faster espresso machines (steaming from 7 s down to 4 s and shots from 9.5 s down to 6 s across the tiers), steadier foam, milk temperature and shots on better machines, and smart drip-tray screens on the Brevora Tre that show the cup and each shot\u2019s weight and time. Pro players can turn the screens off in Settings.', 'Without an invite your game stays exactly as it was.']],
   ['Beta 1.4.1', 'December 29, 2026', ['In your first week, a small note tells you when an invite-only update is waiting. Tap See what\u2019s new to read what it adds and leave your email for an invite. It shows a few times at most and never during a shift.']],
   ['Beta 1.4', 'December 29, 2026', ['Early access: new features now come first to players who accept an email invite. Leave your email in Settings > Early access to get invites. Open the invite on the phone you play on and tap Get the update.', 'If you skip an invite, your game keeps working exactly as before.']],
   ['Beta 1.3', 'December 29, 2026', ['Barista journey: a guided path of 13 stages with missions you can always see. Finish missions to collect coin rewards and open stage chests, and see what each stage unlocks before you reach it. Open the map from the home screen or the menu.', 'Older saves start at the stage that fits their level and get a catch-up chest.', 'End shift: pause any time and end the shift early. You keep what you earned, but an early end gets no S bonus or clean-shift credit.', 'A new home screen outside the café, with your next missions, Daily quests and the Open button.', 'Calm café music outside the café, and new sounds for missions, rewards and chests.', 'Optional reminders: after your first mission reward the game can ask to send you one reminder after a day away. Turn it off anytime in Settings.']],

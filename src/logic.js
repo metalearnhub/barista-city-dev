@@ -192,7 +192,7 @@ function tickJobs(dt) {
     if (j.k === 'steam' && j.h) j.h.set({ mode: j.t / j.dur < 0.4 ? 'stretch' : 'texture', temp: 10 + j.t / j.dur * 52 });
     if (j.t < j.dur) continue;
     if (j.h) j.h.stop(); changed = true;
-    if (j.k === 'steam') { const F = FOAMS[j.foam].range, tv = mach('temp') * [1, 0.5, 0.2][tier('thermo')], m = p.milk;
+    if (j.k === 'steam') { const F = FOAMS[j.foam].range, tv = mach('temp') * mach('th'), m = p.milk;
       p.job = null; p.milk = { type: m.type, ml: m.ml, foam: (F[0] + F[1]) / 2 + rnd(-1, 1) * mach('foam') * (MILKS[m.type].foamy || 1), temp: 60 + rnd(-1, 1) * tv, steamed: true, cold: false, at: G.t, foamKind: j.foam }; SFX.play('click'); if (tier('thermo')) { const [px, py] = pitPos(p); addFloat(px, py - 60, (tier('thermo') === 2 ? 'Auto-stop ' : '') + Math.round(p.milk.temp) + '°C', '#7fe0cf', 11); } }
     else if (j.k === 'pour') { finishPour(p); p.job = null; const back = [...Array(pitcherCount()).keys()].find(i => !pitAt('rest', i)); if (p.loc.k === 'wand' && back != null) p.loc = { k: 'rest', i: back }; }
   }

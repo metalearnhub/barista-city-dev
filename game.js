@@ -50,11 +50,15 @@ const capacity = () => 3 + tier('counter');
 const groupCount = () => [1, 2, 2, 3][tier('machine')];
 // Espresso machine tiers (Dev build 82, his ask): speed you can feel, steadier milk and shots on better machines,
 // smart group screens on the top tier (shown on Easy and Barista; Pro can switch them off in Settings).
-// steam/brew = seconds; foam = foam spread (± % points); temp = milk temperature spread (± °C, the thermometer narrows it);
-// shot = shot yield/time spread multiplier (the scale sets the base); q = shot quality bonus.
-const MACH = { steam: [7, 5.8, 4.8, 4], brew: [9.5, 8.2, 7, 6], foam: [4.2, 3.2, 2.2, 1.2], temp: [5, 4, 3, 2], shot: [1.25, 1, 0.8, 0.6], q: [0, 0.03, 0.06, 0.09] };
-const mach = k => MACH[k][tier('machine')];
-const smartScreens = () => tier('machine') === 3 && (mode() !== 'pro' || S.settings.smartScreen !== false);
+// steam/brew = seconds; foam = foam spread (± % points); temp = milk temperature spread (± °C), th = how much each
+// thermometer tier narrows it; shot = shot yield/time spread multiplier (the scale sets the base); q = shot quality bonus.
+// Build 83 (his ask: new things go only to players with an invite): the new machines ride on the early-access grant
+// (featOn('farms')); every other player keeps the old machine values (MACH_OLD), exactly as before.
+const MACH = { steam: [7, 5.8, 4.8, 4], brew: [9.5, 8.2, 7, 6], foam: [4.2, 3.2, 2.2, 1.2], temp: [5, 4, 3, 2], th: [1, 0.5, 0.2], shot: [1.25, 1, 0.8, 0.6], q: [0, 0.03, 0.06, 0.09] };
+const MACH_OLD = { steam: [7, 6, 5.5, 5], brew: [9.5, 8.5, 8, 7.5], foam: [2, 2, 2, 2], temp: [4, 4, 4, 4], th: [1, 0.5, 0.25], shot: [1, 1, 1, 1], q: [0, 0.03, 0.06, 0.09] };
+const machNew = () => featOn('farms');
+const mach = k => (machNew() ? MACH : MACH_OLD)[k][k === 'th' ? tier('thermo') : tier('machine')];
+const smartScreens = () => machNew() && tier('machine') === 3 && (mode() !== 'pro' || S.settings.smartScreen !== false);
 const wandCount = () => tier('machine') >= 1 || tier('pitcher') >= 2 ? 2 : 1;
 
 function toast(msg, cls = '') {
@@ -70,7 +74,7 @@ function volume(d) { return d.layers.reduce((a, l) => a + l.ml, 0) + (d.milk && 
 const BC_FEATK = 'barista-city-feat-v1', BC_UNLOCKK = 'barista-city-unlock', BC_FEATDEV = 'barista-city-feat-dev';
 const BC_FEATS = {
   farms: { name: 'Farm partners & bean calibration', short: 'Farm partners',
-    pts: ['Partner with three Philippine coffee farms and read their letters', 'Keep a bean pantry, buy bags at your Farm stall and earn origin tips', 'Dial in each new bag in 3 test shots: grind, dose, yield and taste', 'Earn bean certificates and two new Journey stages'] } };
+    pts: ['Partner with three Philippine coffee farms and read their letters', 'Keep a bean pantry, buy bags at your Farm stall and earn origin tips', 'Dial in each new bag in 3 test shots: grind, dose, yield and taste', 'Earn bean certificates and two new Journey stages', 'Faster espresso machines with steadier milk, and smart drip-tray screens on the Brevora Tre'] } };
 let BC_FEAT = {};
 try { BC_FEAT = JSON.parse(localStorage.getItem(BC_FEATK) || '{}') || {}; } catch (e) { BC_FEAT = {}; }
 // Dev only: ?feat=all turns every feature on for testing on this device, ?feat=off turns that back off.
@@ -987,7 +991,7 @@ const GA = (() => {
 
 // brand model and short boost tags for each tier (also used by the Upgrade collection page)
 const GA_LOOK = {
-  machine: [['Brevora Uno', ['1 group', 'Steam 7 s', 'Shot 9.5 s']], ['Brevora Duetto', ['2 groups', 'Steam 5.8 s', 'Shot 8.2 s', 'Steadier milk', '+3% shots']], ['Brevora Leva', ['Lever pulls', 'Steam 4.8 s', 'Shot 7 s', 'Steadier still', '+6% shots']], ['Brevora Tre', ['3 groups', 'Steam 4 s', 'Shot 6 s', 'Smart screens', 'Most consistent', '+9% shots']]],
+  machine: [['Brevora Uno', ['1 group', '1 wand']], ['Brevora Duetto', ['2 groups', '2 wands', '+3% shots']], ['Brevora Leva', ['Lever pulls', '+6% shots', 'Faster shots']], ['Brevora Tre', ['3 groups', '+9% shots', 'Fastest steam']]],
   grinder: [['Molvane Cono', ['About 3 s', 'Dose may drift']], ['Molvane 83', ['About 2 s', 'Closer to 18 g']], ['Molvane Esatto', ['Exactly 18.0 g', 'Under 2 s']]],
   dist: [['Your finger', ['Some channeling']], ['Livello Ago', ['Fewer channeled shots']], ['Livello Palmo', ['No channeling']]],
   tamper: [['Pressa 58', ['12 to 18 kg']], ['Pressa Click', ['Always 15 kg']]],
@@ -1001,6 +1005,10 @@ const GA_LOOK = {
   pastry: [['No pastries', ['No bonus']], ['Forno case', ['+2 coins a guest']]],
   sign: [['Chalk board', ['No bonus']], ['Neon sign', ['+20% guests']]]
 };
+// the upgraded machines (early access, build 83): speed and quality on every card
+const GA_MACH_NEW = [['Brevora Uno', ['1 group', 'Steam 7 s', 'Shot 9.5 s']], ['Brevora Duetto', ['2 groups', 'Steam 5.8 s', 'Shot 8.2 s', 'Steadier milk', '+3% shots']], ['Brevora Leva', ['Lever pulls', 'Steam 4.8 s', 'Shot 7 s', 'Steadier still', '+6% shots']], ['Brevora Tre', ['3 groups', 'Steam 4 s', 'Shot 6 s', 'Smart screens', 'Most consistent', '+9% shots']]];
+const gaL = id => id === 'machine' && machNew() ? GA_MACH_NEW : GA_LOOK[id];
+const tierText = (id, k) => { const t = GEAR_BY[id].tiers[k]; return id === 'machine' && machNew() && t.textNew ? t.textNew : t.text; };
 // the drawing of one tier, with the shine class for upgraded and top tiers
 function gaPic(id, t, big) {
   const g = GEAR_BY[id], p = t / (g.tiers.length - 1), sh = t === 0 ? 0 : p >= 1 ? 2 : p >= 0.5 ? 1 : 0;
@@ -1708,7 +1716,7 @@ function tickJobs(dt) {
     if (j.k === 'steam' && j.h) j.h.set({ mode: j.t / j.dur < 0.4 ? 'stretch' : 'texture', temp: 10 + j.t / j.dur * 52 });
     if (j.t < j.dur) continue;
     if (j.h) j.h.stop(); changed = true;
-    if (j.k === 'steam') { const F = FOAMS[j.foam].range, tv = mach('temp') * [1, 0.5, 0.2][tier('thermo')], m = p.milk;
+    if (j.k === 'steam') { const F = FOAMS[j.foam].range, tv = mach('temp') * mach('th'), m = p.milk;
       p.job = null; p.milk = { type: m.type, ml: m.ml, foam: (F[0] + F[1]) / 2 + rnd(-1, 1) * mach('foam') * (MILKS[m.type].foamy || 1), temp: 60 + rnd(-1, 1) * tv, steamed: true, cold: false, at: G.t, foamKind: j.foam }; SFX.play('click'); if (tier('thermo')) { const [px, py] = pitPos(p); addFloat(px, py - 60, (tier('thermo') === 2 ? 'Auto-stop ' : '') + Math.round(p.milk.temp) + '°C', '#7fe0cf', 11); } }
     else if (j.k === 'pour') { finishPour(p); p.job = null; const back = [...Array(pitcherCount()).keys()].find(i => !pitAt('rest', i)); if (p.loc.k === 'wand' && back != null) p.loc = { k: 'rest', i: back }; }
   }
@@ -2972,7 +2980,7 @@ function technique() {
   return `<div class="list">${T.map(([h, p]) => `<div class="card"><b>${h}</b><div class="sub" style="color:var(--cream2)">${p}</div></div>`).join('')}</div>`;
 }
 function gearGuide() {
-  return `<div class="list">${GEAR.filter(g => g.group !== 'Café').map(g => `<div class="card"><b>${g.name}</b><div class="sub">${g.tiers.map((t, i) => `${i <= tier(g.id) ? '✓' : '·'} <b style="font-size:14px">${t.name}</b>: ${t.text}`).join('<br>')}</div></div>`).join('')}</div>`;
+  return `<div class="list">${GEAR.filter(g => g.group !== 'Café').map(g => `<div class="card"><b>${g.name}</b><div class="sub">${g.tiers.map((t, i) => `${i <= tier(g.id) ? '✓' : '·'} <b style="font-size:14px">${t.name}</b>: ${tierText(g.id, i)}`).join('<br>')}</div></div>`).join('')}</div>`;
 }
 let shopTab = 'Espresso';
 function openShop() {
@@ -2982,10 +2990,10 @@ function openShop() {
   openSheet(`<h2>Upgrades</h2><p class="note">You have <b style="color:var(--gold)">${S.coins}</b> coins.</p>
     <div class="tabs">${groups.map(g => `<button data-sg="${g}" class="${g === shopTab ? 'on' : ''}">${g}</button>`).join('')}</div>
     <div class="list">${GEAR.filter(g => g.group === shopTab).map(g => { const t = tier(g.id), cur = g.tiers[t], nx = g.tiers[t + 1];
-      const L = GA_LOOK[g.id], show = nx ? t + 1 : t;
+      const L = gaL(g.id), show = nx ? t + 1 : t;
       return `<div class="card gaCard"><button class="gaThumb" data-look="${g.id}" aria-label="See ${L[show][0]} big">${gaPic(g.id, show)}<span class="gaZoom">${nx ? 'Next' : 'Yours'} · tap to see</span></button>
         <div class="gaInfo"><b>${g.name}</b>${nx ? `<button class="buy" data-buy="${g.id}" ${S.coins < nx.cost ? 'disabled' : ''}>${nx.cost} coins</button>` : '<span class="pill">Maxed</span>'}
-        <div class="sub">Now: <b style="color:var(--cream)">${L[t][0]}</b> · ${cur.name}${cur.text ? '. ' + cur.text : ''}${nx ? `<br>Next: <b style="color:var(--cream)">${L[t + 1][0]}</b> · ${nx.name}. ${nx.text}` : ''}</div></div></div>`; }).join('')}</div>`, false);
+        <div class="sub">Now: <b style="color:var(--cream)">${L[t][0]}</b> · ${cur.name}${tierText(g.id, t) ? '. ' + tierText(g.id, t) : ''}${nx ? `<br>Next: <b style="color:var(--cream)">${L[t + 1][0]}</b> · ${nx.name}. ${tierText(g.id, t + 1)}` : ''}</div></div></div>`; }).join('')}</div>`, false);
   document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => openGearLook(b.dataset.look));
   document.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { shopTab = b.dataset.sg; openShop(); });
   document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
@@ -2996,12 +3004,12 @@ function openShop() {
 }
 // one piece of gear, big: the next look (or yours when maxed), what it does and what you gain
 function openGearLook(id, show) {
-  const g = GEAR_BY[id], t = tier(id), n = g.tiers.length, k = show == null ? Math.min(t + 1, n - 1) : show, T = g.tiers[k], L = GA_LOOK[id];
+  const g = GEAR_BY[id], t = tier(id), n = g.tiers.length, k = show == null ? Math.min(t + 1, n - 1) : show, T = g.tiers[k], L = gaL(id);
   const own = k <= t, canBuy = k === t + 1 && S.coins >= T.cost;
   openSheet(`<div class="gaBig">${gaPic(id, k, true)}</div>
     <h2>${L[k][0]}</h2><p class="note">${g.name} · ${T.name} · look ${k + 1} of ${n}</p>
     <div class="gaTags">${T.cost ? `<span class="gaCost">${T.cost} coins</span>` : '<span class="gaCost start">Starter</span>'}${L[k][1].map(x => `<span class="gaTag">${x}</span>`).join('')}</div>
-    <p>${T.text}</p>
+    <p>${tierText(id, k)}</p>
     ${k > 0 ? `<p class="note">Before this: ${L[k - 1][0]} (${L[k - 1][1].join(', ')})</p>` : ''}
     <p class="note">${own ? (k === t ? 'You have this one.' : 'You already have a better one.') : k === t + 1 ? (canBuy ? 'You can buy this now.' : `You need ${T.cost - S.coins} more coins.`) : 'Buy the looks before it first.'}</p>
     <div class="gaDots">${g.tiers.map((_, j) => `<button data-gl="${j}" class="${j === k ? 'on' : ''}${j <= t ? ' own' : ''}" aria-label="Look ${j + 1}">${j + 1}</button>`).join('')}</div>
@@ -3014,7 +3022,7 @@ let resetArmed = false;
 function openSettings() {
   const st = S.settings;
   openSheet(`<h2>Settings</h2><h3>Difficulty</h3>${modePicker()}
-    ${tier('machine') === 3 ? `<h3>Smart group screens</h3><div class="setrow wide"><span>Show each shot's weight and time, and the cup on the tray</span><input type="checkbox" id="smartOn" ${S.settings.smartScreen !== false ? 'checked' : ''} style="width:26px;height:26px"></div><p class="note">On your Brevora Tre. Easy and Barista always show them. On Pro you can turn them off to keep it a pure skill test.</p>` : ''}
+    ${machNew() && tier('machine') === 3 ? `<h3>Smart group screens</h3><div class="setrow wide"><span>Show each shot's weight and time, and the cup on the tray</span><input type="checkbox" id="smartOn" ${S.settings.smartScreen !== false ? 'checked' : ''} style="width:26px;height:26px"></div><p class="note">On your Brevora Tre. Easy and Barista always show them. On Pro you can turn them off to keep it a pure skill test.</p>` : ''}
     <h3>Sound</h3>
     <div class="setrow"><span>Music</span><input type="range" id="vMusic" min="0" max="1" step="0.05" value="${st.music}"></div>
     <div class="setrow"><span>Café sounds</span><input type="range" id="vAmb" min="0" max="1" step="0.05" value="${st.amb}"></div>
@@ -3729,7 +3737,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.4.1';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.5';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -3747,6 +3755,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.5', 'December 29, 2026', ['Early access update: players with an invite also get faster espresso machines (steaming from 7 s down to 4 s and shots from 9.5 s down to 6 s across the tiers), steadier foam, milk temperature and shots on better machines, and smart drip-tray screens on the Brevora Tre that show the cup and each shot\u2019s weight and time. Pro players can turn the screens off in Settings.', 'Without an invite your game stays exactly as it was.']],
   ['Beta 1.4.1', 'December 29, 2026', ['In your first week, a small note tells you when an invite-only update is waiting. Tap See what\u2019s new to read what it adds and leave your email for an invite. It shows a few times at most and never during a shift.']],
   ['Beta 1.4', 'December 29, 2026', ['Early access: new features now come first to players who accept an email invite. Leave your email in Settings > Early access to get invites. Open the invite on the phone you play on and tap Get the update.', 'If you skip an invite, your game keeps working exactly as before.']],
   ['Beta 1.3', 'December 29, 2026', ['Barista journey: a guided path of 13 stages with missions you can always see. Finish missions to collect coin rewards and open stage chests, and see what each stage unlocks before you reach it. Open the map from the home screen or the menu.', 'Older saves start at the stage that fits their level and get a catch-up chest.', 'End shift: pause any time and end the shift early. You keep what you earned, but an early end gets no S bonus or clean-shift credit.', 'A new home screen outside the café, with your next missions, Daily quests and the Open button.', 'Calm café music outside the café, and new sounds for missions, rewards and chests.', 'Optional reminders: after your first mission reward the game can ask to send you one reminder after a day away. Turn it off anytime in Settings.']],
