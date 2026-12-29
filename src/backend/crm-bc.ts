@@ -121,9 +121,14 @@ Deno.serve(async (req) => {
       if (sentTo.has(e)) { skInv++; continue; }
       targets.push({ email: e, unsub: r.unsub_token });
     }
-    const limit = Math.max(1, Math.min(500, Number(b.limit) || 300));
-    const info = { provider: prov, sender: MAIL_FROM(), feature: f.id, name: f.name, count: targets.length, skipped_invited: skInv, skipped_unlocked: skUnl, limit, test: !!test };
+    // daily cap of the mail service's plan (Resend free 100/day, Brevo free 300/day), counted over the last 24 hours across all features
+    const cap = Number(Deno.env.get("BC_MAIL_DAILY")) || (prov === "resend" ? 100 : 300);
+    const { count: sent24 } = await db.from("bc_feature_invites").select("token", { count: "exact", head: true }).gt("sent_at", new Date(Date.now() - 864e5).toISOString());
+    const room = Math.max(0, cap - (sent24 || 0));
+    const limit = Math.min(room, Math.max(1, Math.min(500, Number(b.limit) || cap)));
+    const info = { provider: prov, sender: MAIL_FROM(), feature: f.id, name: f.name, count: targets.length, skipped_invited: skInv, skipped_unlocked: skUnl, limit, daily: cap, sent_today: sent24 || 0, test: !!test };
     if (b.dry_run || !prov) return j({ ...info, ready: !!prov });
+    if (!limit) return j({ ...info, sent: 0, failed: 0, errors: [], left: targets.length, capped: true });
     const batch = targets.slice(0, limit), rows: any[] = [], mails: any[] = [];
     for (const t of batch) {
       let token = unsent[t.email];
