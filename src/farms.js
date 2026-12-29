@@ -52,7 +52,9 @@ const CERTS = [
   { id: 'love', name: 'Loved by customers', d: 'Average stars for this bean over its last 50 cups.', tiers: ['★4.3 over 10+ cups', '★4.6 over 25+ cups', '★4.8 over 50 cups', '★4.9 over 50 cups, 300+ served'],
     tier: r => { const a = farmAvg(r), n = (r.last || []).length, c = r.cups || 0; return a >= 4.9 && n >= 50 && c >= 300 ? 4 : a >= 4.8 && n >= 50 ? 3 : a >= 4.6 && n >= 25 ? 2 : a >= 4.3 && n >= 10 ? 1 : 0; },
     prog: r => (r.last || []).length ? `★${farmAvg(r).toFixed(2)} over ${(r.last || []).length} cups` : 'No cups yet' },
-  { id: 'cal', name: 'Calibrated', d: 'How close you dial in a new bean in three test shots.', soon: true, tiers: ['70%', '85%', '95%', '95% on 5 fresh bags'] }
+  { id: 'cal', name: 'Calibrated', d: 'Your best dial-in score on a new bag, in three test shots.', tiers: ['70%', '85%', '95%', '95% on 5 bags'],
+    tier: r => { const b = r.calBest || 0; return b >= 95 && (r.cal95 || 0) >= 5 ? 4 : b >= 95 ? 3 : b >= 85 ? 2 : b >= 70 ? 1 : 0; },
+    prog: r => r.calBest ? `Best ${r.calBest}%${r.calBest >= 95 ? ` · ${r.cal95 || 0} of 5 bags at 95%` : ''}` : 'Not dialed in yet' }
 ];
 const TRUST_REWARDS = [[1, 'Free 250 g sample and the farm\'s story'], [2, 'A second free sample bag'], [3, 'Regular bags at your Farm stall'],
   [5, '10% off this farm\'s bags'], [8, 'Exclusive lot, 2 bags a week'], [15, 'A blend with your café\'s name (later update)'], [20, 'Farm visit story (later update)']];
@@ -122,10 +124,11 @@ function farmAccept(fid, back) {
   const b = BEAN[fid];
   jnFx(`<span class="k">NEW FARM PARTNER</span><span class="jnIc huge">${beanArt(b, 84)}</span><h2>${b.name}</h2><p class="note">${f.name} · trust level 1</p>
     <div class="fmNotes">${b.notes.map(n => `<span>${n}</span>`).join('')}</div>
-    <p class="note">${S.farm.active === fid ? 'It\'s in your grinder now. Every 4 or 5 star cup with it earns an origin tip and farm trust.' : 'Open the bean pantry to put it in your grinder.'}</p>
-    <button class="big" id="fmGo">See the bean card</button>`);
+    <p class="note">${S.farm.active === fid ? 'It\'s in your grinder now. Dial it in first: a good dial raises the origin tip on every 4 or 5 star cup.' : 'Open the bean pantry to put it in your grinder.'}</p>
+    <button class="big" id="fmCal">Dial in the beans</button><button class="big ghost" id="fmGo">See the bean card</button>`);
   try { jnCheck(); bcStatsSync(); } catch (e) {}
   $('fmGo').onclick = () => { SFX.play('pop'); jnFxClose(); openBean(fid, back); };
+  $('fmCal').onclick = () => { SFX.play('pop'); jnFxClose(); openCalibrate(fid, () => openBean(fid, back)); };
 }
 
 // ---------- in play ----------
@@ -145,7 +148,7 @@ function farmOnServe(g, ev, mul) {
   const L = S.farm.shiftLog || (S.farm.shiftLog = { cups: 0, tips: 0, trust: {}, certs: [], beans: {} });
   L.cups++; L.beans[b.id] = (L.beans[b.id] || 0) + 1;
   let tip = 0;
-  if (ev.stars >= 4) { tip = Math.max(1, Math.round(b.tip * fr.k * mul * (ev.stars === 5 ? 1.25 : 1))); L.tips += tip; addGFloat(g.slot, 104, `+${tip} origin`, '#b9ef9f', 13); }
+  if (ev.stars >= 4) { tip = Math.max(1, Math.round(b.tip * fr.k * calMul(bag) * mul * (ev.stars === 5 ? 1.25 : 1))); L.tips += tip; addGFloat(g.slot, 104, `+${tip} origin`, '#b9ef9f', 13); }
   const fid = b.farm, p = S.farm.partners[fid], add = ev.stars === 5 ? 2 : ev.stars === 4 ? 1 : 0;
   if (p && add) {
     const got = S.farm.gain[fid] || 0, give = Math.min(add, SHIFT_TRUST_CAP - got);
@@ -200,12 +203,14 @@ function farmHome() {
       <span class="jnBar"><i style="width:${lvOk ? Math.min(100, a / n * 100) : Math.min(100, S.lvl / goal.gate.lv * 100)}%"></i></span></div>`;
   }
   return `<div class="fmHome"><div class="fmHd">${beanArt(b || BEAN[(ps[0] || FARMS[0]).id], 44)}<span><span class="k">FARM PARTNERS · ${ps.length} OF ${FARMS.length}</span><b>${b ? 'Grinding: ' + b.name : 'Grinding the house blend'}</b>
-    <small>${b ? `${gramsOf(b.id)} g left · ${freshOf(openBag(b.id)).t}` : ps.length ? 'Pick a bean in your pantry, or buy a bag at the Farm stall' : 'A farm wants to send you beans'}</small></span></div>
+    <small>${b ? `${gramsOf(b.id)} g left · ${freshOf(openBag(b.id)).t}${(openBag(b.id).cal || {}).done ? ` · dialed ${openBag(b.id).cal.best}%` : ''}` : ps.length ? 'Pick a bean in your pantry, or buy a bag at the Farm stall' : 'A farm wants to send you beans'}</small></span></div>
     ${nl ? `<button class="big warm fmLetterBtn" data-fmletter="${nl.id}">${stampArt}${S.farm.letters[nl.id] === 'later' ? 'Read ' + nl.name + '\'s letter' : 'A farm sent you a letter'}</button>` : ''}
+    ${b && calNeeded(openBag(b.id)) ? `<button class="big fmCalBtn" data-fmcal="${b.id}">Dial in this bag of ${b.name}</button>` : ''}
     ${ps.length ? '<div class="pair"><button class="big" id="fmPantryB">Bean pantry</button><button class="big warm" id="fmStallB">Farm stall</button></div>' : ''}</div>`;
 }
 function farmBindHome(back) {
   farmBindSummary(back);
+  document.querySelectorAll('[data-fmcal]').forEach(x => x.onclick = () => { SFX.play('pop'); openCalibrate(x.dataset.fmcal, back); });
   if ($('fmPantryB')) $('fmPantryB').onclick = () => { SFX.play('pop'); openPantry(); };
   if ($('fmStallB')) $('fmStallB').onclick = () => { SFX.play('pop'); openStall(); };
 }
@@ -220,9 +225,9 @@ function openPantry() {
   const rows = owned.map(b => { const r = S.farm.rec[b.id] || {}, g = gramsOf(b.id), on = a && a.id === b.id, c = S.farm.certs[b.id] || {};
     const best = Math.max(0, ...Object.values(c));
     return `<button class="fmBeanRow${on ? ' on' : ''}${g < DOSE_G ? ' empty' : ''}" data-fmbean="${b.id}">${beanArt(b, 52)}<span><b>${b.name}</b><small>${FARM[b.farm].place} · ${b.notes.slice(0, 2).join(', ')}</small>
-      <small>${g >= DOSE_G ? `${g} g · about ${Math.floor(g / DOSE_G)} cups` : 'Out of stock'}${r.cups ? ` · ${r.cups} served · ★${farmAvg(r).toFixed(1)}` : ''}</small></span>${on ? '<span class="pill fmOn">In grinder</span>' : best ? farmSeal(best, 30) : ''}</button>`; }).join('');
+      <small>${g >= DOSE_G ? `${g} g · about ${Math.floor(g / DOSE_G)} cups` : 'Out of stock'}${r.cups ? ` · ${r.cups} served · ★${farmAvg(r).toFixed(1)}` : ''}</small></span>${on ? '<span class="pill fmOn">In grinder</span>' : g >= DOSE_G && calNeeded(openBag(b.id)) ? '<span class="pill fmDial">Dial in</span>' : best ? farmSeal(best, 30) : ''}</button>`; }).join('');
   openSheet(`<h2>Farm partners</h2>${farmTabs('pantry')}
-    <div class="fmGrinder"><span class="k">IN YOUR GRINDER</span><b>${a ? a.name : 'House blend'}</b><small>${a ? `${freshOf(openBag(a.id)).t} · +${a.tip} origin tip on 4 and 5 star cups` : 'No origin tips or farm trust. Pick a partner bean below.'}</small></div>
+    <div class="fmGrinder"><span class="k">IN YOUR GRINDER</span><b>${a ? a.name : 'House blend'}</b><small>${a ? `${freshOf(openBag(a.id)).t} · ${calNeeded(openBag(a.id)) ? 'not dialed in yet' : 'dialed ' + openBag(a.id).cal.best + '%'} · +${a.tip} origin tip on 4 and 5 star cups` : 'No origin tips or farm trust. Pick a partner bean below.'}</small></div>
     ${owned.length ? `<div class="list">${rows}</div>${a ? '<button class="big ghost" id="fmHouse">Use the house blend</button>' : ''}` : `<p class="note">No beans yet. ${farmNextLetter() ? 'A farm sent you a letter.' : 'Keep serving great cups and a farm will reach out.'}</p>`}
     <p class="note fmFine">Farms here are invented, each modeled on a real Philippine coffee region.</p>`, false);
   farmBindTabs();
@@ -245,11 +250,13 @@ function openBean(id, back) {
     <div class="fmCardBig"><div class="fmTop">${beanArt(b, 64)}<div><span class="fmRare">${b.rar}</span><h3>${b.name}</h3><small>${f.name} · ${f.place} · ${b.alt.toLocaleString()} m</small></div></div><div class="fmIn">${body}</div></div>
     <div class="fmRec"><span class="k">YOUR RECORD WITH THIS BEAN</span><b>${r.cups} cups · ${r.last.length ? '★' + farmAvg(r).toFixed(1) : 'no ratings yet'} · ${g} g in stock</b>
       <div class="fmSeals">${CERTS.map(x => { const t = c[x.id] || 0; return `<span class="${t ? '' : 'lock'}">${farmSeal(t || 0, 30)}<small>${x.name}${t ? ' · ' + TIERS[t] : x.soon ? ' · soon' : ''}</small></span>`; }).join('')}</div></div>
+    ${g >= DOSE_G && calNeeded(bag) ? '<button class="big" id="fmCalB" style="margin-bottom:8px">Dial in this bag · 3 test shots</button>' : bag && bag.cal && bag.cal.done ? `<p class="note" style="text-align:center">This bag is dialed in at ${bag.cal.best}%.</p>` : ''}
     ${g >= DOSE_G ? (on ? '<p class="note" style="text-align:center">This bean is in your grinder.</p>' : '<button class="big warm" id="fmUse">Put it in the grinder</button>') : `<button class="big" id="fmBuy">Find it at the Farm stall</button>`}
     <button class="big ghost" id="fmBack" style="margin-top:8px">Back</button>`, false);
   document.querySelectorAll('[data-bf]').forEach(x => x.onclick = () => { beanFace = x.dataset.bf; openBean(id, back); });
   if ($('fmUse')) $('fmUse').onclick = () => { S.farm.active = id; save(); SFX.play('claim'); toast(`${b.name} is in the grinder`, 'good'); openBean(id, back); };
   if ($('fmBuy')) $('fmBuy').onclick = () => openStall();
+  if ($('fmCalB')) $('fmCalB').onclick = () => { SFX.play('pop'); openCalibrate(id, () => openBean(id, back)); };
   $('fmBack').onclick = () => { beanFace = 'front'; (back || openPantry)(); };
 }
 function openFarms() {
@@ -315,10 +322,11 @@ Object.assign(JM, {
   farmAcc: n => [farmPartners().length, n],
   beanCups: n => [Object.values(S.farm.rec).reduce((a, r) => a + (r.cups || 0), 0), n],
   trust: n => [Math.max(0, ...FARMS.map(f => farmTrust(f.id))), n],
-  certs: (t, n) => [farmCertCount(t), n]
+  certs: (t, n) => [farmCertCount(t), n],
+  calib: p => [Math.max(0, ...Object.values(S.farm.rec).map(r => r.calBest || 0)), p]
 });
 JN.push(
-  { n: 14, name: 'First beans', lv: 22, chest: 350, m: [['s14a', 'Accept a farm\'s sample beans', 60, 40, 'farms', 'farmAcc', 1], ['s14b', 'Serve 20 cups of partner beans', 80, 45, 'play', 'beanCups', 20], ['s14c', 'Reach trust 3 with a farm', 90, 50, 'farms', 'trust', 3]],
+  { n: 14, name: 'First beans', lv: 22, chest: 350, m: [['s14a', 'Accept a farm\'s sample beans', 60, 40, 'farms', 'farmAcc', 1], ['s14b', 'Serve 20 cups of partner beans', 80, 45, 'play', 'beanCups', 20], ['s14c', 'Reach trust 3 with a farm', 90, 50, 'farms', 'trust', 3], ['s14d', 'Dial in a bag scoring 70%+', 70, 40, 'farms', 'calib', 70]],
     u: [{ k: 'bean', a: 'passroad-x', t: 'Exclusive lots' }, { k: 'rank', t: 'Origin barista' }] },
   { n: 15, name: 'Regulars notice', lv: 23, chest: 400, m: [['s15a', 'Earn 3 Bronze bean certificates', 90, 50, 'farms', 'certs', 1, 3], ['s15b', 'Win 3 farm partners', 100, 55, 'farms', 'farmAcc', 3], ['s15c', 'Earn a Silver bean certificate', 110, 60, 'farms', 'certs', 2, 1]],
     u: [{ k: 'bean', a: 'baraco-x', t: 'More farms next update' }] }

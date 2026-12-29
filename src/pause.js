@@ -95,4 +95,4 @@ function updatePauseBtn() { const b = $('pauseBtn'); if (b) b.hidden = !G.runnin
 })();
 if (restoreShift()) { closeSheet(); renderAll(); showPaused(true); }
 Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift, showPaused, endShiftEarly, jnCheck, jnClaim, jnOpenChest, jnCatchup, jnInit, openJourney, openStage, jnBoard, JN, jnCur, jnClaimable });
-Object.assign(window.__bc, { openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, BEANS, FARMS, gramsOf, activeBean, freshOf });
+Object.assign(window.__bc, { openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });

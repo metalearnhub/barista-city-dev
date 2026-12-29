@@ -477,3 +477,23 @@ body.devBuild::after{content:"DEV";position:fixed;left:6px;bottom:6px;z-index:99
 .fmSum{display:flex;flex-direction:column;gap:6px}
 .fmSumRow{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;align-items:center}.fmSumRow b{display:block;font-size:15px}.fmSumRow small{font-size:13px;color:var(--muted)}
 .fmCertsWon{display:flex;flex-direction:column;gap:6px}.fmCertsWon span{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;align-items:center}.fmCertsWon small{font-size:13px;color:var(--muted)}.fmCertsWon b{display:block;color:var(--cream);font-size:14px}
+/* ---------- Bean calibration ---------- */
+.calRow{margin:6px 0}
+.calHd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.calCtl{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center}
+.calL{font-weight:800;font-size:14px}
+.calV{font-size:14px;text-align:right;white-space:nowrap;color:var(--gold)}
+.calStep{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.1);font:800 22px/1 var(--display)}
+.calStep:active{background:rgba(255,255,255,.2)}
+.calTrack{position:relative;display:block;border-radius:10px;padding:0 4px;background:rgba(255,255,255,.1)}
+.calTrack input[type=range]{display:block;height:40px;margin:0;background:transparent;accent-color:var(--crema)}
+.calTrack.ro{height:14px;margin:10px 26px}
+.calTrack.ro i{position:absolute;top:-5px;width:22px;height:22px;border-radius:50%;background:var(--crema);box-shadow:0 2px 0 #8c5a2c;transform:translateX(-50%)}
+.calTri{width:100%;max-width:340px;margin:4px auto 0;display:block}
+.calTx{font:700 11px var(--font);fill:var(--muted)}.calN{font:800 9px var(--font);fill:#2b170d}
+.calSay{background:rgba(224,160,94,.14);border-radius:12px;padding:9px 11px;font-size:14px;margin:6px 0 8px}
+.calShot{display:flex;align-items:center;justify-content:center;gap:12px;margin:6px 0 10px}
+.calCup{position:relative;width:46px;height:40px;border:3px solid var(--cream);border-top:0;border-radius:0 0 14px 14px;overflow:hidden}
+.calCup i{position:absolute;left:0;right:0;bottom:0;height:calc(var(--fill,0) * 100%);background:linear-gradient(#c98a4b,#5a3320)}
+.calShot b{font:800 26px/1 var(--display);color:var(--gold);min-width:90px}
+.pill.fmDial{background:rgba(242,182,50,.22);color:#ffd56b}
