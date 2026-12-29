@@ -103,7 +103,7 @@ function startBrew(i) {
   const c = cupAt('tray', i);
   if (!c) { toast('Slide a cup under the group first'); return; }
   const o = orderOf(c), sh = (o && o.spec.shot) || 'double';
-  p.job = { k: 'brew', t: 0, dur: [9.5, 8.5, 8, 7.5][tier('machine')] * (sh === 'lungo' ? 1.3 : sh === 'ristretto' ? 0.7 : 1), cup: c.id, shot: sh, h: SFX.loop('brew') };
+  p.job = { k: 'brew', t: 0, dur: mach('brew') * (sh === 'lungo' ? 1.3 : sh === 'ristretto' ? 0.7 : 1), cup: c.id, shot: sh, h: SFX.loop('brew') };
   SFX.play('lock');
   p.job.layer = { k: 'shot', ml: 0, color: c.drink.milk ? '#6b3d20' : '#3b2014' };
   c.drink.layers.push(p.job.layer);
@@ -112,7 +112,7 @@ function startSteam(p) {
   if (!p.milk || p.milk.steamed || p.job) return;
   const go = foam => {
     const ml = p.milk.ml;
-    p.job = { k: 'steam', t: 0, dur: [7, 6, 5.5, 5][tier('machine')], foam, temp: 60, h: SFX.loop('steam') };
+    p.job = { k: 'steam', t: 0, dur: mach('steam'), foam, temp: 60, h: SFX.loop('steam') };
     p.job.h.set({ mode: 'stretch', temp: 10 });
   };
   if (autoMachines() || mode() === 'barista' && false) { go(foamTarget()); return; }
@@ -177,13 +177,14 @@ function tickJobs(dt) {
     if (j.k === 'dist') { (p.prep = p.prep || { dose: 18 }).distDone = true; addFloat(TAMP[0], TAMP[1] - 70, tier('dist') === 2 ? 'Level bed' : 'WDT: no clumps', '#7fe0cf', 12); SFX.play('tap'); }
     if (j.k === 'tamp') { p.st = 'tamped'; Object.assign(p.prep = p.prep || { dose: 18 }, { dist: [0.86, 0.95, 1][p.prep && p.prep.distDone ? tier('dist') : 0] + rnd(-0.05, 0.04), tamp: tier('tamper') ? 15 : rnd(12.5, 17.5) }); SFX.play('knock'); const tags = [tier('tamper') ? '15 kg' : ''].filter(Boolean); if (tags.length) addFloat(TAMP[0], TAMP[1] - 70, tags.join(' · '), '#7fe0cf', 12); }
     if (j.k === 'brew') {
-      const c = cupById(j.cup), T = SHOTS[j.shot], v = [2.2, 1.2, 0.5][tier('scale')], pr = p.prep || { dose: 18, dist: 0.9, tamp: 15 };
+      const c = cupById(j.cup), T = SHOTS[j.shot], v = [2.2, 1.2, 0.5][tier('scale')] * mach('shot'), pr = p.prep || { dose: 18, dist: 0.9, tamp: 15 };
       const channel = pr.dist < 0.83 && Math.random() < 0.5;
       const y = (T.yield[0] + T.yield[1]) / 2 + rnd(-1, 1) * v, tm = (T.time[0] + T.time[1]) / 2 + rnd(-1, 1) * v * 1.5 - (channel ? 4 : 0);
       c.drink.shot = { yield: y, time: tm, dose: pr.dose, tamp: pr.tamp, dist: pr.dist, channel }; j.layer.ml = y;
       c.drink.shotAt = G.t; if (c.drink.milk) c.drink.shotAfterMilk = true;
       p.st = 'used'; SFX.play('click');
-      { const [bx] = pfPos(p), tg = channel ? 'Channeled shot' : tier('scale') === 2 ? `Auto-stop ${y.toFixed(0)} g` : tier('scale') ? `${y.toFixed(0)} g in ${tm.toFixed(0)} s` : tier('portafilter') ? 'Even extraction' : ''; if (tg) addFloat(bx, TRAY_Y - 60, tg, channel ? '#e2564a' : '#7fe0cf', 11); }
+      (W.grpShot = W.grpShot || [])[p.loc.i] = { y, tm, ok: inRange(y, T.yield) && inRange(tm, T.time) && !channel };
+      { const [bx] = pfPos(p), tg = channel ? 'Channeled shot' : tier('scale') === 2 ? `Auto-stop ${y.toFixed(0)} g` : tier('scale') ? `${y.toFixed(0)} g in ${tm.toFixed(0)} s` : tier('portafilter') ? 'Even extraction' : ''; if (tg && !smartScreens()) addFloat(bx, TRAY_Y - 60, tg, channel ? '#e2564a' : '#7fe0cf', 11); }
     }
   }
   for (const p of W.pits) {
@@ -191,8 +192,8 @@ function tickJobs(dt) {
     if (j.k === 'steam' && j.h) j.h.set({ mode: j.t / j.dur < 0.4 ? 'stretch' : 'texture', temp: 10 + j.t / j.dur * 52 });
     if (j.t < j.dur) continue;
     if (j.h) j.h.stop(); changed = true;
-    if (j.k === 'steam') { const F = FOAMS[j.foam].range, tv = [4, 2, 1][tier('thermo')], m = p.milk;
-      p.job = null; p.milk = { type: m.type, ml: m.ml, foam: (F[0] + F[1]) / 2 + rnd(-1, 1) * 2 * (MILKS[m.type].foamy || 1), temp: 60 + rnd(-1, 1) * tv, steamed: true, cold: false, at: G.t, foamKind: j.foam }; SFX.play('click'); if (tier('thermo')) { const [px, py] = pitPos(p); addFloat(px, py - 60, (tier('thermo') === 2 ? 'Auto-stop ' : '') + Math.round(p.milk.temp) + '°C', '#7fe0cf', 11); } }
+    if (j.k === 'steam') { const F = FOAMS[j.foam].range, tv = mach('temp') * [1, 0.5, 0.2][tier('thermo')], m = p.milk;
+      p.job = null; p.milk = { type: m.type, ml: m.ml, foam: (F[0] + F[1]) / 2 + rnd(-1, 1) * mach('foam') * (MILKS[m.type].foamy || 1), temp: 60 + rnd(-1, 1) * tv, steamed: true, cold: false, at: G.t, foamKind: j.foam }; SFX.play('click'); if (tier('thermo')) { const [px, py] = pitPos(p); addFloat(px, py - 60, (tier('thermo') === 2 ? 'Auto-stop ' : '') + Math.round(p.milk.temp) + '°C', '#7fe0cf', 11); } }
     else if (j.k === 'pour') { finishPour(p); p.job = null; const back = [...Array(pitcherCount()).keys()].find(i => !pitAt('rest', i)); if (p.loc.k === 'wand' && back != null) p.loc = { k: 'rest', i: back }; }
   }
   for (const c of W.cups) {

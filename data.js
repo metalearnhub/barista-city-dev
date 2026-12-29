@@ -112,10 +112,10 @@ const LATTE_ART = {
 // Equipment. Each line has tiers; tier 0 is what you start with.
 const GEAR = [
   { id: 'machine', group: 'Espresso', name: 'Espresso machine', tiers: [
-    { name: 'Single-group machine', cost: 0, text: 'One group: one shot at a time. One steam wand.' },
-    { name: 'Two-group commercial machine', cost: 260, text: 'Two groups and two steam wands: two shots and two milks at once. +3% shot quality.' },
-    { name: 'Spring lever machine', cost: 720, text: 'Two groups with lever pulls. Thick crema: +6% shot quality, faster shots.' },
-    { name: 'Multi-boiler pro machine', cost: 1500, text: 'Three groups, the fastest shots and steam, +9% shot quality.' }
+    { name: 'Single-group machine', cost: 0, text: 'One group and one steam wand. Steams milk in 7 s, pulls a shot in 9.5 s. Foam and temperature wander a little.' },
+    { name: 'Two-group commercial machine', cost: 260, text: 'Two groups and two steam wands: two shots and two milks at once. Steams in 5.8 s, shots in 8.2 s. Steadier foam and temperature, +3% shot quality.' },
+    { name: 'Spring lever machine', cost: 720, text: 'Two groups with lever pulls. Steams in 4.8 s, shots in 7 s. Thick crema and even steadier milk and shots, +6% shot quality.' },
+    { name: 'Multi-boiler pro machine', cost: 1500, text: 'Three groups. Steams in 4 s, shots in 6 s. The most consistent milk and shots, +9% shot quality. Smart screens on the drip tray show each shot\'s weight and time and whether a cup is there, empty or full.' }
   ]},
   { id: 'grinder', group: 'Espresso', name: 'Grinder', tiers: [
     { name: 'Conical burr grinder', cost: 0, text: 'Grinds and tamps in about 3 seconds. Dose can be a little off 18 g.' },

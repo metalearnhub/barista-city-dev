@@ -221,7 +221,7 @@ const GA = (() => {
 
 // brand model and short boost tags for each tier (also used by the Upgrade collection page)
 const GA_LOOK = {
-  machine: [['Brevora Uno', ['1 group', '1 wand']], ['Brevora Duetto', ['2 groups', '2 wands', '+3% shots']], ['Brevora Leva', ['Lever pulls', '+6% shots', 'Faster shots']], ['Brevora Tre', ['3 groups', '+9% shots', 'Fastest steam']]],
+  machine: [['Brevora Uno', ['1 group', 'Steam 7 s', 'Shot 9.5 s']], ['Brevora Duetto', ['2 groups', 'Steam 5.8 s', 'Shot 8.2 s', 'Steadier milk', '+3% shots']], ['Brevora Leva', ['Lever pulls', 'Steam 4.8 s', 'Shot 7 s', 'Steadier still', '+6% shots']], ['Brevora Tre', ['3 groups', 'Steam 4 s', 'Shot 6 s', 'Smart screens', 'Most consistent', '+9% shots']]],
   grinder: [['Molvane Cono', ['About 3 s', 'Dose may drift']], ['Molvane 83', ['About 2 s', 'Closer to 18 g']], ['Molvane Esatto', ['Exactly 18.0 g', 'Under 2 s']]],
   dist: [['Your finger', ['Some channeling']], ['Livello Ago', ['Fewer channeled shots']], ['Livello Palmo', ['No channeling']]],
   tamper: [['Pressa 58', ['12 to 18 kg']], ['Pressa Click', ['Always 15 kg']]],

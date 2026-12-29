@@ -48,6 +48,13 @@ const newDrink = () => ({ cup: null, layers: [], shot: null, water: 0, waterBefo
 const active = () => G.guests.find(g => g.id === G.activeId && g.state !== 'leaving') || null;
 const capacity = () => 3 + tier('counter');
 const groupCount = () => [1, 2, 2, 3][tier('machine')];
+// Espresso machine tiers (Dev build 82, his ask): speed you can feel, steadier milk and shots on better machines,
+// smart group screens on the top tier (shown on Easy and Barista; Pro can switch them off in Settings).
+// steam/brew = seconds; foam = foam spread (± % points); temp = milk temperature spread (± °C, the thermometer narrows it);
+// shot = shot yield/time spread multiplier (the scale sets the base); q = shot quality bonus.
+const MACH = { steam: [7, 5.8, 4.8, 4], brew: [9.5, 8.2, 7, 6], foam: [4.2, 3.2, 2.2, 1.2], temp: [5, 4, 3, 2], shot: [1.25, 1, 0.8, 0.6], q: [0, 0.03, 0.06, 0.09] };
+const mach = k => MACH[k][tier('machine')];
+const smartScreens = () => tier('machine') === 3 && (mode() !== 'pro' || S.settings.smartScreen !== false);
 const wandCount = () => tier('machine') >= 1 || tier('pitcher') >= 2 ? 2 : 1;
 
 function toast(msg, cls = '') {

@@ -29,7 +29,7 @@ function evaluate(g, drink) {
     const ys = bandScore(sh.yield, T.yield, 6), ts = bandScore(sh.time, T.time, 8);
     const ds = Math.abs(sh.dose - 18) <= 0.5 ? 1 : 0.8, dis = sh.dist >= 0.9 ? 1 : 0.6 + sh.dist * 0.4, tps = inRange(sh.tamp, [13, 17]) ? 1 : 0.8;
     let sc = ys * 0.35 + ts * 0.3 + ds * 0.15 + tps * 0.1 + dis * 0.1 - (sh.channel ? 0.12 : 0);
-    sc *= 1 + [0, 0.03, 0.06, 0.09][tier('machine')] + (tier('portafilter') ? 0.03 : 0);
+    sc *= 1 + mach('q') + (tier('portafilter') ? 0.03 : 0);
     const notes = [];
     if (!inRange(sh.yield, T.yield)) notes.push(`${fmt1(sh.yield)} g out, aim ${T.yield.join('–')} g (a better scale helps)`);
     if (sh.channel) notes.push('channeling: a WDT tool or distributor levels the bed');

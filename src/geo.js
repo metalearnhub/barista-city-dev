@@ -40,7 +40,7 @@ const W = { pfs: [], cups: [], pits: [], sel: null, nid: 1 };
 function resetWorld() {
   stopAllJobs(); if (typeof closeMachine === 'function' && machOpen) closeMachine();
   W.pfs = groupXs().map((x, i) => ({ id: 'p' + i, loc: { k: 'group', i }, st: 'empty', job: null, prep: null }));
-  W.cups = []; W.sel = null; picked = null;
+  W.cups = []; W.sel = null; picked = null; W.grpShot = [];
   W.pits = Array.from({ length: pitcherCount() }, (_, i) => ({ id: 'm' + i, loc: { k: 'rest', i }, milk: null, job: null }));
 }
 const cupById = id => W.cups.find(c => c.id === id);
@@ -214,7 +214,8 @@ function liveScene() {
   const dragging = drag && drag.moved ? drag.it : null, holding = dragging || (picked && picked.it), hide = id => dragging === id;
   let s = '';
   // scale on the drip tray (barista scale, smart scale)
-  if (tier('scale')) groupXs().forEach((x, i) => {
+  if (smartScreens()) groupXs().forEach((x, i) => { s += pmGroupScreen(x, i); });
+  else if (tier('scale')) groupXs().forEach((x, i) => {
     const p = pfAt({ k: 'group', i }), c = cupAt('tray', i), g = p && p.job && p.job.k === 'brew' ? p.job.layer.ml : c && c.drink.shot ? c.drink.shot.yield : 0;
     s += pmScale(x, g);
   });

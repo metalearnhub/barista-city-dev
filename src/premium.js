@@ -128,6 +128,26 @@ function pmScale(x, g) {
   return `<rect x="${x - 20}" y="${TRAY_Y - 3}" width="40" height="7" rx="2" fill="${t === 2 ? 'url(#pmChromeV)' : 'url(#pmOnyxS)'}"/>${t === 2 ? `<ellipse cx="${x}" cy="${TRAY_Y + 10}" rx="22" ry="8" fill="url(#pmGlowT)"/>` : ''}<rect x="${x - 16}" y="${TRAY_Y + 4}" width="32" height="11" rx="2" fill="#0d1f1c" stroke="${t === 2 ? '#5be3c7' : '#2b2b2e'}" stroke-width=".8"/><text x="${x}" y="${TRAY_Y + 12.5}" text-anchor="middle" font-size="8.5" font-weight="800" fill="${t === 2 ? '#5be3c7' : '#fbf6ec'}">${g.toFixed(1)}g</text>${t === 2 ? pmGlint(x + 18, TRAY_Y - 4, x / 50, .8) : ''}`;
 }
 
+// ---------- Brevora Tre smart group screen (Dev build 82, his ask) ----------
+// The drip tray under each group weighs what sits on it, like real high-end machines and bar scales:
+// top line = the cup on the tray (none, empty or full), big line = the shot pulling now or the last shot from this group
+// (weight and time, teal when it landed in the target, amber when it missed).
+function pmGroupScreen(x, i) {
+  const p = pfAt({ k: 'group', i }), c = cupAt('tray', i), j = p && p.job && p.job.k === 'brew' ? p.job : null, last = (W.grpShot || [])[i];
+  const ready = p && p.st === 'tamped' && !p.job;
+  let top, tc = '#9fb3ae', big, bc = '#5be3c7';
+  if (!c) { top = 'NO CUP'; tc = ready ? '#ffb547' : '#9fb3ae'; }
+  else if (volume(c.drink) < 1) top = 'CUP EMPTY';
+  else top = `CUP ${Math.round(volume(c.drink))}ml`;
+  if (j) { big = `${j.layer.ml.toFixed(1)}g ${Math.floor(j.t * (SHOTS[j.shot].time[0] + SHOTS[j.shot].time[1]) / 2 / j.dur)}s`; bc = '#fbf6ec'; }
+  else if (last) { big = `${Math.round(last.y)}g ${Math.round(last.tm)}s`; bc = last.ok ? '#5be3c7' : '#ffb547'; }
+  else { big = ready ? 'READY' : '--'; bc = ready ? '#5be3c7' : '#6f827d'; }
+  const w = groupCount() === 3 ? 42 : 50, y = TRAY_Y + 3;
+  return `<g pointer-events="none"><rect x="${x - w / 2 - 1.5}" y="${y - 1.5}" width="${w + 3}" height="25" rx="4" fill="url(#pmChromeV)"/><rect x="${x - w / 2}" y="${y}" width="${w}" height="22" rx="3" fill="#0b1a18"/>` +
+    `<text x="${x}" y="${y + 8}" text-anchor="middle" font-size="6.4" font-weight="800" letter-spacing=".3" fill="${tc}">${top}</text>` +
+    `<text x="${x}" y="${y + 18.5}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${bc}">${big}</text>${last && last.ok && !j ? pmGlint(x + w / 2 - 2, y + 1, i * 0.7, .7) : ''}</g>`;
+}
+
 // ---------- the counter's premium edge (tiers 1+) and the wall pieces ----------
 function pmCounterBand() {
   const t = tier('counter'); if (!t) return '';
