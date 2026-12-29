@@ -728,6 +728,3 @@ body.hubOn #top button.stat::after{content:'';width:0;height:0;border-left:4px s
 .mdOpt b{font:800 16px/1 var(--display)}.mdOpt small{font-size:12px;font-weight:700;color:var(--muted)}
 .mdOpt.on{background:rgba(42,163,146,.2);border-color:var(--teal);box-shadow:0 3px 0 #1d7a6d}.mdOpt.on svg{stroke:#7fe3d3}
 .mdTxt{font-size:14px;color:var(--cream2);margin:10px 2px 0!important;line-height:1.4}
-.jnPlayNode{cursor:pointer}.jnPlayNode rect{fill:#2aa392;stroke:#fff3c4;stroke-width:2.5}.jnPlayNode text{font:800 16px/1 'Baloo 2',sans-serif;fill:#fff}
-.jnPlayNode{animation:nvBob 1.6s ease-in-out infinite}
-.jnPlayBtn{position:sticky;bottom:0;z-index:2;margin-top:4px}

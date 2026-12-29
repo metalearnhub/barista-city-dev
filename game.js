@@ -2379,18 +2379,16 @@ function openJourney(focus) {
     const fill = cl ? '#2aa392' : isCur ? '#f2b632' : '#4a2f21';
     const r = isCur ? 24 : 19;
     return `<g class="jnNode" data-jst="${s.n}" role="button" tabindex="0" aria-label="Stage ${s.n}: ${s.name}" transform="translate(${x} ${y})">
-      ${isCur ? '<circle r="38" class="jnGlow"/>' : ''}${isCur ? `<g class="jnPlayNode" data-jplay="1" role="button" aria-label="Play this stage: open the café"><rect x="-46" y="30" width="92" height="34" rx="17"/><path d="M-30 39l11 8-11 8z" fill="#fff"/><text x="7" y="52" text-anchor="middle">Play</text></g>` : ''}<circle r="${r}" fill="${fill}" stroke="${isCur ? '#fff3c4' : '#1a0f0a'}" stroke-width="3"/>
+      ${isCur ? '<circle r="38" class="jnGlow"/>' : ''}<circle r="${r}" fill="${fill}" stroke="${isCur ? '#fff3c4' : '#1a0f0a'}" stroke-width="3"/>
       ${cl || isCur ? `<text y="7" text-anchor="middle" class="jnNum" fill="${isCur ? '#3a2116' : '#fff'}">${s.n}</text>` : '<g transform="translate(-9 -10)" style="color:#a88b72"><svg width="18" height="18" viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2" fill="currentColor"/><path d="M8.5 11V8a3.5 3.5 0 017 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></g>'}
       <text x="${lab * 34}" y="-3" text-anchor="${lab > 0 ? 'start' : 'end'}" class="jnLab">${s.name}</text>
       <text x="${lab * 34}" y="14" text-anchor="${lab > 0 ? 'start' : 'end'}" class="jnSub">${cl ? 'Cleared' : isCur ? 'You are here' : 'Level ' + s.lv + ' · chest ' + s.chest}</text></g>`;
   }).join('');
   openSheet(`<div class="jnMapHd"><span class="k">THE BARISTA JOURNEY</span><h2>Stage ${Math.min(cur, n)} of ${n}</h2><p class="note">Tap a stage to see its missions, chest and what it unlocks.</p></div>
     <div class="jnMapWrap" id="jnMapWrap"><svg viewBox="0 0 ${W} ${H}" class="jnMapSvg" aria-label="Journey map">
-      <path d="${d}" class="jnRoad"/><path d="${done}" class="jnRoadDone"/>${nodes}</svg></div>
-    <button class="big hbGo jnPlayBtn" id="jnPlay">${navRunning() ? 'Back to the bar' : S.tutDone ? `Open the café · stage ${Math.min(cur, n)}` : 'Start the tutorial'}</button>`, false);
+      <path d="${d}" class="jnRoad"/><path d="${done}" class="jnRoadDone"/>${nodes}</svg></div>`, false);
   navSet('journey');
-  $('jnPlay').onclick = () => navPlay();
-  document.querySelectorAll('[data-jst]').forEach(g => { const go = e => { if (e && e.target && e.target.closest && e.target.closest('[data-jplay]')) { navPlay(); return; } SFX.play('pop'); openStage(+g.dataset.jst); }; g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(); }; });
+  document.querySelectorAll('[data-jst]').forEach(g => { const go = () => { SFX.play('pop'); openStage(+g.dataset.jst); }; g.onclick = go; g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(); }; });
   if ($('jnHome')) $('jnHome').onclick = () => openHome();
   const wrap = $('jnMapWrap'), focusN = focus || cur;
   requestAnimationFrame(() => { try { const [, fy] = pos(focusN), sv = wrap.querySelector('svg'), sc = (sv && sv.clientWidth || wrap.clientWidth) / W; wrap.scrollTop = Math.max(0, fy * sc - wrap.clientHeight / 2); } catch (e) {} });
