@@ -18,6 +18,7 @@ function pushHint() {
 const pushBody = (action, extra) => JSON.stringify(Object.assign({ action, pid: bcPid(true), env: window.BC_ENV === 'dev' ? 'dev' : 'beta', tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hint: pushHint() }, extra || {}));
 const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function pushOn() {
+  if (typeof insNeeded === 'function' && insNeeded()) { openInstall(typeof openSettings === 'function' ? openSettings : null); return false; }   // iPhone: install first
   if (!pushOk()) { toast(pushIos() ? 'On iPhone, add the game to your Home Screen first, then turn reminders on.' : 'This browser can\u2019t show game reminders.', 'warn'); return false; }
   let perm = Notification.permission;
   if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; } }

@@ -22,6 +22,7 @@ function openHome() {
   const events = farmHome();
   openSheet(`<div class="jnStreet hbHero">${JN_STREET}<span class="jnWho"><b>${S.lvl}</b>${rankName(S.lvl)}</span></div>
     ${running ? '<button class="big hbGo" id="resumeBtn">Back to the bar</button>' : `<button class="big hbGo" id="openBtn">${S.tutDone ? 'Open the café' : 'Start the tutorial'}</button>`}
+    ${insNeeded() ? `<button class="stLink insStrip" id="insStrip"><span class="stI"><svg viewBox="0 0 24 24" aria-hidden="true">${INS_SVG.add}</svg></span><span><b>Add to your Home Screen</b><small>Full screen, works offline, update notifications</small></span><svg class="nvChev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : ''}
     <p class="note hbGoal">${goalDone ? 'You did it: Master barista with a 5-star café. Keep going for Coffee legend.' : `Goal: reach Master barista (level ${GOAL_LEVEL}) with a café rating of 4.5+ stars.`}</p>
     <h3 class="hbH">Your café</h3><div class="nvGrid">${H.tiles.map(navTile).join('')}</div>
     ${H.places.length ? `${BC_FEAT_OPEN ? '<h3 class="hbH">Farms, camps &amp; stars</h3>' : '<h3 class="hbH">Early access <span class="hbPill">invite</span></h3>'}<div class="nvGrid">${H.places.map(navTile).join('')}</div>` : ''}
@@ -29,8 +30,11 @@ function openHome() {
     ${S.tutDone ? `<h3 class="hbH">Barista journey</h3>${jnBoard()}` : ''}`, false);
   if ($('openBtn')) $('openBtn').onclick = startShift;
   if ($('resumeBtn')) $('resumeBtn').onclick = closeSheet;
+  if ($('insStrip')) $('insStrip').onclick = () => { try { SFX.play('tap'); } catch (e) {} openInstall(openHome); };
   jnBind(openHome); farmBindHome(openHome); jnDot(); navSet('home');
-  if (!charCheck() && !S.welcomed) welcome();
+  if (insArrive()) return;                                    // installed iPhone app, first open: bring the café over from Safari
+  const busy = charCheck();
+  if (!busy && !S.welcomed) welcome(); else if (!busy) insMaybe();   // iPhone install offer, only when nothing else is up
 }
 function welcome() {
   S.welcomed = true; save();
@@ -139,7 +143,7 @@ let resetArmed = false;
 // Settings: grouped cards (Sound, Gameplay, Notifications, Privacy, Progress, Danger zone), big rows, every control works on the spot.
 function openSettings() {
   const st = S.settings;
-  const SI = { mode: '<path d="M4 20h16M6 16l4-9 4 6 3-4 3 7"/>', sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/>', learn: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>', stats: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>', save: '<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>', smart: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20h6"/>', ctrl: '<path d="M5 20l4-11 6 6zM9 9l6-6 6 6-6 6"/>', warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>', game: '<rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4M15.5 11.5h.01M17.5 13.5h.01"/>' };
+  const SI = { mode: '<path d="M4 20h16M6 16l4-9 4 6 3-4 3 7"/>', sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/>', learn: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>', stats: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>', save: '<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>', smart: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20h6"/>', ctrl: '<path d="M5 20l4-11 6 6zM9 9l6-6 6 6-6 6"/>', warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>', game: '<rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4M15.5 11.5h.01M17.5 13.5h.01"/>', phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>' };
   const ic = k => `<span class="stI"><svg viewBox="0 0 24 24" aria-hidden="true">${SI[k]}</svg></span>`;
   const hd = (k, t, x) => `<h3 class="stH">${ic(k)}<span>${t}</span>${x || ''}</h3>`;
   const sw = (id, on, label, sub) => `<label class="stRow"><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" class="stSw" id="${id}" ${on ? 'checked' : ''}></label>`;
@@ -155,7 +159,8 @@ function openSettings() {
       ${tre ? sw('smartOn', st.smartScreen !== false, 'Smart group screens', 'Each shot\u2019s weight and time on your Brevora Tre. Easy and Barista always show them.') : ''}
       <div class="stLinks">${link('tutBtn', '', 'learn', 'Replay the tutorial', 'Walk through a shift again, step by step')}${link('', 'controls', 'ctrl', 'Latte art controls', 'Tune how the pour feels')}</div></section>
     <section class="stCard">${hd('bell', 'Notifications')}${sw('remindOn', st.remind === true, 'Remind me after a day away')}
-      <p class="note">${pushOk() ? 'One friendly note about your next mission or reward when you haven\u2019t played for a day. Never at night.' : pushIos() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on.' : 'This browser can\u2019t show game reminders.'}</p></section>
+      <p class="note">${pushOk() ? 'One friendly note about your next mission or reward when you haven\u2019t played for a day. Never at night.' : insNeeded() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on. <a href="#" id="insHow">Show me how</a>' : 'This browser can\u2019t show game reminders.'}</p></section>
+    ${insSettingsHtml(hd)}
     <section class="stCard">${hd('stats', 'Privacy')}${sw('shareStats', st.shareStats === true, 'Share gameplay stats', 'Helps the developer tune the game')}
       <p class="note">Your level, scores, latte art, shift results, device and rough location. Turning it off deletes what was sent. <a href="#" id="shareWhat">See what's sent</a></p></section>
     ${featSettingsHtml() ? `<section class="stCard stFeat">${featSettingsHtml()}</section>` : ''}
@@ -170,6 +175,8 @@ function openSettings() {
   $('remindOn').onchange = async e => { if (e.target.checked) { const ok = await pushOn(); e.target.checked = ok; if (ok) toast('Reminders are on.', 'good'); } else { await pushOff(); toast('Reminders are off.'); } };
   $('shareStats').onchange = e => { bcSetShare(e.target.checked); toast(e.target.checked ? 'Thanks! Your stats will help tune the game.' : 'Stats sharing is off. What was sent is being deleted.'); };
   $('shareWhat').onclick = e => { e.preventDefault(); bcStatsNotice(openSettings); };
+  if ($('insOpen')) $('insOpen').onclick = () => openInstall(openSettings);
+  if ($('insHow')) $('insHow').onclick = e => { e.preventDefault(); openInstall(openSettings); };
   $('expBtn').onclick = saveExportUI; $('impBtn').onclick = saveImportUI; featSettingsBind();
   if ($('smartOn')) $('smartOn').onchange = e => { st.smartScreen = e.target.checked; save(); if ($('dyn')) liveScene(); toast(e.target.checked ? 'Smart screens on.' : mode() === 'pro' ? 'Smart screens off. Trust your eyes.' : 'Smart screens off for Pro. Easy and Barista still show them.'); };
   bindModePicker(openSettings);

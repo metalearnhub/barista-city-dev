@@ -919,3 +919,18 @@ body.chOn{overflow:hidden}
 .mvDev{position:fixed;inset:0;z-index:99999;background:rgba(14,8,5,.94);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 .mvCard{background:#2a1a10;color:#f4ead8;border:2px solid #f2b632;border-radius:22px;padding:22px 20px 18px;max-width:380px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:8px}
 .mvCard h2{margin:0;font:800 24px/1.15 var(--display)}.mvK{font-size:12px;font-weight:800;letter-spacing:1px;color:#f2b632}.mvCard .big{width:100%}.mvCard a{color:#7fe3d3}
+/* Install on iPhone (Dev build 123) */
+.insStrip{margin:2px 0 6px;border-color:rgba(242,182,50,.55);background:rgba(242,182,50,.08)}
+.insCard .insBox{background:rgba(242,182,50,.1);border:1px solid rgba(242,182,50,.45);border-radius:14px;padding:12px 14px;margin:10px 0 12px;line-height:1.4}
+.insCard .insBox b{color:var(--gold)}
+.insSteps{list-style:none;margin:10px 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
+.insSteps li{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid var(--line);line-height:1.35}
+.insN{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#2aa392;color:#fff;font:800 15px/1 var(--display)}
+.insT{flex:1;min-width:0}
+.insIc{flex:none;width:28px;height:28px;fill:none;stroke:var(--crema);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.insIc.dots circle{fill:var(--crema);stroke:none}
+.insH{margin:14px 0 4px}
+.insCard .big{width:100%;margin-top:6px}
+.insMsg{min-height:1em}
+.insCode{width:100%;box-sizing:border-box;border-radius:12px;background:#24150e;color:var(--cream);border:2px solid #6b4a36;padding:8px;font:12px monospace;margin-top:6px}
+.insBig .insIc{width:54px;height:54px;stroke:#f2b632;stroke-width:1.8}

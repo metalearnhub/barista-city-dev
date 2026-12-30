@@ -4533,6 +4533,143 @@ function gdFame() {
     </div>
     <div class="gdAct"><button class="big warm" data-go="camps">Barista camps</button><button class="big" data-go="cup">${next ? 'Open the cup' : 'Your trophies'}</button></div>`;
 }
+// ---------------- Install on iPhone / iPad (Safari > Share > Add to Home Screen, no App Store) ----------------
+// Dijae's ask (Dec 30): when the game sees an iPhone player who hasn't installed it, show the steps in Settings,
+// make sure every such player sees it, and offer it only when they are not playing. Hidden once installed.
+// Players inside Messenger / Facebook / Instagram etc. are told to open the game in Safari first.
+// Dev preview: ?ios=1 (Safari), ?ios=fb (Messenger browser), ?ios=chrome, ?ios=app (installed app, first open).
+const INS_K = 'barista-city-ios-offer', INS_ARRIVED_K = 'barista-city-ios-arrived', INS_SNOOZE = 2 * 864e5;
+function insForce() { try { return window.BC_ENV === 'dev' ? new URLSearchParams(location.search).get('ios') : null; } catch (e) { return null; } }
+function insIos() { if (insForce()) return true; const u = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1); }
+function insApp() {
+  const f = insForce(); if (f) return f === 'app';
+  return !!navigator.standalone || !!(window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches));
+}
+const INS_INAPP = [[/FBAN\/Messenger|MessengerForiOS|Messenger/, 'Messenger'], [/Instagram/, 'Instagram'], [/FBAN|FBAV|FB_IAB|FBIOS/, 'Facebook'], [/LinkedInApp/, 'LinkedIn'], [/TikTok|musical_ly|BytedanceWebview/, 'TikTok'], [/Line\//, 'LINE'], [/MicroMessenger/, 'WeChat'], [/Snapchat/, 'Snapchat'], [/Twitter/, 'X'], [/GSA\//, 'the Google app']];
+// 'inapp' (an app's own browser), 'other' (Chrome, Firefox, Edge on iPhone) or 'safari'
+function insWhere() {
+  const f = insForce(); if (f === 'fb') return 'inapp'; if (f === 'chrome') return 'other'; if (f) return 'safari';
+  const u = navigator.userAgent || '';
+  if (INS_INAPP.some(([re]) => re.test(u))) return 'inapp';
+  if (/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo/.test(u)) return 'other';
+  return 'safari';
+}
+function insAppName() { if (insForce() === 'fb') return 'Messenger'; const u = navigator.userAgent || '', hit = INS_INAPP.find(([re]) => re.test(u)); return hit ? hit[1] : 'this app'; }
+function insIosVer() { const m = (navigator.userAgent || '').match(/OS (\d+)[_.](\d+)/); return m ? +m[1] + +m[2] / 100 : 0; }   // 0 = can't tell (iPad desktop mode)
+function insNeeded() { return insIos() && !insApp(); }
+const INS_SVG = {
+  share: '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M7 11H5v10h14V11h-2"/>',
+  add: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>',
+  dots: '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'
+};
+const insIc = k => `<svg class="insIc ${k}" viewBox="0 0 24 24" aria-hidden="true">${INS_SVG[k]}</svg>`;
+// The game's own address, without the query, so a copied link opens the same game in Safari.
+function insBase() { return location.href.split('#')[0].split('?')[0]; }
+async function insCopy(txt, msgId, ok) {
+  const m = $(msgId);
+  try { await navigator.clipboard.writeText(txt); if (m) m.textContent = ok; try { SFX.play('ding'); } catch (e) {} }
+  catch (e) { if (m) { m.innerHTML = 'Press and hold to copy:'; const t = document.createElement('textarea'); t.className = 'insCode'; t.readOnly = true; t.rows = 3; t.value = txt; m.appendChild(t); t.select(); } }
+}
+function insHasCafe() { return typeof mvHasOwn === 'function' && mvHasOwn(); }
+
+// The guide. back = what Got it returns to (Settings reopens Settings).
+function openInstall(back) {
+  const where = insWhere(), cafe = insHasCafe(), v = insIosVer(), ipad = /iPad/.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
+  const step = (n, ic, html) => `<li><span class="insN">${n}</span><span class="insT">${html}</span>${ic ? insIc(ic) : ''}</li>`;
+  const safariSteps = (from) => `<ol class="insSteps">
+      ${step(from, 'share', `Tap the <b>Share</b> button ${ipad ? 'at the top of the screen' : 'at the bottom of the screen'}.`)}
+      ${step(from + 1, 'add', 'Scroll down and tap <b>Add to Home Screen</b>.')}
+      ${step(from + 2, '', 'Tap <b>Add</b> at the top right.')}
+      ${step(from + 3, 'phone', 'Open <b>Barista City</b> from your Home Screen.')}</ol>`;
+  let body = '';
+  if (where === 'inapp') body = `
+    <div class="insBox"><b>First, open the game in Safari.</b> You're in ${insAppName()}'s own browser, and it can't add games to your Home Screen.</div>
+    <ol class="insSteps">
+      ${step(1, 'dots', 'Tap the <b>•••</b> menu at the top or bottom corner of the screen.')}
+      ${step(2, 'compass', 'Tap <b>Open in Safari</b>. It may say <b>Open in browser</b>.')}</ol>
+    <p class="note">No such menu? Copy the game link and paste it into Safari.${cafe ? ' The link carries your café, so your progress comes along.' : ''}</p>
+    <button class="big warm" id="insLink">Copy the game link</button><p class="note insMsg" id="insLinkMsg"></p>
+    <h3 class="insH">Then, in Safari</h3>${safariSteps(3)}`;
+  else if (where === 'other') body = `
+    <div class="insBox"><b>Safari works best for this.</b> Copy the game link, then paste it into Safari.${cafe ? ' The link carries your café, so your progress comes along.' : ''}</div>
+    <button class="big warm" id="insLink">Copy the game link</button><p class="note insMsg" id="insLinkMsg"></p>
+    <h3 class="insH">Then, in Safari</h3>${safariSteps(1)}`;
+  else body = `${cafe ? `<div class="insBox"><b>Bring your café along.</b> The Home Screen app can start with a save of its own. Tap <b>Copy my café</b> first. When the app opens, it offers to bring your café over.</div>
+    <button class="big warm" id="insCafe">Copy my café</button><p class="note insMsg" id="insCafeMsg"></p>` : ''}${safariSteps(1)}`;
+  openSheet(`<div class="ftCard insCard"><span class="ftK">INSTALL ON ${ipad ? 'IPAD' : 'IPHONE'}</span><h2>Put Barista City on your Home Screen</h2>
+    <p class="note">Free, with no App Store. It opens full screen like an app, works offline, and can send you update notifications.</p>
+    ${body}
+    ${v && v < 16.04 ? '<p class="note">Notifications need iOS 16.4 or later. The game still installs and plays on this iPhone.</p>' : ''}
+    <button class="big" id="insDone">Got it</button></div>`, false);
+  const linkFor = async () => cafe ? insBase() + '#bcmove=' + await mvPack() : insBase();
+  if ($('insLink')) $('insLink').onclick = async () => insCopy(await linkFor(), 'insLinkMsg', 'Copied. Open Safari, tap the address bar, paste it and go.');
+  if ($('insCafe')) $('insCafe').onclick = async () => insCopy(await mvPack(), 'insCafeMsg', 'Copied. Now add the game to your Home Screen.');
+  $('insDone').onclick = () => { try { SFX.play('pop'); } catch (e) {} if (back) back(); else closeSheet(); };
+}
+
+// The offer: only on the café home (never in a shift, the tutorial or over another pop-up), once per visit, and again 2 days after Not now.
+function insOfferDue() {
+  if (!insNeeded() || typeof S === 'undefined' || !S.welcomed || !S.char) return false;
+  if (navRunning() || G.tutorial) return false;
+  let t = 0; try { t = +JSON.parse(localStorage.getItem(INS_K) || '{}').t || 0; } catch (e) {}
+  return insForce() ? true : Date.now() - t > INS_SNOOZE;
+}
+function insQuiet() {   // the home sheet is showing and nothing sits on top of it
+  const vis = id => { const e = $(id); return e && !e.hidden && e.style.display !== 'none'; };
+  return !$('sheet').hidden && !!($('openBtn') || $('resumeBtn')) && !vis('chOv') && !vis('mvDev') && !vis('inPop') && !vis('tour') && !vis('jnFx');
+}
+function insMaybe() {
+  if (insMaybe.done || !insOfferDue()) return;
+  setTimeout(() => {
+    if (insMaybe.done || !insOfferDue() || !insQuiet()) return;
+    insMaybe.done = true;
+    try { const o = JSON.parse(localStorage.getItem(INS_K) || '{}'); localStorage.setItem(INS_K, JSON.stringify({ t: Date.now(), n: (o.n || 0) + 1 })); } catch (e) {}
+    const inapp = insWhere() !== 'safari';
+    const el = jnFx(`<span class="jnIc huge insBig">${insIc('add')}</span>
+      <h2>Add Barista City to your Home Screen</h2>
+      <p>${inapp ? 'Open the game in Safari, then add it to your Home Screen. It takes a few taps and no App Store.' : 'It takes three taps in Safari, with no App Store.'}</p>
+      <p class="note">It opens full screen like an app, works offline, and can send you update notifications.</p>
+      <button class="big" id="insYes">Show me how</button><button class="big warm" id="insNo">Not now</button>`);
+    el.querySelector('.jnRay').remove();
+    $('insYes').onclick = () => { try { SFX.play('pop'); } catch (e) {} jnFxClose(); openInstall(openHome); };
+    $('insNo').onclick = () => { try { SFX.play('pop'); } catch (e) {} jnFxClose(); toast('You can find the steps in Settings any time.'); };
+  }, 1200);
+}
+
+// First open of the installed app with an empty café: offer to bring the café over from Safari.
+function insArrive() {
+  if (!insIos() || !insApp() || insHasCafe()) return false;
+  try { if (localStorage.getItem(INS_ARRIVED_K)) return false; } catch (e) {}
+  const done = () => { try { localStorage.setItem(INS_ARRIVED_K, '1'); } catch (e) {} };
+  openSheet(`<div class="ftCard insCard"><span class="ftK">WELCOME TO THE APP</span><h2>Played in Safari before?</h2>
+    <p class="note">If you tapped <b>Copy my café</b> in Safari, paste it here and your café comes with you. New here? Start fresh.</p>
+    <textarea id="insIn" class="insCode" rows="3" placeholder="Your café code"></textarea>
+    <div class="pair"><button class="big warm" id="insPaste">Paste</button><button class="big" id="insUse">Bring my café</button></div>
+    <p class="note insMsg" id="insInMsg"></p>
+    <button class="ftLater" id="insFresh">Start fresh</button></div>`, true);
+  $('insPaste').onclick = async () => { try { $('insIn').value = await navigator.clipboard.readText(); } catch (e) { $('insInMsg').textContent = 'Press and hold the box, then tap Paste.'; } };
+  $('insUse').onclick = async () => {
+    const j = await mvUnpack($('insIn').value);
+    if (!j) { $('insInMsg').textContent = "That doesn't look like a café code. Go back to Safari and tap Copy my café again."; return; }
+    done(); window.__bcHold = true;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(j.s)); localStorage.removeItem(SHIFT_KEY); sessionStorage.setItem('bc-ins-in', '1'); } catch (e) {}
+    location.reload();
+  };
+  $('insFresh').onclick = () => { done(); closeSheet(); openHome(); };
+  return true;
+}
+try { if (sessionStorage.getItem('bc-ins-in')) { sessionStorage.removeItem('bc-ins-in'); setTimeout(() => toast('Your café came with you. Enjoy the app!', 'good'), 900); } } catch (e) {}
+// Settings: the install card, only while it isn't installed.
+function insSettingsHtml(hd) {
+  if (!insNeeded()) return '';
+  const where = insWhere();
+  return `<section class="stCard stIns" id="stIns">${hd('phone', 'Install on ' + (/iPad/.test(navigator.userAgent || '') ? 'iPad' : 'iPhone'))}
+    <p class="note stTop">${where === 'inapp' ? `You're in ${insAppName()}'s browser. Open the game in Safari first, then add it to your Home Screen.` : where === 'other' ? 'Open the game in Safari, then add it to your Home Screen.' : 'Add the game to your Home Screen from Safari: no App Store, full screen, works offline.'} Installing also lets the game send you update notifications.</p>
+    <button class="big" id="insOpen">Show me how</button></section>`;
+}
+// test hooks are added in pause.js (window.__bc is made later, in sheets.js)
 
 // ---------------- Sheets ----------------
 function openSheet(html, modal) {
@@ -4557,6 +4694,7 @@ function openHome() {
   const events = farmHome();
   openSheet(`<div class="jnStreet hbHero">${JN_STREET}<span class="jnWho"><b>${S.lvl}</b>${rankName(S.lvl)}</span></div>
     ${running ? '<button class="big hbGo" id="resumeBtn">Back to the bar</button>' : `<button class="big hbGo" id="openBtn">${S.tutDone ? 'Open the café' : 'Start the tutorial'}</button>`}
+    ${insNeeded() ? `<button class="stLink insStrip" id="insStrip"><span class="stI"><svg viewBox="0 0 24 24" aria-hidden="true">${INS_SVG.add}</svg></span><span><b>Add to your Home Screen</b><small>Full screen, works offline, update notifications</small></span><svg class="nvChev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : ''}
     <p class="note hbGoal">${goalDone ? 'You did it: Master barista with a 5-star café. Keep going for Coffee legend.' : `Goal: reach Master barista (level ${GOAL_LEVEL}) with a café rating of 4.5+ stars.`}</p>
     <h3 class="hbH">Your café</h3><div class="nvGrid">${H.tiles.map(navTile).join('')}</div>
     ${H.places.length ? `${BC_FEAT_OPEN ? '<h3 class="hbH">Farms, camps &amp; stars</h3>' : '<h3 class="hbH">Early access <span class="hbPill">invite</span></h3>'}<div class="nvGrid">${H.places.map(navTile).join('')}</div>` : ''}
@@ -4564,8 +4702,11 @@ function openHome() {
     ${S.tutDone ? `<h3 class="hbH">Barista journey</h3>${jnBoard()}` : ''}`, false);
   if ($('openBtn')) $('openBtn').onclick = startShift;
   if ($('resumeBtn')) $('resumeBtn').onclick = closeSheet;
+  if ($('insStrip')) $('insStrip').onclick = () => { try { SFX.play('tap'); } catch (e) {} openInstall(openHome); };
   jnBind(openHome); farmBindHome(openHome); jnDot(); navSet('home');
-  if (!charCheck() && !S.welcomed) welcome();
+  if (insArrive()) return;                                    // installed iPhone app, first open: bring the café over from Safari
+  const busy = charCheck();
+  if (!busy && !S.welcomed) welcome(); else if (!busy) insMaybe();   // iPhone install offer, only when nothing else is up
 }
 function welcome() {
   S.welcomed = true; save();
@@ -4674,7 +4815,7 @@ let resetArmed = false;
 // Settings: grouped cards (Sound, Gameplay, Notifications, Privacy, Progress, Danger zone), big rows, every control works on the spot.
 function openSettings() {
   const st = S.settings;
-  const SI = { mode: '<path d="M4 20h16M6 16l4-9 4 6 3-4 3 7"/>', sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/>', learn: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>', stats: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>', save: '<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>', smart: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20h6"/>', ctrl: '<path d="M5 20l4-11 6 6zM9 9l6-6 6 6-6 6"/>', warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>', game: '<rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4M15.5 11.5h.01M17.5 13.5h.01"/>' };
+  const SI = { mode: '<path d="M4 20h16M6 16l4-9 4 6 3-4 3 7"/>', sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/>', learn: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>', stats: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>', save: '<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>', smart: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20h6"/>', ctrl: '<path d="M5 20l4-11 6 6zM9 9l6-6 6 6-6 6"/>', warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>', game: '<rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4M15.5 11.5h.01M17.5 13.5h.01"/>', phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>' };
   const ic = k => `<span class="stI"><svg viewBox="0 0 24 24" aria-hidden="true">${SI[k]}</svg></span>`;
   const hd = (k, t, x) => `<h3 class="stH">${ic(k)}<span>${t}</span>${x || ''}</h3>`;
   const sw = (id, on, label, sub) => `<label class="stRow"><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" class="stSw" id="${id}" ${on ? 'checked' : ''}></label>`;
@@ -4690,7 +4831,8 @@ function openSettings() {
       ${tre ? sw('smartOn', st.smartScreen !== false, 'Smart group screens', 'Each shot\u2019s weight and time on your Brevora Tre. Easy and Barista always show them.') : ''}
       <div class="stLinks">${link('tutBtn', '', 'learn', 'Replay the tutorial', 'Walk through a shift again, step by step')}${link('', 'controls', 'ctrl', 'Latte art controls', 'Tune how the pour feels')}</div></section>
     <section class="stCard">${hd('bell', 'Notifications')}${sw('remindOn', st.remind === true, 'Remind me after a day away')}
-      <p class="note">${pushOk() ? 'One friendly note about your next mission or reward when you haven\u2019t played for a day. Never at night.' : pushIos() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on.' : 'This browser can\u2019t show game reminders.'}</p></section>
+      <p class="note">${pushOk() ? 'One friendly note about your next mission or reward when you haven\u2019t played for a day. Never at night.' : insNeeded() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on. <a href="#" id="insHow">Show me how</a>' : 'This browser can\u2019t show game reminders.'}</p></section>
+    ${insSettingsHtml(hd)}
     <section class="stCard">${hd('stats', 'Privacy')}${sw('shareStats', st.shareStats === true, 'Share gameplay stats', 'Helps the developer tune the game')}
       <p class="note">Your level, scores, latte art, shift results, device and rough location. Turning it off deletes what was sent. <a href="#" id="shareWhat">See what's sent</a></p></section>
     ${featSettingsHtml() ? `<section class="stCard stFeat">${featSettingsHtml()}</section>` : ''}
@@ -4705,6 +4847,8 @@ function openSettings() {
   $('remindOn').onchange = async e => { if (e.target.checked) { const ok = await pushOn(); e.target.checked = ok; if (ok) toast('Reminders are on.', 'good'); } else { await pushOff(); toast('Reminders are off.'); } };
   $('shareStats').onchange = e => { bcSetShare(e.target.checked); toast(e.target.checked ? 'Thanks! Your stats will help tune the game.' : 'Stats sharing is off. What was sent is being deleted.'); };
   $('shareWhat').onclick = e => { e.preventDefault(); bcStatsNotice(openSettings); };
+  if ($('insOpen')) $('insOpen').onclick = () => openInstall(openSettings);
+  if ($('insHow')) $('insHow').onclick = e => { e.preventDefault(); openInstall(openSettings); };
   $('expBtn').onclick = saveExportUI; $('impBtn').onclick = saveImportUI; featSettingsBind();
   if ($('smartOn')) $('smartOn').onchange = e => { st.smartScreen = e.target.checked; save(); if ($('dyn')) liveScene(); toast(e.target.checked ? 'Smart screens on.' : mode() === 'pro' ? 'Smart screens off. Trust your eyes.' : 'Smart screens off for Pro. Easy and Barista still show them.'); };
   bindModePicker(openSettings);
@@ -4848,6 +4992,7 @@ function updatePauseBtn() { const b = $('pauseBtn'); if (b) b.hidden = !G.runnin
 if (restoreShift()) { closeSheet(); renderAll(); showPaused(true); }
 Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift, showPaused, endShiftEarly, jnCheck, jnClaim, jnOpenChest, jnCatchup, jnInit, openJourney, openStage, jnBoard, JN, jnCur, jnClaimable });
 Object.assign(window.__bc, { MACH, mach, smartScreens, pmGroupScreen });
+Object.assign(window.__bc, { insIos, insApp, insWhere, insNeeded, openInstall, insMaybe, insOfferDue, insArrive, insSettingsHtml });
 Object.assign(window.__bc, { bcSnap, featOn, featSet, featNudge, featNudgeDue, featNudgeSheet, bcEmailFile, bcEmailCheck, featClaimUI, featCelebrate, featRefresh, openShop, openSettings, openHome, openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });
 campExpose();
 gpExpose();
@@ -5470,6 +5615,9 @@ function openAbout(tab) {
     <h3>Install on Android</h3><ol class="bcList">
       <li>Open this game in <b>Chrome</b>.</li><li>Tap the <b>⋮</b> menu at the top right.</li>
       <li>Tap <b>Add to Home screen</b>, then <b>Install</b>.</li><li>Open <b>Barista City</b> from your home screen. It plays full screen and works offline.</li></ol>
+    <h3>Install on iPhone or iPad</h3><ol class="bcList">
+      <li>Open this game in <b>Safari</b>. In Messenger, Facebook or Instagram, tap the <b>•••</b> menu and choose <b>Open in Safari</b> first.</li>
+      <li>Tap the <b>Share</b> button, then <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>, then open <b>Barista City</b> from your Home Screen. On iOS 16.4 or later it can also send you update notifications.</li></ol>
     <p class="note">Share it with a friend: <a href="${BC_GET}" target="_blank" rel="noopener">${BC_GET.replace(/^https?:\/\//, '')}</a></p>
     <h3>Changelog</h3>${BC_CHANGES.map(([v, d, l]) => `<div class="bcLog"><b>${v}</b> <span class="note">${d}</span><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}
     <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; turning it off deletes them. If you turn on reminders, a push address for your device, your time zone and a short note of your next mission are kept so the game can send one reminder after a day away; turning reminders off deletes them. If you accept an early access invite, the invite's email, a random ID for this device, the device type and the time are kept so the new feature turns on for that device; ask to remove them any time. The game also checks for update notes and messages from the developer; if this device has a random player ID (from stats, reminders, early access or your email), that ID is sent so messages meant for you can show, and read marks are kept. Visits to the game and its download page are counted anonymously (a random visitor ID kept in this browser, the page, where the visit came from, device type and country guessed from the time zone; no IP address or email), unless your browser asks sites not to track; these records are deleted after 12 months. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
@@ -6301,6 +6449,7 @@ function pushHint() {
 const pushBody = (action, extra) => JSON.stringify(Object.assign({ action, pid: bcPid(true), env: window.BC_ENV === 'dev' ? 'dev' : 'beta', tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hint: pushHint() }, extra || {}));
 const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function pushOn() {
+  if (typeof insNeeded === 'function' && insNeeded()) { openInstall(typeof openSettings === 'function' ? openSettings : null); return false; }   // iPhone: install first
   if (!pushOk()) { toast(pushIos() ? 'On iPhone, add the game to your Home Screen first, then turn reminders on.' : 'This browser can\u2019t show game reminders.', 'warn'); return false; }
   let perm = Notification.permission;
   if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; } }
