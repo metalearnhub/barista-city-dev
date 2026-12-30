@@ -150,7 +150,8 @@ function jnGo(go) {
   if (go === 'shop') { openShop(); return; }
   if (go === 'farms') { openPantry(); return; }
   if (go === 'camps') { campTab = 'camps'; openCamps(); return; }
-  if (go === 'cup' || go === 'wall' || go === 'stars') { gpTab = go; openCup(); return; }
+  if (go === 'stars' && typeof openStars === 'function') { openStars(true); return; }
+  if (go === 'cup' || go === 'wall') { gpTab = go; openCup(); return; }
   if (go === 'art') { if (G.running && !G.practice) { closeSheet(); toast('Pour latte art for a guest, or practice after the shift'); return; } closeSheet(); openArtPractice(); return; }
   if (G.running) { closeSheet(); return; }
   startShift();

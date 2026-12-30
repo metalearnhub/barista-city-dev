@@ -19,7 +19,7 @@ const NAV_ART = {
   shop: '<svg viewBox="0 0 64 64"><rect x="8" y="10" width="48" height="16" rx="4" fill="#b9c2c8"/><rect x="12" y="26" width="40" height="28" rx="3" fill="#8a949b"/><path d="M22 30h20v6a10 10 0 01-20 0z" fill="#3a2116"/><circle cx="18" cy="18" r="3.4" fill="#2aa392"/><circle cx="46" cy="18" r="3.4" fill="#e2564a"/><rect x="24" y="47" width="16" height="5" rx="2" fill="#5a6066"/><path d="M50 4l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6L41 11l6-1z" fill="#f2b632"/></svg>'
 };
 function navGoals() { return { home: () => openHome(), journey: () => openJourney(), play: () => navPlay(), shop: () => openShop(), more: () => openMore(),
-  farms: () => openPantry(), camps: () => { campTab = 'camps'; openCamps(); }, cup: () => { gpTab = 'cup'; openCup(); },
+  farms: () => openPantry(), camps: () => { campTab = 'camps'; openCamps(); }, cup: () => { gpTab = 'cup'; openCup(); }, stars: () => openStars(true),
   recipes: () => openRecipes(), quests: () => openQuests(), settings: () => openSettings(), brag: () => openBrag(),
   practice: () => openArtPractice(), inbox: () => openInbox(), controls: () => openArtCalibration(null), about: () => openAbout(), rate: () => openAbout('rate'),
   install: () => { if (window.bcInstall) window.bcInstall(); },
@@ -54,7 +54,7 @@ function openRating() { navStat('rating'); }
 function openFame() { navStat('fame'); }
 function navGo(k) {
   const f = navGoals()[k]; if (!f) return;
-  if (k === 'farms' || k === 'camps' || k === 'cup') { S.navSeen = S.navSeen || {}; if (!S.navSeen[k]) { S.navSeen[k] = 1; save(); } }
+  if (k === 'farms' || k === 'camps' || k === 'cup' || k === 'stars') { S.navSeen = S.navSeen || {}; if (!S.navSeen[k]) { S.navSeen[k] = 1; save(); } }
   try { SFX.play(navIsTab() ? 'nav' : 'ui'); } catch (e) {}
   f();
 }
@@ -82,6 +82,7 @@ function navPlaces() {
   if (featOn('farms')) out.push({ k: 'farms', t: 'Farm partners', s: () => { const n = typeof farmPartners === 'function' ? farmPartners().length : 0; return n ? `${n} of ${FARMS.length} partners · beans` : 'Win your first farm'; }, art: () => beanArt(BEAN[FARMS[0].id], 60), c: 'green' });
   if (featOn('camps')) out.push({ k: 'camps', t: 'Barista camps', s: () => { const enr = CAMPS.find(c => S.camps.enr[c.id] && !S.camps.grad[c.id]); return !campsUnlocked() ? 'For seasoned baristas' : enr ? `Studying at ${enr.n}` : `${campGradCount()} of ${CAMPS.length} graduated`; }, art: () => campFace('nena', 'nvFace'), c: 'violet', id: 'cpHomeBtn' });
   if (featOn('camps')) out.push({ k: 'cup', t: 'Golden Pitcher Cup', s: () => { const nx = GP_LV.find(l => !S.gpc.won[l.id]); return !gpUnlocked() ? 'Graduate a camp to enter' : nx ? `Next: ${nx.n} · fame ${S.gpc.fame}` : `Champion · fame ${S.gpc.fame}`; }, art: () => gpTrophySVG(GP_LV[3], 46), c: 'gold', id: 'gpHomeBtn' });
+  if (featOn('camps') && typeof starTileSub === 'function') out.push({ k: 'stars', t: 'Star guests', s: () => starTileSub(), art: () => starTileArt(), c: 'rose', id: 'stHomeBtn' });
   return out;
 }
 function navNew(k) { return !(S.navSeen && S.navSeen[k]); }

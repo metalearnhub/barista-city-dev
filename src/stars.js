@@ -78,7 +78,7 @@ function starFeed(st, stars) {
 }
 function starSummary() {
   const d = G.starDone; if (!starOn() || !d) return ''; const st = STAR[d.k];
-  return `<div class="stSum"><img src="${CAMP_IMG}${st.k}.jpg" alt=""><div><b>${st.n} ${d.left ? 'left without a coffee' : `rated you ${'★'.repeat(d.stars)}`}</b><small>${d.left ? 'Star guests wait a little longer, but not forever.' : st.lines[d.stars >= 5 ? 5 : d.stars >= 4 ? 4 : d.stars >= 3 ? 3 : 1]}</small>${d.signed ? '<small>New signature in your autograph book. Next shift will be busier.</small>' : ''}${d.cup ? `<small>You earned ${st.n.split(' ')[0]}'s signed latte cup.</small>` : ''}</div></div>`;
+  return `<div class="stSum"><img src="${CAMP_IMG}${st.k}.jpg" alt=""><div><b>${st.n} ${d.left ? 'left without a coffee' : `rated you ${'★'.repeat(d.stars)}`}</b><small>${d.left ? 'Star guests wait a little longer, but not forever.' : st.lines[d.stars >= 5 ? 5 : d.stars >= 4 ? 4 : d.stars >= 3 ? 3 : 1]}</small>${d.signed ? '<small>New signature in your autograph book. Next shift will be busier.</small>' : ''}${d.cup ? `<small>You earned ${st.n.split(' ')[0]}'s signed latte cup.</small>` : ''}<button class="stOpen" data-go="stars">${d.signed ? 'Open the autograph book' : 'See the review'}</button></div></div>`;
 }
 // the star in the guest strip: their portrait instead of a drawn guest
 function starFace(g, GH) {
@@ -97,15 +97,25 @@ function starCard(st) {
     <small><b>Likes:</b> ${st.like}</small><small>${st.about}</small>
     ${sg ? `<div class="stSign">${st.n.split(' ').slice(-2).join(' ')}</div><small>Signed ${dt} · ${S.stars.five[st.k] || 0} of 3 five-star visits${(S.stars.five[st.k] || 0) >= 3 ? ' · signed cup earned' : ''}</small>` : `<small>${S.stars.visits[st.k] ? `Visited ${S.stars.visits[st.k]}× · serve 4 stars or better to get the signature` : 'Not visited yet'}</small>`}</div></div>`;
 }
-function openStars() {
-  const fame = (S.gpc && S.gpc.fame) || 0, feed = S.stars.feed;
-  openSheet(`<h2>Golden Pitcher Cup</h2>${gpTabs('stars')}
-    <p class="note">${fame < STAR_FAME ? `Star guests start visiting at ${STAR_FAME} fame. You have ${fame}. Win cup rounds and earn plaques to get there.` : 'Star guests can walk in during any shift. Their face shows in the line. Serve them 4 stars or better for a signature, and three 5-star visits for their signed latte cup.'}</p>
-    <h3>Autograph book · ${starSigned().length} of ${STARS.length}</h3><div class="stBook">${STARS.map(starCard).join('')}</div>
-    <h3>Café feed</h3><div class="stFeed">${feed.length ? feed.slice(0, 12).map(f => { const st = STAR[f.k]; return `<div class="stPost"><img src="${CAMP_IMG}${f.k}.jpg" alt=""><div><b>${st.n}</b> rated your café <span class="stSt">${'★'.repeat(f.stars)}${'☆'.repeat(5 - f.stars)}</span><p>“${f.line}”</p>
-      <small>${st.n.split(' ')[0]} also rated ${st.rivals.map(([n, r]) => `${n} ${'★'.repeat(r)}`).join(' · ')}</small></div></div>`; }).join('') : '<p class="note">No star reviews yet.</p>'}</div>`, false);
-  gpBindTabs();
+// how long ago a review was posted
+function starAgo(t) { const m = Math.max(0, Math.round((Date.now() - (t || Date.now())) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+// The star guests page. solo = its own page (café hub tile, shift summary, Journey); otherwise the Star guests tab of the cup.
+function openStars(solo) {
+  const fame = (S.gpc && S.gpc.fame) || 0, feed = S.stars.feed || [], sg = starSigned(), seen = STARS.filter(s => S.stars.visits[s.k]).length;
+  const intro = fame < STAR_FAME && !seen
+    ? `Star guests start visiting once your café has ${STAR_FAME} fame. You have ${fame}. Win Golden Pitcher Cup rounds and earn plaques to get there.`
+    : `${seen ? `${seen} of ${STARS.length} stars have visited, ${sg.length} signed. ` : 'No star has visited yet. '}A star can walk in during any shift, with their face in the line. Serve them 4 stars or better for a signature, and three 5-star visits for their signed latte cup.`;
+  const head = solo ? `<h2>Star guests</h2>` : `<h2>Golden Pitcher Cup</h2>${gpTabs('stars')}`;
+  openSheet(`${head}<p class="note">${intro}</p>
+    <h3>Autograph book · ${sg.length} of ${STARS.length}</h3><div class="stBook">${STARS.map(starCard).join('')}</div>
+    <h3>Café feed · ${feed.length} review${feed.length === 1 ? '' : 's'}</h3><div class="stFeed">${feed.length ? feed.map(f => { const st = STAR[f.k]; if (!st) return ''; return `<div class="stPost"><img src="${CAMP_IMG}${f.k}.jpg" alt=""><div><b>${st.n}</b> rated your café <span class="stSt">${'★'.repeat(f.stars)}${'☆'.repeat(5 - f.stars)}</span> <small>${starAgo(f.at)}</small><p>“${f.line}”</p>
+      <small>${st.n.split(' ')[0]} also rated ${st.rivals.map(([n, r]) => `${n} ${'★'.repeat(r)}`).join(' · ')}</small></div></div>`; }).join('') : '<p class="note">No star reviews yet. When a star guest drinks your coffee, their rating and what they said about your café show here.</p>'}</div>
+    ${solo ? '<button class="big ghost" data-go="cup">Golden Pitcher Cup</button>' : ''}`, false);
+  if (!solo) gpBindTabs();
 }
+// the face on the café hub tile: the latest star who signed, else the first star
+function starTileArt() { const sg = starSigned(), k = (sg.length ? sg[sg.length - 1] : STARS[0]).k; return `<img class="nvFace" src="${CAMP_IMG}${k}.jpg" alt="">`; }
+function starTileSub() { const f = (S.gpc && S.gpc.fame) || 0, r = (S.stars.feed || []).length, n = starSigned().length; return f < STAR_FAME && !r && !n ? `Visits start at ${STAR_FAME} fame` : `${n} of ${STARS.length} signed · ${r} review${r === 1 ? '' : 's'}`; }
 
 // ---------- Barista Journey: one more stage (only with the early access) ----------
 Object.assign(JM, { stServed: n => [S.stars.served || 0, n], stSigned: n => [starSigned().length, n], stFive: n => [Object.values(S.stars.five).reduce((a, b) => a + b, 0), n] });
@@ -117,4 +127,4 @@ if (featOn('camps')) {
 }
 STAR_READY = true;
 function starSnap() { const s = S.stars; return s ? { visits: Object.assign({}, s.visits), signed: Object.keys(s.signed), five: Object.assign({}, s.five), served: s.served || 0 } : null; }
-function starExpose() { Object.assign(window.__bc || (window.__bc = {}), { STARS, starInit, starOn, starShiftStart, starTick, starArrive, starServed, starWalkout, starSummary, starFace, openStars, starSnap, starCups, starSigned }); }
+function starExpose() { Object.assign(window.__bc || (window.__bc = {}), { STARS, starInit, starOn, starShiftStart, starTick, starArrive, starServed, starWalkout, starSummary, starFace, openStars, starTileSub, starTileArt, starSnap, starCups, starSigned }); }

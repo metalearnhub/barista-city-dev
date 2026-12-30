@@ -2304,7 +2304,8 @@ function jnGo(go) {
   if (go === 'shop') { openShop(); return; }
   if (go === 'farms') { openPantry(); return; }
   if (go === 'camps') { campTab = 'camps'; openCamps(); return; }
-  if (go === 'cup' || go === 'wall' || go === 'stars') { gpTab = go; openCup(); return; }
+  if (go === 'stars' && typeof openStars === 'function') { openStars(true); return; }
+  if (go === 'cup' || go === 'wall') { gpTab = go; openCup(); return; }
   if (go === 'art') { if (G.running && !G.practice) { closeSheet(); toast('Pour latte art for a guest, or practice after the shift'); return; } closeSheet(); openArtPractice(); return; }
   if (G.running) { closeSheet(); return; }
   startShift();
@@ -4006,7 +4007,7 @@ function starFeed(st, stars) {
 }
 function starSummary() {
   const d = G.starDone; if (!starOn() || !d) return ''; const st = STAR[d.k];
-  return `<div class="stSum"><img src="${CAMP_IMG}${st.k}.jpg" alt=""><div><b>${st.n} ${d.left ? 'left without a coffee' : `rated you ${'★'.repeat(d.stars)}`}</b><small>${d.left ? 'Star guests wait a little longer, but not forever.' : st.lines[d.stars >= 5 ? 5 : d.stars >= 4 ? 4 : d.stars >= 3 ? 3 : 1]}</small>${d.signed ? '<small>New signature in your autograph book. Next shift will be busier.</small>' : ''}${d.cup ? `<small>You earned ${st.n.split(' ')[0]}'s signed latte cup.</small>` : ''}</div></div>`;
+  return `<div class="stSum"><img src="${CAMP_IMG}${st.k}.jpg" alt=""><div><b>${st.n} ${d.left ? 'left without a coffee' : `rated you ${'★'.repeat(d.stars)}`}</b><small>${d.left ? 'Star guests wait a little longer, but not forever.' : st.lines[d.stars >= 5 ? 5 : d.stars >= 4 ? 4 : d.stars >= 3 ? 3 : 1]}</small>${d.signed ? '<small>New signature in your autograph book. Next shift will be busier.</small>' : ''}${d.cup ? `<small>You earned ${st.n.split(' ')[0]}'s signed latte cup.</small>` : ''}<button class="stOpen" data-go="stars">${d.signed ? 'Open the autograph book' : 'See the review'}</button></div></div>`;
 }
 // the star in the guest strip: their portrait instead of a drawn guest
 function starFace(g, GH) {
@@ -4025,15 +4026,25 @@ function starCard(st) {
     <small><b>Likes:</b> ${st.like}</small><small>${st.about}</small>
     ${sg ? `<div class="stSign">${st.n.split(' ').slice(-2).join(' ')}</div><small>Signed ${dt} · ${S.stars.five[st.k] || 0} of 3 five-star visits${(S.stars.five[st.k] || 0) >= 3 ? ' · signed cup earned' : ''}</small>` : `<small>${S.stars.visits[st.k] ? `Visited ${S.stars.visits[st.k]}× · serve 4 stars or better to get the signature` : 'Not visited yet'}</small>`}</div></div>`;
 }
-function openStars() {
-  const fame = (S.gpc && S.gpc.fame) || 0, feed = S.stars.feed;
-  openSheet(`<h2>Golden Pitcher Cup</h2>${gpTabs('stars')}
-    <p class="note">${fame < STAR_FAME ? `Star guests start visiting at ${STAR_FAME} fame. You have ${fame}. Win cup rounds and earn plaques to get there.` : 'Star guests can walk in during any shift. Their face shows in the line. Serve them 4 stars or better for a signature, and three 5-star visits for their signed latte cup.'}</p>
-    <h3>Autograph book · ${starSigned().length} of ${STARS.length}</h3><div class="stBook">${STARS.map(starCard).join('')}</div>
-    <h3>Café feed</h3><div class="stFeed">${feed.length ? feed.slice(0, 12).map(f => { const st = STAR[f.k]; return `<div class="stPost"><img src="${CAMP_IMG}${f.k}.jpg" alt=""><div><b>${st.n}</b> rated your café <span class="stSt">${'★'.repeat(f.stars)}${'☆'.repeat(5 - f.stars)}</span><p>“${f.line}”</p>
-      <small>${st.n.split(' ')[0]} also rated ${st.rivals.map(([n, r]) => `${n} ${'★'.repeat(r)}`).join(' · ')}</small></div></div>`; }).join('') : '<p class="note">No star reviews yet.</p>'}</div>`, false);
-  gpBindTabs();
+// how long ago a review was posted
+function starAgo(t) { const m = Math.max(0, Math.round((Date.now() - (t || Date.now())) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+// The star guests page. solo = its own page (café hub tile, shift summary, Journey); otherwise the Star guests tab of the cup.
+function openStars(solo) {
+  const fame = (S.gpc && S.gpc.fame) || 0, feed = S.stars.feed || [], sg = starSigned(), seen = STARS.filter(s => S.stars.visits[s.k]).length;
+  const intro = fame < STAR_FAME && !seen
+    ? `Star guests start visiting once your café has ${STAR_FAME} fame. You have ${fame}. Win Golden Pitcher Cup rounds and earn plaques to get there.`
+    : `${seen ? `${seen} of ${STARS.length} stars have visited, ${sg.length} signed. ` : 'No star has visited yet. '}A star can walk in during any shift, with their face in the line. Serve them 4 stars or better for a signature, and three 5-star visits for their signed latte cup.`;
+  const head = solo ? `<h2>Star guests</h2>` : `<h2>Golden Pitcher Cup</h2>${gpTabs('stars')}`;
+  openSheet(`${head}<p class="note">${intro}</p>
+    <h3>Autograph book · ${sg.length} of ${STARS.length}</h3><div class="stBook">${STARS.map(starCard).join('')}</div>
+    <h3>Café feed · ${feed.length} review${feed.length === 1 ? '' : 's'}</h3><div class="stFeed">${feed.length ? feed.map(f => { const st = STAR[f.k]; if (!st) return ''; return `<div class="stPost"><img src="${CAMP_IMG}${f.k}.jpg" alt=""><div><b>${st.n}</b> rated your café <span class="stSt">${'★'.repeat(f.stars)}${'☆'.repeat(5 - f.stars)}</span> <small>${starAgo(f.at)}</small><p>“${f.line}”</p>
+      <small>${st.n.split(' ')[0]} also rated ${st.rivals.map(([n, r]) => `${n} ${'★'.repeat(r)}`).join(' · ')}</small></div></div>`; }).join('') : '<p class="note">No star reviews yet. When a star guest drinks your coffee, their rating and what they said about your café show here.</p>'}</div>
+    ${solo ? '<button class="big ghost" data-go="cup">Golden Pitcher Cup</button>' : ''}`, false);
+  if (!solo) gpBindTabs();
 }
+// the face on the café hub tile: the latest star who signed, else the first star
+function starTileArt() { const sg = starSigned(), k = (sg.length ? sg[sg.length - 1] : STARS[0]).k; return `<img class="nvFace" src="${CAMP_IMG}${k}.jpg" alt="">`; }
+function starTileSub() { const f = (S.gpc && S.gpc.fame) || 0, r = (S.stars.feed || []).length, n = starSigned().length; return f < STAR_FAME && !r && !n ? `Visits start at ${STAR_FAME} fame` : `${n} of ${STARS.length} signed · ${r} review${r === 1 ? '' : 's'}`; }
 
 // ---------- Barista Journey: one more stage (only with the early access) ----------
 Object.assign(JM, { stServed: n => [S.stars.served || 0, n], stSigned: n => [starSigned().length, n], stFive: n => [Object.values(S.stars.five).reduce((a, b) => a + b, 0), n] });
@@ -4045,7 +4056,7 @@ if (featOn('camps')) {
 }
 STAR_READY = true;
 function starSnap() { const s = S.stars; return s ? { visits: Object.assign({}, s.visits), signed: Object.keys(s.signed), five: Object.assign({}, s.five), served: s.served || 0 } : null; }
-function starExpose() { Object.assign(window.__bc || (window.__bc = {}), { STARS, starInit, starOn, starShiftStart, starTick, starArrive, starServed, starWalkout, starSummary, starFace, openStars, starSnap, starCups, starSigned }); }
+function starExpose() { Object.assign(window.__bc || (window.__bc = {}), { STARS, starInit, starOn, starShiftStart, starTick, starArrive, starServed, starWalkout, starSummary, starFace, openStars, starTileSub, starTileArt, starSnap, starCups, starSigned }); }
 // ---------------- Game navigation: bottom tab bar, home hub tiles, the "Me" screen ----------------
 // The tab bar shows on the menu screens (the café hub and everything opened from it). It never shows on the bar
 // during a shift, so the whole bar stays on one screen. Invite-only places (farms, camps, cup) only show with featOn.
@@ -4067,7 +4078,7 @@ const NAV_ART = {
   shop: '<svg viewBox="0 0 64 64"><rect x="8" y="10" width="48" height="16" rx="4" fill="#b9c2c8"/><rect x="12" y="26" width="40" height="28" rx="3" fill="#8a949b"/><path d="M22 30h20v6a10 10 0 01-20 0z" fill="#3a2116"/><circle cx="18" cy="18" r="3.4" fill="#2aa392"/><circle cx="46" cy="18" r="3.4" fill="#e2564a"/><rect x="24" y="47" width="16" height="5" rx="2" fill="#5a6066"/><path d="M50 4l3 6 6 1-4.5 4 1 6-5.5-3-5.5 3 1-6L41 11l6-1z" fill="#f2b632"/></svg>'
 };
 function navGoals() { return { home: () => openHome(), journey: () => openJourney(), play: () => navPlay(), shop: () => openShop(), more: () => openMore(),
-  farms: () => openPantry(), camps: () => { campTab = 'camps'; openCamps(); }, cup: () => { gpTab = 'cup'; openCup(); },
+  farms: () => openPantry(), camps: () => { campTab = 'camps'; openCamps(); }, cup: () => { gpTab = 'cup'; openCup(); }, stars: () => openStars(true),
   recipes: () => openRecipes(), quests: () => openQuests(), settings: () => openSettings(), brag: () => openBrag(),
   practice: () => openArtPractice(), inbox: () => openInbox(), controls: () => openArtCalibration(null), about: () => openAbout(), rate: () => openAbout('rate'),
   install: () => { if (window.bcInstall) window.bcInstall(); },
@@ -4102,7 +4113,7 @@ function openRating() { navStat('rating'); }
 function openFame() { navStat('fame'); }
 function navGo(k) {
   const f = navGoals()[k]; if (!f) return;
-  if (k === 'farms' || k === 'camps' || k === 'cup') { S.navSeen = S.navSeen || {}; if (!S.navSeen[k]) { S.navSeen[k] = 1; save(); } }
+  if (k === 'farms' || k === 'camps' || k === 'cup' || k === 'stars') { S.navSeen = S.navSeen || {}; if (!S.navSeen[k]) { S.navSeen[k] = 1; save(); } }
   try { SFX.play(navIsTab() ? 'nav' : 'ui'); } catch (e) {}
   f();
 }
@@ -4130,6 +4141,7 @@ function navPlaces() {
   if (featOn('farms')) out.push({ k: 'farms', t: 'Farm partners', s: () => { const n = typeof farmPartners === 'function' ? farmPartners().length : 0; return n ? `${n} of ${FARMS.length} partners · beans` : 'Win your first farm'; }, art: () => beanArt(BEAN[FARMS[0].id], 60), c: 'green' });
   if (featOn('camps')) out.push({ k: 'camps', t: 'Barista camps', s: () => { const enr = CAMPS.find(c => S.camps.enr[c.id] && !S.camps.grad[c.id]); return !campsUnlocked() ? 'For seasoned baristas' : enr ? `Studying at ${enr.n}` : `${campGradCount()} of ${CAMPS.length} graduated`; }, art: () => campFace('nena', 'nvFace'), c: 'violet', id: 'cpHomeBtn' });
   if (featOn('camps')) out.push({ k: 'cup', t: 'Golden Pitcher Cup', s: () => { const nx = GP_LV.find(l => !S.gpc.won[l.id]); return !gpUnlocked() ? 'Graduate a camp to enter' : nx ? `Next: ${nx.n} · fame ${S.gpc.fame}` : `Champion · fame ${S.gpc.fame}`; }, art: () => gpTrophySVG(GP_LV[3], 46), c: 'gold', id: 'gpHomeBtn' });
+  if (featOn('camps') && typeof starTileSub === 'function') out.push({ k: 'stars', t: 'Star guests', s: () => starTileSub(), art: () => starTileArt(), c: 'rose', id: 'stHomeBtn' });
   return out;
 }
 function navNew(k) { return !(S.navSeen && S.navSeen[k]); }
