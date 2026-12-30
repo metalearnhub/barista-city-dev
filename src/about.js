@@ -1,5 +1,5 @@
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.7.6';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.7.7';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -17,6 +17,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.7.7', 'December 30, 2026', ['Small fix: rows of tabs now wrap onto a second line on a phone, so every tab stays on screen instead of running off the edge.']],
   ['Beta 1.7.6', 'December 30, 2026', ['Achievements in Brag & challenge: a new Achievements tab where every win is its own picture to save or share. Latte art, perfect espresso shots, silky milk and taste each have Bronze, Silver and Gold cards with your best pours, your own gear and what a guest said about your coffee. Farm partner cards show for players with the farm partners early access. Achievements you have not earned yet show how to get them.']],
   ['Beta 1.7.5', 'December 30, 2026', ['Privacy: visits to the game and its download page are now counted anonymously, with a random visitor ID kept in your browser and where the visit came from, so we can see which posts bring players. No IP address or email. Browsers that ask sites not to track are never counted. The privacy note has the details.']],
   ['Beta 1.7.4', 'December 30, 2026', ['Tap your level number at the top left to see your level card and stats, the same as on the Me page, as a pop-up over the screen you are on. Tap it again, the X or the dark area to close it. During a shift the clock waits while it is open.']],

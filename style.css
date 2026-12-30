@@ -96,7 +96,7 @@ canvas#artCv{width:100%;max-width:300px;aspect-ratio:1;touch-action:none;display
 .recipe p{font-size:14px;color:var(--cream2);margin:3px 0!important}
 .recipe .spec{font-size:13px;color:var(--muted);line-height:1.35}
 .recipe button{margin-top:6px}
-.tabs{display:flex;gap:6px;overflow-x:auto;margin:8px 0 10px;scrollbar-width:none}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;overflow-x:auto;margin:8px 0 10px;scrollbar-width:none}
 .tabs button{flex:none;padding:8px 14px;border-radius:20px;background:rgba(255,255,255,.08);font-weight:800;font-size:14px;min-height:40px}
 .tabs button.on{background:var(--cream);color:var(--espresso)}
 .res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
