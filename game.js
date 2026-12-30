@@ -1141,10 +1141,10 @@ const GA = (() => {
 const GA_LOOK = {
   machine: [['Brevora Uno', ['1 group', '1 wand']], ['Brevora Duetto', ['2 groups', '2 wands', '+3% shots']], ['Brevora Leva', ['Lever pulls', '+6% shots', 'Faster shots']], ['Brevora Tre', ['3 groups', '+9% shots', 'Fastest steam']]],
   grinder: [['Molvane Cono', ['About 3 s', 'Dose may drift']], ['Molvane 83', ['About 2 s', 'Closer to 18 g']], ['Molvane Esatto', ['Exactly 18.0 g', 'Under 2 s']]],
-  spray: [['No spray', ['Static', 'Light dose']], ['Rugiada Mist', ['Less static', 'Fuller dose']], ['Rugiada Vetro', ['Almost no static', 'No clumps']], ['Rugiada Auto', ['No static', 'No step', 'Every grind']]],
-  wdt: [['No WDT', ['Clumps stay']], ['Livello Ago', ['4 needles', 'Fewer channeled shots']], ['Livello Ago Fino', ['10 fine needles', 'No clumps', 'Faster']], ['Livello Orbita', ['Spinning needles', '0.5 s', 'Perfect bed']]],
+  spray: [['Static grinder', ['Static', 'Light dose']], ['Rugiada Mist', ['Less static', 'Fuller dose']], ['Rugiada Vetro', ['Almost no static', 'No clumps']], ['Rugiada Auto', ['No static', 'No step', 'Every grind']]],
+  wdt: [['Clumpy bed', ['Clumps stay']], ['Livello Ago', ['4 needles', 'Fewer channeled shots']], ['Livello Ago Fino', ['10 fine needles', 'No clumps', 'Faster']], ['Livello Orbita', ['Spinning needles', '0.5 s', 'Perfect bed']]],
   dist: [['Your finger', ['Uneven top']], ['Livello Palmo', ['Flat top', 'Faster tamp']]],
-  screen: [['No screen', ['Water hits one spot']], ['Rete 1.0', ['Less channeling', 'Steadier time', '+1% shots']], ['Rete Sinter', ['Rare channeling', 'Very steady', '+2% shots']], ['Rete Magnete', ['In the group', 'No step', '+3% shots']]],
+  screen: [['Bare puck', ['Water hits one spot']], ['Rete 1.0', ['Less channeling', 'Steadier time', '+1% shots']], ['Rete Sinter', ['Rare channeling', 'Very steady', '+2% shots']], ['Rete Magnete', ['In the group', 'No step', '+3% shots']]],
   tamper: [['Pressa 58', ['12 to 18 kg']], ['Pressa Click', ['Always 15 kg']]],
   portafilter: [['Brevora spouted', ['Classic']], ['Nudo bottomless', ['+3% shots', 'Spots channeling']]],
   scale: [['Drip-tray scale', ['±2 g']], ['Grammo Timer', ['±1 g', 'Shot timer']], ['Grammo Auto', ['Auto-stop', 'Exact yield']]],
@@ -1435,7 +1435,7 @@ function liveScene() {
       if (tjob === 'dist') jobArt = pmPalm(px, py - 6, jt * 720);
       else s += tool('dist', distX(), both ? 28 : 52, pmPalm(distX(), DIST[1], 0, both ? 0.86 : 1));
     }
-    if (tier('spray') && !autoMist() && !hide('spray')) s += `<g data-it="spray"><rect x="0" y="152" width="28" height="64" fill="transparent"/>${picked && picked.it === 'spray' ? `<ellipse class="pickring" cx="${SPRAY[0]}" cy="${SPRAY[1] - 22}" rx="16" ry="30"/>` : ''}${pmSpray(SPRAY[0], SPRAY[1])}</g>`;
+    if (tier('spray') && !autoMist() && !hide('spray')) s += `<g data-it="spray"><rect x="0" y="148" width="31" height="68" fill="transparent"/>${picked && picked.it === 'spray' ? `<ellipse class="pickring" cx="${SPRAY[0]}" cy="${SPRAY[1] - 22}" rx="16" ry="30"/>` : ''}${pmSpray(SPRAY[0], SPRAY[1])}</g>`;
     if (W.mist) s += [[36, 18], [47, 27], [58, 15], [66, 26], [42, 32]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#bfe8fb" stroke="#5fb8e0" stroke-width=".6" pointer-events="none"/>`).join('');
     if (W.mistAt != null && G.t - W.mistAt < 0.9) s += pmMistCloud((G.t - W.mistAt) / 0.9);
     const gj = W.pfs.find(p => p.job && p.job.k === 'grind'); if (gj && autoMist() && gj.job.t < 0.5) s += pmMistCloud(gj.job.t / 0.5);

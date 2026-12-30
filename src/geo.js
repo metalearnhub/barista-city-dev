@@ -266,7 +266,7 @@ function liveScene() {
       if (tjob === 'dist') jobArt = pmPalm(px, py - 6, jt * 720);
       else s += tool('dist', distX(), both ? 28 : 52, pmPalm(distX(), DIST[1], 0, both ? 0.86 : 1));
     }
-    if (tier('spray') && !autoMist() && !hide('spray')) s += `<g data-it="spray"><rect x="0" y="152" width="28" height="64" fill="transparent"/>${picked && picked.it === 'spray' ? `<ellipse class="pickring" cx="${SPRAY[0]}" cy="${SPRAY[1] - 22}" rx="16" ry="30"/>` : ''}${pmSpray(SPRAY[0], SPRAY[1])}</g>`;
+    if (tier('spray') && !autoMist() && !hide('spray')) s += `<g data-it="spray"><rect x="0" y="148" width="31" height="68" fill="transparent"/>${picked && picked.it === 'spray' ? `<ellipse class="pickring" cx="${SPRAY[0]}" cy="${SPRAY[1] - 22}" rx="16" ry="30"/>` : ''}${pmSpray(SPRAY[0], SPRAY[1])}</g>`;
     if (W.mist) s += [[36, 18], [47, 27], [58, 15], [66, 26], [42, 32]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#bfe8fb" stroke="#5fb8e0" stroke-width=".6" pointer-events="none"/>`).join('');
     if (W.mistAt != null && G.t - W.mistAt < 0.9) s += pmMistCloud((G.t - W.mistAt) / 0.9);
     const gj = W.pfs.find(p => p.job && p.job.k === 'grind'); if (gj && autoMist() && gj.job.t < 0.5) s += pmMistCloud(gj.job.t / 0.5);

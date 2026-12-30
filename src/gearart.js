@@ -281,10 +281,10 @@ const GA = (() => {
 const GA_LOOK = {
   machine: [['Brevora Uno', ['1 group', '1 wand']], ['Brevora Duetto', ['2 groups', '2 wands', '+3% shots']], ['Brevora Leva', ['Lever pulls', '+6% shots', 'Faster shots']], ['Brevora Tre', ['3 groups', '+9% shots', 'Fastest steam']]],
   grinder: [['Molvane Cono', ['About 3 s', 'Dose may drift']], ['Molvane 83', ['About 2 s', 'Closer to 18 g']], ['Molvane Esatto', ['Exactly 18.0 g', 'Under 2 s']]],
-  spray: [['No spray', ['Static', 'Light dose']], ['Rugiada Mist', ['Less static', 'Fuller dose']], ['Rugiada Vetro', ['Almost no static', 'No clumps']], ['Rugiada Auto', ['No static', 'No step', 'Every grind']]],
-  wdt: [['No WDT', ['Clumps stay']], ['Livello Ago', ['4 needles', 'Fewer channeled shots']], ['Livello Ago Fino', ['10 fine needles', 'No clumps', 'Faster']], ['Livello Orbita', ['Spinning needles', '0.5 s', 'Perfect bed']]],
+  spray: [['Static grinder', ['Static', 'Light dose']], ['Rugiada Mist', ['Less static', 'Fuller dose']], ['Rugiada Vetro', ['Almost no static', 'No clumps']], ['Rugiada Auto', ['No static', 'No step', 'Every grind']]],
+  wdt: [['Clumpy bed', ['Clumps stay']], ['Livello Ago', ['4 needles', 'Fewer channeled shots']], ['Livello Ago Fino', ['10 fine needles', 'No clumps', 'Faster']], ['Livello Orbita', ['Spinning needles', '0.5 s', 'Perfect bed']]],
   dist: [['Your finger', ['Uneven top']], ['Livello Palmo', ['Flat top', 'Faster tamp']]],
-  screen: [['No screen', ['Water hits one spot']], ['Rete 1.0', ['Less channeling', 'Steadier time', '+1% shots']], ['Rete Sinter', ['Rare channeling', 'Very steady', '+2% shots']], ['Rete Magnete', ['In the group', 'No step', '+3% shots']]],
+  screen: [['Bare puck', ['Water hits one spot']], ['Rete 1.0', ['Less channeling', 'Steadier time', '+1% shots']], ['Rete Sinter', ['Rare channeling', 'Very steady', '+2% shots']], ['Rete Magnete', ['In the group', 'No step', '+3% shots']]],
   tamper: [['Pressa 58', ['12 to 18 kg']], ['Pressa Click', ['Always 15 kg']]],
   portafilter: [['Brevora spouted', ['Classic']], ['Nudo bottomless', ['+3% shots', 'Spots channeling']]],
   scale: [['Drip-tray scale', ['±2 g']], ['Grammo Timer', ['±1 g', 'Shot timer']], ['Grammo Auto', ['Auto-stop', 'Exact yield']]],

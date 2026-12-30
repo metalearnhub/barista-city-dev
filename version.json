@@ -1,4 +1,4 @@
-{"v":126,"force":1,
+{"v":127,"force":1,
 "notes":{"title":"Update notes and tours","ver":"Beta 1.7.2","intro":"See what changed in each update, and let the game show you where new things are.","items":[
  {"type":"new","text":"Update notes: Messages now lists what is new, what got better and what was fixed in each update.","tour":"updates"},
  {"type":"new","text":"Show me tours: tap Show me on a new feature and the game walks you to it, step by step.","tour":"updates"},
