@@ -1,4 +1,4 @@
-// ---------------- Your barista: a female or male character whose look grows with the barista level (Dev build 112, Dijae's ask) ----------------
+// ---------------- Your barista: a female or male character whose look grows with the barista level (Dev build 112-113, Dijae's ask) ----------------
 // First run: pick female or male, name (optional, empty = the level title), a glowing reveal with a welcome voice, then the tutorial or the recipes.
 // Players who already play get the same setup once (Not now keeps it away; Me > Your barista opens it any time).
 // Save: S.char = { g: 'f'|'m', at: 'YYYY-MM-DD', seen: look index last shown, items: {} }   (items: room for the marketplace later)

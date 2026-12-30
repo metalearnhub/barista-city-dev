@@ -831,7 +831,7 @@ button.achTile:active{transform:scale(.98)}
 .achNewTag{font-style:normal;font-size:10px;font-weight:800;background:#e2483d;color:#fff;border-radius:6px;padding:1px 5px;vertical-align:middle}
 .achBack{min-height:44px;padding:6px 14px;border-radius:12px;margin:0 0 4px}
 /* ---- Your barista: setup, reveal, portrait (Dev build 112) ---- */
-.chOv{position:fixed;inset:0;z-index:9700;background:radial-gradient(120% 90% at 50% 30%,#4a2a19 0%,#1e110a 60%,#0d0704 100%);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box;animation:chIn .35s ease-out}
+.chOv{position:fixed;inset:0;z-index:9700;overflow-x:hidden;background:radial-gradient(120% 90% at 50% 30%,#4a2a19 0%,#1e110a 60%,#0d0704 100%);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box;animation:chIn .35s ease-out}
 @keyframes chIn{from{opacity:0}}
 body.chOn{overflow:hidden}
 .chBox{width:min(520px,100%);margin:auto 0;text-align:center;color:var(--cream)}
