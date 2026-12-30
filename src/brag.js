@@ -3,7 +3,7 @@ const BRAG_ARTS = ['heart', 'tulip', 'rosetta'];
 const bragEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 function bragStats() {
   const st = S.stats, ab = st.artBest || {}, fav = Object.entries(st.drinks || {}).sort((a, b) => b[1] - a[1])[0];
-  return { name: (S.settings.name || '').trim() || 'A Barista City barista', lvl: S.lvl, rank: rankName(S.lvl), rep: S.rep, served: st.served || 0, five: st.five || 0, streak: st.bestStreak || 0,
+  return { name: (S.settings.name || '').trim() || (S.char ? rankName(S.lvl) : 'A Barista City barista'), g: S.char ? S.char.g : null, lvl: S.lvl, rank: rankName(S.lvl), rep: S.rep, served: st.served || 0, five: st.five || 0, streak: st.bestStreak || 0,
     combo: st.bestCombo || 0, shots: st.perfectShots || 0, quests: st.quests || 0, shifts: st.shifts || 0, menu: Object.keys(st.drinks || {}).length,
     fav: fav && DRINK[fav[0]] ? DRINK[fav[0]].name : null, art: Object.fromEntries(BRAG_ARTS.map(k => [k, ab[k] ? Math.round(ab[k].s * 100) : 0])), artSp: ab };
 }
@@ -74,10 +74,18 @@ function bragCard(b, story) {
   if (lg && lg.complete && lg.naturalWidth) { x.save(); bragRR(x, 70, top, 120, 120, 28); x.clip(); x.drawImage(lg, 70, top, 120, 120); x.restore(); }
   x.fillStyle = '#fff6e6'; x.font = F(800, 64); x.fillText('BARISTA CITY', 214, top + 72);
   x.fillStyle = '#f2c28a'; x.font = B(800, 30); x.fillText(BC_PUB_VER + ' · café game', 216, top + 112);
+  // your barista: the character portrait on the right, beside the name (when the player made one)
+  const chc = b.g && typeof chCanvas === 'function' ? chCanvas(b.g, chTier(b.lvl), bragCard.onPic) : null;
+  let nameW = W - 140;
+  if (chc) { const R = story ? 140 : 118, cx = W - (story ? 210 : 190), cy = top + (story ? 160 : 195);
+    const gl = x.createRadialGradient(cx, cy, R * 0.8, cx, cy, R * 1.35); gl.addColorStop(0, 'rgba(242,194,138,.45)'); gl.addColorStop(1, 'rgba(242,194,138,0)'); x.fillStyle = gl; x.beginPath(); x.arc(cx, cy, R * 1.35, 0, 7); x.fill();
+    x.save(); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.clip(); x.drawImage(chc, cx - R, cy - R, R * 2, R * 2); x.restore();
+    x.lineWidth = story ? 10 : 8; x.strokeStyle = '#f2b632'; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.stroke();
+    nameW = cx - R - 24 - 70; }
   // name and rank
   let y = top + (story ? 330 : 215);
   x.fillStyle = '#c9b39a'; x.font = B(700, story ? 34 : 26); x.fillText('BARISTA', 70, y - (story ? 100 : 74));
-  x.fillStyle = '#fff6e6'; x.font = F(800, story ? 96 : 76); let nm = b.name; while (x.measureText(nm).width > W - 140 && nm.length > 4) nm = nm.slice(0, -2) + '…'; x.fillText(nm, 70, y);
+  x.fillStyle = '#fff6e6'; x.font = F(800, story ? 96 : 76); let nm = b.name; while (x.measureText(nm).width > nameW && nm.length > 4) nm = nm.slice(0, -2) + '…'; x.fillText(nm, 70, y);
   y += story ? 80 : 62;
   const rk = `${b.rank} · Level ${b.lvl}`; x.font = F(800, story ? 46 : 38); const rw = x.measureText(rk).width + 48;
   x.fillStyle = '#2aa392'; bragRR(x, 70, y - (story ? 44 : 38), rw, story ? 64 : 54, 32); x.fill(); x.fillStyle = '#fff'; x.fillText(rk, 94, y + (story ? 6 : 4));
@@ -145,6 +153,7 @@ function openBrag(fmt) {
     ${BRAG_ARTS.some(k => b.art[k]) ? '' : '<p class="note">Your old save kept your best pour score but not which art it was. Pour a heart, tulip and rosetta in Practice latte art to put your best ones on the card.</p>'}${(S.stats.est && Object.keys(S.stats.est).length) ? '<p class="note">A + means at least: those numbers come from what your older save kept, and they keep counting up from here.</p>' : ''}<h3>Badges</h3><div class="bragBadges">${bragBadges(b).map(t => `<span>${bragEsc(t)}</span>`).join('')}</div>`, false);
   if (typeof bragBindTop === 'function') bragBindTop();
   const draw = () => { const c = bragCard(bragStats(), story); try { $('bragImg').src = c.toDataURL('image/png'); } catch (e) {} return c; };
+  bragCard.onPic = () => { if ($('bragImg')) cv = draw(); };
   let cv = draw(); const lg = bragLogoImg(); if (lg && !lg.complete) lg.onload = () => { if ($('bragImg')) cv = draw(); };
   if (story) BRAG_GEAR.forEach(id => { const im = bragGearImg(id, () => { if ($('bragImg')) cv = draw(); }); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if ($('bragImg')) cv = draw(); });

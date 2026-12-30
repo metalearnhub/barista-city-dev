@@ -816,3 +816,58 @@ button.achTile:active{transform:scale(.98)}
 .achGo{font-size:30px;color:var(--crema);flex:none;padding:0 4px}.achLock{flex:none;font-size:18px;opacity:.7}
 .achNewTag{font-style:normal;font-size:10px;font-weight:800;background:#e2483d;color:#fff;border-radius:6px;padding:1px 5px;vertical-align:middle}
 .achBack{min-height:44px;padding:6px 14px;border-radius:12px;margin:0 0 4px}
+/* ---- Your barista: setup, reveal, portrait (Dev build 112) ---- */
+.chOv{position:fixed;inset:0;z-index:9700;overflow-x:hidden;background:radial-gradient(120% 90% at 50% 30%,#4a2a19 0%,#1e110a 60%,#0d0704 100%);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box;animation:chIn .35s ease-out}
+@keyframes chIn{from{opacity:0}}
+body.chOn{overflow:hidden}
+.chBox{width:min(520px,100%);margin:auto 0;text-align:center;color:var(--cream)}
+.chK{font:800 12px/1 var(--font);letter-spacing:.16em;color:var(--gold);margin:6px 0 8px}
+.chBox h2{font:800 28px/1.15 var(--display);margin:0 0 8px;color:#fff6e6}
+.chSub{color:var(--cream2);font-size:15px;line-height:1.45;margin:0 auto 16px;max-width:420px}
+.chCards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 18px}
+.chCard{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px 12px;border-radius:22px;background:rgba(255,246,230,.06);border:3px solid rgba(242,194,138,.25);color:var(--cream);cursor:pointer;min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .15s,border-color .15s,background .15s}
+.chCard .chPic{width:min(36vw,170px);height:min(36vw,170px)}
+.chCard b{font:800 20px/1 var(--display);margin-top:4px}.chCard small{color:var(--muted);font-weight:700;font-size:13px}
+.chCard:active{transform:scale(.97)}
+.chCard.on{border-color:var(--gold);background:rgba(242,182,50,.16);box-shadow:0 0 0 4px rgba(242,182,50,.22),0 0 26px rgba(242,182,50,.35)}
+.chCard.on .chPic{box-shadow:0 0 0 4px var(--gold)}
+.chPic{display:block;border-radius:50%;overflow:hidden;background:#2a1810;flex:none}
+.chPic svg,.chPic img{display:block;width:100%;height:100%;object-fit:cover}
+.chLbl{display:block;text-align:left;font-weight:800;font-size:15px;margin:0 2px 6px}.chLbl small{color:var(--muted);font-weight:700;margin-left:4px}
+.chIn{width:100%;box-sizing:border-box;min-height:52px;border-radius:14px;border:2px solid rgba(242,194,138,.35);background:rgba(0,0,0,.3);color:#fff6e6;font:700 18px var(--font);padding:0 14px}
+.chIn:focus{outline:none;border-color:var(--gold)}
+.chHelp{text-align:left;color:var(--muted);font-size:13px;margin:6px 2px 16px}.chHelp b{color:var(--cream2)}
+.chBox .big{width:100%;margin:0 0 10px}
+.chBox .big:disabled{opacity:.45}
+.chLater{min-height:48px}
+.chFine{color:var(--muted);font-size:13px;min-height:1em;margin:4px 0 0}
+/* the reveal */
+.chStage{position:relative;width:min(72vw,300px);height:min(72vw,300px);margin:8px auto 14px}
+.chFig{position:absolute;inset:12%;display:block;animation:chFig 2.2s cubic-bezier(.2,.8,.25,1.2) both}
+.chFig .chPic{width:100%;height:100%;box-shadow:0 0 0 5px var(--gold),0 0 40px rgba(242,182,50,.6)}
+@keyframes chFig{0%{transform:scale(.55);filter:brightness(0) blur(6px);opacity:0}20%{opacity:1}55%{transform:scale(.82);filter:brightness(0) blur(2px)}62%{filter:brightness(3.2) blur(0)}80%{transform:scale(1.06);filter:brightness(1.15)}100%{transform:scale(1);filter:none}}
+.chRing{position:absolute;inset:6%;border-radius:50%;border:4px solid rgba(255,226,150,.9);box-shadow:0 0 30px 8px rgba(242,182,50,.55),inset 0 0 30px rgba(242,182,50,.45);animation:chRing 2.2s ease-out both}
+@keyframes chRing{0%{transform:scale(.2);opacity:0}40%{opacity:1}60%{transform:scale(1);opacity:1}100%{transform:scale(1.12);opacity:.35}}
+.chRays{position:absolute;inset:-18%;border-radius:50%;background:repeating-conic-gradient(rgba(255,226,150,.22) 0 8deg,transparent 8deg 22deg);-webkit-mask:radial-gradient(circle,#000 25%,transparent 70%);mask:radial-gradient(circle,#000 25%,transparent 70%);animation:chRays 14s linear infinite,chRayIn 2s ease-out both}
+@keyframes chRays{to{transform:rotate(360deg)}}
+@keyframes chRayIn{0%,45%{opacity:0}100%{opacity:1}}
+.chFlash{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,240,200,.85) 30%,transparent 70%);opacity:0;animation:chFlash 2.2s ease-out both;pointer-events:none}
+@keyframes chFlash{0%,52%{opacity:0;transform:scale(.4)}62%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1.4)}}
+.chSp{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;transform:scale(var(--s,1));opacity:0;animation:chSp 1.6s ease-in-out infinite both;pointer-events:none}
+.chSp::before{content:"";position:absolute;inset:0;background:#fff6cf;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);filter:drop-shadow(0 0 4px #f2b632)}
+@keyframes chSp{0%{opacity:0;transform:scale(0) rotate(0)}40%{opacity:1;transform:scale(var(--s,1)) rotate(45deg)}100%{opacity:0;transform:scale(0) rotate(90deg)}}
+.chTxt{animation:chUp .5s 1.7s ease-out both}.chBtns{animation:chUp .5s 2.1s ease-out both}
+@keyframes chUp{from{opacity:0;transform:translateY(12px)}}
+.chRank{display:inline-block;background:var(--teal);color:#fff;font:800 15px/1 var(--display);padding:8px 14px 6px;border-radius:999px;margin-bottom:12px}
+.chWel{font-size:16px;line-height:1.5;color:var(--cream2);margin:0 auto 18px;max-width:420px}
+.chOv.rm,.chOv.rm *{animation:none!important}
+@media (prefers-reduced-motion:reduce){.chOv,.chOv *{animation:none!important;transition:none!important}}
+/* portrait on the level card and the Me page */
+.meAv.chAv{position:relative;overflow:visible;padding:0;background:#2a1810;width:84px;height:84px}
+.meAv.chAv .chPic{width:100%;height:100%}
+.meAv.chAv .chLv{position:absolute;right:-6px;bottom:-4px;min-width:30px;height:30px;border-radius:15px;background:var(--gold);color:#1a0f0a;font:800 16px/30px var(--display);padding:2px 6px 0;box-sizing:border-box;box-shadow:0 0 0 3px #17695e}
+.meRk{display:block;color:rgba(255,255,255,.85);font-weight:700;font-size:13px;margin:-2px 0 4px}
+#gdBox.gdLv .meCard.hasCh{flex-direction:column;text-align:center}
+#gdBox.gdLv .meAv.chAv{width:132px;height:132px}
+#gdBox.gdLv .meCard.hasCh .meTx{width:100%}
+.chMeet{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:12px;border-radius:14px;border:2px dashed rgba(242,182,50,.6);background:rgba(242,182,50,.1);color:var(--cream);font:800 15px var(--font)}

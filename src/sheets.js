@@ -30,7 +30,7 @@ function openHome() {
   if ($('openBtn')) $('openBtn').onclick = startShift;
   if ($('resumeBtn')) $('resumeBtn').onclick = closeSheet;
   jnBind(openHome); farmBindHome(openHome); jnDot(); navSet('home');
-  if (!S.welcomed) welcome();
+  if (!charCheck() && !S.welcomed) welcome();
 }
 function welcome() {
   S.welcomed = true; save();
