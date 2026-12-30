@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 // Barista City unified leads for the CRM: one table for everyone, stages with actions, batch sends. Same sign-in session as the crm function.
-// Actions: bc.leads, bc.lead, bc.lead_save, bc.stages_save, bc.cfg, bc.live, bc.act (batch actions and kanban moves), bc.sends.
+// Actions: bc.traffic (visits and conversion), bc.leads, bc.lead, bc.lead_save, bc.stages_save, bc.cfg, bc.live, bc.act (batch actions and kanban moves), bc.sends.
 // Sends that reach players (email, in-app, push, unlock) are held while the CRM live switch (bc_push_config crm_live) is off; test sends go only to crm_test.
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, authorization", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -77,7 +77,7 @@ async function sendMails(list: { to: string; subject: string; html: string; text
 // ---------------- Unified leads ----------------
 // A lead is one person, joined from: bc_emails (email), bc_players (opt-in stats, by pid), bc_tokens (download links),
 // bc_feature_grants / bc_push (devices by pid). Dijae's own data per lead (stage, batch, tags, fields, note) lives in bc_leads.
-const LEAD_ACTIONS = new Set(["bc.leads", "bc.lead", "bc.lead_save", "bc.stages_save", "bc.cfg", "bc.live", "bc.act", "bc.sends", "bc.updates", "bc.update_save", "bc.update_status", "bc.update_del"]);
+const LEAD_ACTIONS = new Set(["bc.leads", "bc.lead", "bc.lead_save", "bc.stages_save", "bc.cfg", "bc.live", "bc.act", "bc.sends", "bc.updates", "bc.update_save", "bc.update_status", "bc.update_del", "bc.traffic"]);
 const INBOX_BUILD = 98;                                    // first game build that shows CRM notifications and messages
 const SEND_TYPES = new Set(["email", "note", "msg", "push", "unlock"]);   // these reach players: held while live sending is off
 const EM_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -372,7 +372,18 @@ async function updateAction(b: any) {
   return j({ error: "unknown action" }, 400);
 }
 
+// ---------- traffic: anonymous visits from bc-track (bc_visits), one summary row per visitor from SQL function bc_traffic ----------
+async function trafficAction(b: any) {
+  const days = Math.min(800, Math.max(1, Math.round(Number(b.days) || 60)));
+  const env = ["beta", "dev", "test"].includes(b.env) ? b.env : "beta";
+  const since = typeof b.from === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.from) ? new Date(b.from + "T00:00:00+08:00") : new Date(Date.now() - days * 864e5);
+  const { data, error } = await db.rpc("bc_traffic", { p_since: since.toISOString(), p_env: env });
+  if (error) return j({ error: error.message }, 500);
+  const { data: fst } = await db.from("bc_visits").select("at").eq("env", env).order("at", { ascending: true }).limit(1);
+  return j({ visitors: data || [], since: since.toISOString(), env, counting_since: fst && fst[0] ? fst[0].at : null });
+}
 async function leadAction(b: any) {
+  if (b.action === "bc.traffic") return await trafficAction(b);
   const live = (await cfg("crm_live")) === true;
   if (b.action === "bc.leads") {
     const x = await buildLeads();
