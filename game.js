@@ -4068,7 +4068,7 @@ const NAV_ART = {
 function navGoals() { return { home: () => openHome(), journey: () => openJourney(), play: () => navPlay(), shop: () => openShop(), more: () => openMore(),
   farms: () => openPantry(), camps: () => { campTab = 'camps'; openCamps(); }, cup: () => { gpTab = 'cup'; openCup(); },
   recipes: () => openRecipes(), quests: () => openQuests(), settings: () => openSettings(), brag: () => openBrag(),
-  practice: () => openArtPractice(), controls: () => openArtCalibration(null), about: () => openAbout(), rate: () => openAbout('rate'),
+  practice: () => openArtPractice(), inbox: () => openInbox(), controls: () => openArtCalibration(null), about: () => openAbout(), rate: () => openAbout('rate'),
   install: () => { if (window.bcInstall) window.bcInstall(); },
   coins: () => navStat(openCoins), rating: () => navStat(openRating), fame: () => navStat(openFame) }; }
 // a top-bar number opens its guide; during a shift it opens over the bar like the menu does
@@ -4136,6 +4136,8 @@ function navPaint() {
   navBadge('journey', jnClaimable() ? '!' : '');
   const af = navAffordable(); navBadge('shop', af ? String(af) : '');
   navBadge('home', NAV.tab !== 'home' && navPlaces().some(p => navNew(p.k)) ? true : '');
+  const ur = typeof inboxUnread === 'function' ? inboxUnread() : 0; navBadge('more', ur ? String(ur) : '');
+  if (typeof inboxPop === 'function' && !G.running) setTimeout(inboxPop, 700);
   const hub = document.body.classList.contains('hubOn');
   const fs = $('fameStat'); if (fs) { const on = hub && typeof gpOn === 'function' && gpOn() && S.gpc; fs.hidden = !on; if (on) $('fame').textContent = S.gpc.fame || 0; }
   const cs = $('clockStat'); if (cs) cs.classList.toggle('nvAway', hub && !G.running);
@@ -4167,7 +4169,8 @@ const NAV_RI = {
   controls: '<svg viewBox="0 0 24 24"><path d="M5 20l4-11 6 6zM9 9l6-6 6 6-6 6"/></svg>',
   about: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
   rate: '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>',
-  install: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>'
+  install: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>',
+  inbox: '<svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg>'
 };
 function openMore() {
   const st = S.stats, need = xpNeed(S.lvl), fame = typeof gpOn === 'function' && gpOn() && S.gpc ? S.gpc.fame || 0 : null;
@@ -4177,7 +4180,7 @@ function openMore() {
       <div><b>${st.five}</b><span>five-star drinks</span></div><div><b>${st.bestShift}</b><span>best shift</span></div><div><b>${Math.round((st.bestArt || 0) * 100)}%</b><span>best latte art</span></div></div>
     <h3>Difficulty</h3>${modePicker()}
     <h3>Game</h3><div class="nvRows">${navRow('settings', NAV_RI.settings, 'Settings & tutorial', 'Sound, reminders, early access, progress')}${navRow('controls', NAV_RI.controls, 'Latte art controls', 'Tune how the pour feels')}${window.bcCanInstall && window.bcCanInstall() ? navRow('install', NAV_RI.install, 'Install the app', 'Full screen, plays offline') : ''}</div>
-    <h3>Barista City</h3><div class="nvRows">${navRow('rate', NAV_RI.rate, 'Rate it', 'Under a minute, keeps it free')}${navRow('about', NAV_RI.about, 'About', BC_VERSION)}</div>`, false);
+    <h3>Barista City</h3><div class="nvRows">${navRow('inbox', NAV_RI.inbox, 'Messages', inboxUnread() ? inboxUnread() + ' new from Dijae' : 'Notes from Dijae', inboxUnread() ? `<i class="nvTag">${inboxUnread()}</i>` : '')}${navRow('rate', NAV_RI.rate, 'Rate it', 'Under a minute, keeps it free')}${navRow('about', NAV_RI.about, 'About', BC_VERSION)}</div>`, false);
   bindModePicker(openMore); navSet('more');
 }
 
@@ -5614,4 +5617,56 @@ function pushOffer(after) {
 // Early access: hide what this device hasn't unlocked, open an invite link, check grants (features.js).
 document.querySelectorAll('[data-go="farms"]').forEach(b => { b.style.display = featOn('farms') ? '' : 'none'; });
 featStart();
+// ---------------- Inbox: pop-ups and messages the developer sends from his CRM (edge function bc-inbox) ----------------
+// A pop-up shows once, when no shift is running. A message stays under Me > Messages until read. Only devices that already
+// have a player id (stats, email or early access) can get anything; nothing is sent from here but "read" marks.
+const BC_INBOX = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc-inbox', BC_INBOXK = 'barista-city-inbox';
+var INBOX = { items: [], at: 0, popping: false };
+try { INBOX.items = JSON.parse(localStorage.getItem(BC_INBOXK) || '[]') || []; } catch (e) {}
+function inEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+function inboxSend(b) { return fetch(BC_INBOX, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()); }
+function inboxUnread() { if (typeof INBOX === 'undefined' || !INBOX) return 0; return INBOX.items.filter(i => i.kind === 'msg' && !i.read_at).length; }
+function inboxKeep() { try { localStorage.setItem(BC_INBOXK, JSON.stringify(INBOX.items.slice(0, 40))); } catch (e) {} }
+function inboxCheck(force) {
+  const pid = bcPid(false); if (!pid || !window.fetch) return;
+  if (!force && Date.now() - INBOX.at < 60e3) return;
+  INBOX.at = Date.now();
+  inboxSend({ action: 'inbox', pid }).then(j => {
+    if (!j || !Array.isArray(j.items)) return;
+    const local = {}; INBOX.items.forEach(i => { if (i.read_at) local[i.id] = i.read_at; });
+    INBOX.items = j.items.map(i => Object.assign(i, { read_at: i.read_at || local[i.id] || null }));
+    inboxKeep(); try { navPaint(); } catch (e) {}
+    inboxPop();
+  }).catch(() => {});
+}
+function inboxRead(ids) {
+  const now = new Date().toISOString(); INBOX.items.forEach(i => { if (ids.indexOf(i.id) >= 0 && !i.read_at) i.read_at = now; }); inboxKeep();
+  const pid = bcPid(false); if (pid && window.fetch) inboxSend({ action: 'inbox_read', pid, ids }).catch(() => {});
+  try { navPaint(); } catch (e) {}
+}
+// one pop-up at a time, never over a running shift
+function inboxPop() {
+  if (typeof INBOX === 'undefined' || !INBOX) return;
+  if (INBOX.popping || document.getElementById('inPop')) return;
+  if (typeof G !== 'undefined' && G.running && !G.ended) return;
+  const n = INBOX.items.filter(i => i.kind === 'note' && !i.read_at).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0];
+  if (!n) return;
+  INBOX.popping = true;
+  const el = document.createElement('div'); el.id = 'inPop'; el.className = 'inPop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  el.innerHTML = `<div class="inCard"><span class="inK">A NOTE FROM DIJAE</span><b>${inEsc(n.title || 'Barista City')}</b><p>${inEsc(n.body || '').replace(/\n/g, '<br>')}</p><button class="inOk">Got it</button></div>`;
+  document.body.appendChild(el);
+  try { SFX.play('ding'); } catch (e) {}
+  const done = () => { inboxRead([n.id]); el.remove(); INBOX.popping = false; setTimeout(inboxPop, 400); };
+  el.querySelector('.inOk').onclick = done;
+  el.addEventListener('click', e => { if (e.target === el) done(); });
+}
+function openInbox() {
+  if (typeof INBOX === 'undefined' || !INBOX) return;
+  const list = INBOX.items.filter(i => i.kind === 'msg' || i.read_at);
+  openSheet(`<h2 class="inH">Messages</h2>${list.length ? `<div class="inList">${list.map(i => `<button class="inRow${i.read_at ? '' : ' new'}" data-in="${i.id}"><span class="inDot"></span><span class="inTx"><b>${inEsc(i.title || 'Barista City')}</b><small>${inEsc(new Date(i.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</small><span class="inBody">${inEsc(i.body || '').replace(/\n/g, '<br>')}</span></span></button>`).join('')}</div>` : '<p class="inEmpty">No messages yet. Notes from Dijae about new features and events show here.</p>'}`, false);
+  try { navSet('more'); } catch (e) {}
+  document.querySelectorAll('[data-in]').forEach(b => { b.onclick = () => { b.classList.add('open'); if (b.classList.contains('new')) { b.classList.remove('new'); inboxRead([+b.dataset.in]); } }; });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) inboxCheck(); });
+setTimeout(() => inboxCheck(true), 2500);
 }

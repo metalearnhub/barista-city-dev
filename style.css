@@ -738,3 +738,14 @@ body.hubOn #top button.stat::after{content:'';width:0;height:0;border-left:4px s
 .stPost img,.stSum img{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:50% 20%;flex:none}.stPost p{margin:4px 0;font-style:italic}.stPost small{opacity:.75;font-size:12px}
 .stSt{color:#ffd76a;letter-spacing:1px}
 .stSum{display:flex;gap:10px;align-items:center;background:rgba(255,215,106,.12);border:1.5px solid rgba(255,215,106,.45);border-radius:14px;padding:8px 10px;margin:8px 0;text-align:left}.stSum>div{display:flex;flex-direction:column;gap:2px}.stSum small{opacity:.85}
+/* inbox: pop-up note and messages from the developer's CRM */
+.inPop{position:fixed;inset:0;z-index:9000;background:rgba(10,6,4,.62);display:flex;align-items:center;justify-content:center;padding:20px;animation:inFade .2s ease-out}
+.inCard{background:#2a1a10;color:#f4ead8;border:2px solid #f2b632;border-radius:22px;padding:22px 20px 18px;max-width:360px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:8px;animation:inUp .25s ease-out}
+.inK{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#f2b632}.inCard b{font-size:20px;line-height:1.25;color:#fff}.inCard p{margin:0;font-size:15px;line-height:1.5;color:#e9dcc6}
+.inOk{margin-top:8px;border:0;border-radius:14px;background:#2aa392;color:#fff;font-weight:800;font-size:17px;padding:13px;cursor:pointer}
+@keyframes inFade{from{opacity:0}to{opacity:1}}@keyframes inUp{from{transform:translateY(24px) scale(.97)}to{transform:none}}
+.inH{margin:0 0 10px}.inList{display:flex;flex-direction:column;gap:8px}.inEmpty{opacity:.8}
+.inRow{display:flex;gap:10px;align-items:flex-start;text-align:left;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:12px;color:inherit;font:inherit;cursor:pointer;width:100%}
+.inDot{width:9px;height:9px;border-radius:50%;margin-top:6px;flex-shrink:0;background:transparent}.inRow.new .inDot{background:#f2b632}
+.inTx{display:flex;flex-direction:column;gap:2px;min-width:0}.inTx small{opacity:.7}.inRow.new .inTx b{color:#fff}
+.inBody{display:none;margin-top:6px;line-height:1.5}.inRow.open .inBody{display:block}
