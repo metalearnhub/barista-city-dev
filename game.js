@@ -5379,7 +5379,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.8.0';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.8.1';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -5397,6 +5397,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.8.1', 'December 30, 2026', ['Recipe book tabs: the drinks are now grouped into Espresso, Milk drinks, Sweet and Iced & cold, with an All tab, so you can find a drink fast. The book remembers the tab you were on.']],
   ['Beta 1.8.0', 'December 30, 2026', ['Gameplay update: Your barista. Pick a female or male barista, give them a name or go by your level, and watch them appear with a glowing welcome. Your barista dresses up as you level up, from Trainee to Coffee legend, and shows on your level card, the Me page and your brag card. Change them any time in Me > Your barista.']],
   ['Beta 1.7.7', 'December 30, 2026', ['Small fix: rows of tabs now wrap onto a second line on a phone, so every tab stays on screen instead of running off the edge.']],
   ['Beta 1.7.6', 'December 30, 2026', ['Achievements in Brag & challenge: a new Achievements tab where every win is its own picture to save or share. Latte art, perfect espresso shots, silky milk and taste each have Bronze, Silver and Gold cards with your best pours, your own gear and what a guest said about your coffee. Farm partner cards show for players with the farm partners early access. Achievements you have not earned yet show how to get them.']],
