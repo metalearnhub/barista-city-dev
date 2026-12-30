@@ -797,11 +797,11 @@ body.gdOn #top{position:relative;z-index:58}
 .qPlay:active{transform:translateY(2px);box-shadow:0 1px 0 var(--teal2)}
 @keyframes qNudge{0%,60%,100%{transform:none}75%{transform:translateX(3px) scale(1.12)}}
 /* Journey stage page: Open the café glows and shines to invite a tap */
-.big.jnOpen{position:relative;overflow:hidden;background:linear-gradient(180deg,#36bfa9,var(--teal));animation:jnOpenGlow 1.4s ease-in-out infinite alternate}
+.big.jnOpen{position:relative;overflow:hidden;background:linear-gradient(180deg,#36bfa9,var(--teal));box-shadow:0 4px 0 var(--teal2),0 0 0 3px rgba(242,182,50,.85),0 0 16px 4px rgba(242,182,50,.55);animation:jnOpenGlow 1.4s ease-in-out infinite alternate}
 .jnOpenTx{position:relative;z-index:1;display:inline-block;animation:jnOpenBeat 1.4s ease-in-out infinite}
 .big.jnOpen::after{content:'';position:absolute;top:-20%;bottom:-20%;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-18deg);animation:jnOpenShine 2.6s ease-in-out infinite;pointer-events:none}
 .big.jnOpen:active{animation:none}
-@keyframes jnOpenGlow{from{box-shadow:0 4px 0 var(--teal2),0 0 0 0 rgba(242,182,50,0),0 0 6px 1px rgba(242,182,50,.35)}to{box-shadow:0 4px 0 var(--teal2),0 0 0 3px rgba(242,182,50,.55),0 0 20px 6px rgba(242,182,50,.7)}}
+@keyframes jnOpenGlow{from{box-shadow:0 4px 0 var(--teal2),0 0 0 2px rgba(242,182,50,.75),0 0 10px 2px rgba(242,182,50,.45)}to{box-shadow:0 4px 0 var(--teal2),0 0 0 4px rgba(242,182,50,.95),0 0 26px 9px rgba(242,182,50,.8)}}
 @keyframes jnOpenBeat{0%,70%,100%{transform:none}80%{transform:scale(1.07)}90%{transform:scale(.98)}}
 @keyframes jnOpenShine{0%,55%{left:-60%}100%{left:130%}}
-@media (prefers-reduced-motion:reduce){.qPlay svg,.big.jnOpen,.jnOpenTx,.big.jnOpen::after{animation:none!important}.big.jnOpen{box-shadow:0 4px 0 var(--teal2),0 0 0 3px rgba(242,182,50,.55)}.big.jnOpen::after{display:none}}
+@media (prefers-reduced-motion:reduce){.qPlay svg,.big.jnOpen,.jnOpenTx,.big.jnOpen::after{animation:none!important}.big.jnOpen{box-shadow:0 4px 0 var(--teal2),0 0 0 3px rgba(242,182,50,.85),0 0 16px 4px rgba(242,182,50,.55)}.big.jnOpen::after{display:none}}
