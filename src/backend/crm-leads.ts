@@ -89,7 +89,7 @@ const minIso = (...xs: any[]) => xs.filter(Boolean).sort()[0] || null;
 async function buildLeads() {
   const since90 = new Date(Date.now() - 90 * 864e5).toISOString();
   const [E, P, T, I, G, PU, FB, EV, L, S] = (await Promise.all([
-    db.from("bc_emails").select("id,created_at,email,source,version,unsubscribed_at,early_access,pid,dl_token,unsub_token").limit(10000),
+    db.from("bc_emails").select("id,created_at,email,source,version,unsubscribed_at,early_access,pid,dl_token,unsub_token,linked_at").limit(10000),
     db.from("bc_players").select("id,name,env,version,build,country,city,lang,device,lvl,coins,rep,mode,shifts,served,five,walkouts,best_shift,perfect_shots,play_sec,opens,first_seen,last_seen,token,snap").limit(10000),
     db.from("bc_tokens").select("id,token,created_at,country,city,lang,device,opened_at,downloaded_at").limit(10000),
     db.from("bc_feature_invites").select("token,feature,email,created_at,expires_at,sent_at,revoked_at").limit(10000),
@@ -148,7 +148,11 @@ async function buildLeads() {
     const first = minIso(er && er.created_at, tk && tk.created_at, ...players.map((p: any) => p.first_seen), ...grants.map((g: any) => g.granted_at), ...pushPids.map((p) => puByP[p].created_at));
     const seen = maxIso(...players.map((p: any) => p.last_seen), ...pushPids.map((p) => puByP[p].last_seen));
     const age = seen ? now - Date.parse(seen) : null;
-    const activity = age == null ? "none" : age <= 7 * 864e5 ? "active" : age <= 30 * 864e5 ? "cooling" : "dormant";
+    // stats on: played this week / month / quiet. Stats off: what we can still say from the email link and the download link
+    // (the game ties its device id to the email when it opens; a download link records the install), never more.
+    const opened_at = minIso(...erows.filter((r: any) => r.pid).map((r: any) => r.linked_at || r.created_at), ...grants.map((g: any) => g.granted_at), ...pushPids.map((p) => puByP[p].created_at));
+    const activity = players.length ? (age == null ? "none" : age <= 7 * 864e5 ? "active" : age <= 30 * 864e5 ? "cooling" : "dormant")
+      : pids.length ? "opened" : (tk && tk.downloaded_at) ? "downloaded" : "none";
     const feats = [...new Set(grants.filter((g: any) => !g.revoked_at).map((g: any) => g.feature))];
     const rated = fb.filter((f: any) => f.rating);
     const maxBuild = players.reduce((a: number, p: any) => Math.max(a, p.build || 0), 0);
@@ -156,7 +160,7 @@ async function buildLeads() {
     const sum = pl ? farmSum(pl.snap) : null;
     leads.push({
       key, email: er ? er.email : null, emails, unsub, email_at: er ? er.created_at : null, early_ask: !!(er && er.early_access && !unsub), source: er ? er.source : (tk ? "download page" : pl ? "game" : null),
-      pids, name: pl ? pl.name : null, env: pl ? pl.env : (pushPids[0] ? puByP[pushPids[0]].env : null), envs: [...new Set(players.map((p: any) => p.env).concat(pushPids.map((p) => puByP[p].env)).filter(Boolean))],
+      pids, stats: players.length > 0, opened_at, name: pl ? pl.name : null, env: pl ? pl.env : (pushPids[0] ? puByP[pushPids[0]].env : null), envs: [...new Set(players.map((p: any) => p.env).concat(pushPids.map((p) => puByP[p].env)).filter(Boolean))],
       version: pl ? pl.version : (er ? er.version : null), build: maxBuild || null,
       lvl: pl ? pl.lvl : null, served: pl ? pl.served : null, five: pl ? pl.five : null, rep: pl ? (pl.rep == null ? null : +pl.rep) : null, shifts: pl ? pl.shifts : null,
       play_sec: players.reduce((a: number, p: any) => a + (p.play_sec || 0), 0) || null, opens: players.reduce((a: number, p: any) => a + (p.opens || 0), 0) || null,
@@ -165,13 +169,13 @@ async function buildLeads() {
       played_at: pl ? pl.first_seen : null, last_seen: seen,
       country: (pl && pl.country) || (tk && tk.country) || null, city: (pl && pl.city) || (tk && tk.city) || null,
       device: pl ? devLabel(pl.device) : tk ? devLabel(tk.device) : null, lang: (pl && pl.lang) || (tk && tk.lang) || null,
-      dl_at: tk ? tk.created_at : null, dl_opened: !!(tk && tk.opened_at), downloaded: !!(tk && tk.downloaded_at) || players.length > 0, dl_done_at: tk ? tk.downloaded_at : null,
+      dl_at: tk ? tk.created_at : null, dl_opened: !!(tk && tk.opened_at), downloaded: !!(tk && tk.downloaded_at) || pids.length > 0, dl_done_at: tk ? tk.downloaded_at : null,
       push: pushPids.length > 0, feats, invites: invites.map((r: any) => ({ feature: r.feature, state: invState(r), at: r.created_at })),
       fb: fb.length, rating: rated.length ? Math.round(rated.reduce((a: number, f: any) => a + f.rating, 0) / rated.length * 10) / 10 : null,
       days: Object.entries(dmap).map(([d, v]) => [d, v[0], v[1]]).sort(),
       first_at: first, last_at: last, activity,
       reach: { email: !!(er && !unsub && er.email), push: pushPids.length > 0, inapp: players.some((p: any) => (p.build || 0) >= INBOX_BUILD) },
-      auto: (() => feats.length ? "early" : !players.length ? (tk && tk.downloaded_at ? "downloaded" : "new") : activity === "dormant" ? "inactive" : activity === "active" && (pl.shifts || 0) >= 10 ? "regular" : "playing")(),
+      auto: (() => feats.length ? "early" : !players.length ? ((tk && tk.downloaded_at) || pids.length ? "downloaded" : "new") : activity === "dormant" ? "inactive" : activity === "active" && (pl.shifts || 0) >= 10 ? "regular" : "playing")(),
     });
   }
   // attach Dijae's own data (stage, batch, tags, fields, note); move a saved row to the lead's current key when the person was joined up later
@@ -387,10 +391,15 @@ async function leadAction(b: any) {
   const live = (await cfg("crm_live")) === true;
   if (b.action === "bc.leads") {
     const x = await buildLeads();
-    const [feats, sends, room, test, views] = await Promise.all([
+    const d1 = new Date(Date.now() - 864e5).toISOString();
+    const [feats, sends, room, test, views, gv, gp] = await Promise.all([
       db.from("bc_features").select("id,name,released_to_all"), db.from("bc_sends").select("*").order("at", { ascending: false }).limit(60), mailRoom(), cfg("crm_test"), cfg("crm_views"),
+      db.from("bc_visits").select("vid").eq("env", "beta").eq("page", "game").gt("at", d1).limit(20000),
+      db.from("bc_players").select("id", { count: "exact", head: true }).eq("env", "beta").gt("last_seen", d1),
     ]);
-    return j({ leads: x.leads, stages: x.stages, live, test: test || {}, views: views || [], mail: room, features: feats.data || [], sends: sends.data || [], inbox_build: INBOX_BUILD,
+    // anonymous visit counter (no link to a person) next to how many of those players share stats
+    const pulse = { game_visitors_24h: new Set((gv.data || []).map((r: any) => r.vid)).size, stats_players_24h: gp.count || 0 };
+    return j({ leads: x.leads, pulse, stages: x.stages, live, test: test || {}, views: views || [], mail: room, features: feats.data || [], sends: sends.data || [], inbox_build: INBOX_BUILD,
       feedback: x.feedback.slice(0, 300).map((r: any) => ({ at: r.created_at, kind: r.kind, rating: r.rating, message: r.message, email: r.email, version: r.version, csat: r.csat, device: r.device ? devLabel(r.device) : "" })) });
   }
   if (b.action === "bc.lead") {

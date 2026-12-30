@@ -32,10 +32,18 @@ const bcMask = e => { const [u, d] = String(e || '').split('@'); return u && d ?
 function bcEmailFile() { try { const o = JSON.parse(localStorage.getItem(BC_EMAILK) || 'null'); return o && o.m ? o : null; } catch (e) { return null; } }
 function bcEmailKeep(masked, early) { try { if (window.bcTrack) window.bcTrack('email'); } catch (e) {} try { const o = bcEmailFile() || {}; localStorage.setItem(BC_EMAILK, JSON.stringify({ m: masked || o.m, early: !!(early || o.early) })); } catch (e) {} }
 function bcDlToken() { try { return localStorage.getItem('barista-city-dltoken') || null; } catch (e) { return null; } }
+// Ties this device's game (pid) to the email left on the download page or in the game, so the CRM can show the same person.
+// The download page writes the masked email into this browser too, so "email on file" alone doesn't mean the server knows
+// which game it belongs to: until the server confirms the link (BC_ELINKK = this pid), ask once per open.
+const BC_ELINKK = 'barista-city-emaillink';
+function bcEmailLinked(pid) { try { return !!pid && localStorage.getItem(BC_ELINKK) === pid; } catch (e) { return false; } }
 function bcEmailCheck() {                                   // once per open, only while we don't know yet
-  if (bcEmailFile() || !window.fetch) return;
-  const tok = bcDlToken(), pid = bcPid(!!tok); if (!pid) return;
-  bcSend({ action: 'email_status', pid, token: tok }).then(j => { if (j && j.has) { bcEmailKeep(j.masked, j.early); if (j.early) { try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} } } }).catch(() => {});
+  if (!window.fetch) return;
+  const file = bcEmailFile(), tok = bcDlToken(), pid = bcPid(!!(tok || file)); if (!pid) return;
+  if (file && bcEmailLinked(pid)) return;
+  bcSend({ action: 'email_status', pid, token: tok, on_file: !!file }).then(j => {
+    if (j && j.has) { try { localStorage.setItem(BC_ELINKK, pid); } catch (e) {} bcEmailKeep(j.masked, j.early); if (j.early) { try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} } }
+  }).catch(() => {});
 }
 function featOn(id) { return BC_FEAT_OPEN ? !!BC_FEATS[id] : BC_FEAT_ALL || !!BC_FEAT[id]; }
 function featSet(list) {
@@ -182,8 +190,8 @@ function featSettingsBind() {
     if (!$('ftEmailOk').checked) { tx.textContent = 'Tick the box so we know you want the invites.'; return; }
     tx.textContent = 'Sending…';
     try {
-      if (!$('ftEmail')) { const j = await bcSend({ action: 'early', pid: bcPid(true), token: bcDlToken() }); if (!j || !j.has) { try { localStorage.removeItem(BC_EMAILK); } catch (e) {} tx.textContent = "We couldn't find your email. Open Settings again to type it."; return; } bcEmailKeep(j.masked, true); }
-      else { const j = await bcSend({ action: 'email', email: em, agree: true, early: true, pid: bcPid(true), token: bcDlToken(), source: 'early-access', consent_text: 'Yes, email me invites to try new Barista City features before everyone else.' }); bcEmailKeep((j && j.masked) || bcMask(em.toLowerCase()), true); }
+      if (!$('ftEmail')) { const j = await bcSend({ action: 'early', pid: bcPid(true), token: bcDlToken() }); if (!j || !j.has) { try { localStorage.removeItem(BC_EMAILK); } catch (e) {} tx.textContent = "We couldn't find your email. Open Settings again to type it."; return; } try { localStorage.setItem(BC_ELINKK, bcPid(true)); } catch (e) {} bcEmailKeep(j.masked, true); }
+      else { const j = await bcSend({ action: 'email', email: em, agree: true, early: true, pid: bcPid(true), token: bcDlToken(), source: 'early-access', consent_text: 'Yes, email me invites to try new Barista City features before everyone else.' }); try { localStorage.setItem(BC_ELINKK, bcPid(true)); } catch (e) {} bcEmailKeep((j && j.masked) || bcMask(em.toLowerCase()), true); }
       try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} const nz = document.getElementById('ftNudge'); if (nz) nz.remove(); tx.textContent = "You're on the early access list. The invite comes by email; open its link on this phone."; }
     catch (e) { tx.textContent = e.message; }
   };

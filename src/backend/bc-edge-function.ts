@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
       if (b.agree !== true) return json(req, { error: "Tick the box to get update emails." }, 400);
       const row: any = { email, source: clip(b.source, 30), version: clip(b.version, 30), consent_text: clip(b.consent_text, 300), ip, unsubscribed_at: null };
       if (b.early === true) row.early_access = true;                       // also wants invites to try new features first
-      const epid = clip(b.pid, 40); if (epid && /^[a-z0-9-]{16,40}$/.test(epid)) row.pid = epid;
+      const epid = clip(b.pid, 40); if (epid && /^[a-z0-9-]{16,40}$/.test(epid)) { row.pid = epid; row.linked_at = new Date().toISOString(); }
       const etok = clip(b.token, 64); if (etok && /^[A-Za-z0-9_-]{10,64}$/.test(etok)) row.dl_token = etok;   // download page: ties the email to that download link
       const { error } = await db.from("bc_emails").upsert(row, { onConflict: "email" });
       if (error) throw error;
@@ -130,7 +130,17 @@ Deno.serve(async (req) => {
       const tok = clip(b.token, 64) || "";
       if (!r && /^[A-Za-z0-9_-]{10,64}$/.test(tok)) {                  // email left on the download page: find it by that download link, then tie it to this device
         const { data: t2 } = await db.from("bc_emails").select("id,email,early_access").eq("dl_token", tok).is("unsubscribed_at", null).limit(1);
-        r = t2 && t2[0]; if (r) await db.from("bc_emails").update({ pid }).eq("id", r.id).is("pid", null);
+        r = t2 && t2[0]; if (r) await db.from("bc_emails").update({ pid, linked_at: new Date().toISOString() }).eq("id", r.id).is("pid", null);
+      }
+      if (!r && b.on_file === true) {                                // the download page left an email in this browser but the game lost the link token:
+        // match by the device that opened that download link (same hash the link check uses), only when exactly one unlinked email fits
+        const dh = await devKey(dev, tz, lang, ip);
+        const { data: tk } = await db.from("bc_tokens").select("token").eq("opened_device_hash", dh).limit(5);
+        const toks = (tk || []).map((x: any) => x.token);
+        if (toks.length) {
+          const { data: m } = await db.from("bc_emails").select("id,email,early_access").in("dl_token", toks).is("pid", null).is("unsubscribed_at", null).limit(2);
+          if (m && m.length === 1) { r = m[0]; await db.from("bc_emails").update({ pid, linked_at: new Date().toISOString() }).eq("id", r.id).is("pid", null); }
+        }
       }
       if (!r) return json(req, { has: false });
       if (b.action === "early" && !r.early_access) await db.from("bc_emails").update({ early_access: true }).eq("id", r.id);

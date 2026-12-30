@@ -114,7 +114,7 @@ function openAbout(tab) {
       const em = $('bcEmail').value.trim(), tx = $('bcEmailTxt');
       if (!$('bcEmailOk').checked) { tx.textContent = 'Tick the box so we know you want the emails.'; return; }
       $('bcSendEmail').disabled = true; tx.textContent = 'Saving…';
-      try { const j = await bcSend({ action: 'email', email: em, agree: true, pid: bcPid(true), token: bcDlToken(), source: 'game', consent_text: 'Yes, email me about new Barista City versions.' }); bcEmailKeep((j && j.masked) || bcMask(em.toLowerCase()), false); tx.textContent = "You're on the list. We'll email you when a new version is out."; }
+      try { const j = await bcSend({ action: 'email', email: em, agree: true, pid: bcPid(true), token: bcDlToken(), source: 'game', consent_text: 'Yes, email me about new Barista City versions.' }); try { localStorage.setItem(BC_ELINKK, bcPid(true)); } catch (e) {} bcEmailKeep((j && j.masked) || bcMask(em.toLowerCase()), false); tx.textContent = "You're on the list. We'll email you when a new version is out."; }
       catch (e) { tx.textContent = e.message; $('bcSendEmail').disabled = false; }
     };
   }
