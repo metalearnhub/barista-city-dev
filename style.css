@@ -751,4 +751,33 @@ body.hubOn #top button.stat::after{content:'';width:0;height:0;border-left:4px s
 .inDot{width:9px;height:9px;border-radius:50%;margin-top:6px;flex-shrink:0;background:transparent}.inRow.new .inDot{background:#f2b632}
 .inTx{display:flex;flex-direction:column;gap:2px;min-width:0}.inTx small{opacity:.7}.inRow.new .inTx b{color:#fff}
 .inBody{display:none;margin-top:6px;line-height:1.5}.inRow.open .inBody{display:block}
+<<<<<<< HEAD
 >>>>>>> 367ee0d (In-app inbox (build 98): pop-up notes and messages from the CRM, Messages under Me with an unread badge; never over a running shift)
+=======
+/* update notes (what is new / better / fixed) and guided tours */
+.inList+.inList{margin-top:10px}
+.upRk{font-size:10.5px;font-weight:800;letter-spacing:1.2px;color:#f2b632}
+.upCard{max-height:calc(100vh - 60px);max-height:calc(100dvh - 60px)}.upScroll{overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px}
+.upIntro{margin:2px 0 6px!important}
+.upSec{margin:10px 0 4px}.upSec ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.upSec li{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.05);border-radius:12px;padding:10px 10px 10px 12px;font-size:15px;line-height:1.45;color:#e9dcc6}
+.upSec li span{flex:1;min-width:0}
+.upTag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;border-radius:999px;padding:3px 10px}
+.upTag.n{background:#2aa392;color:#fff}.upTag.u{background:#f2b632;color:#3a2116}.upTag.f{background:#5b8def;color:#fff}
+.upShow{flex-shrink:0;min-height:44px;min-width:92px;border:0;border-radius:12px;background:#f2b632;color:#3a2116;font:800 15px var(--display,system-ui);padding:8px 12px;cursor:pointer}
+.upShow:disabled{opacity:.45}
+.upFull{display:flex;flex-direction:column;gap:4px}.upFull>b{font-size:22px;line-height:1.25;color:#fff}
+.tour{position:fixed;inset:0;z-index:9500;touch-action:none}
+.tour.dim{background:rgba(10,6,4,.7)}
+.tourHole{position:fixed;border-radius:16px;box-shadow:0 0 0 200vmax rgba(10,6,4,.7);outline:3px solid #f2b632;outline-offset:0;transition:left .28s,top .28s,width .28s,height .28s;pointer-events:none;animation:tourPulse 1.6s ease-in-out infinite}
+.tour.moving .tourHole,.tour.moving .tourTip{opacity:.0;transition:opacity .12s}
+@keyframes tourPulse{0%,100%{outline-color:#f2b632}50%{outline-color:#fff3c4}}
+.tourTip{position:fixed;left:50%;transform:translateX(-50%);width:min(420px,calc(100% - 24px));background:#2a1a10;color:#f4ead8;border:2px solid #f2b632;border-radius:20px;padding:14px 16px 16px;box-shadow:0 16px 44px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:6px;transition:top .28s,opacity .2s}
+.tourHd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tourK{font-size:11px;font-weight:800;letter-spacing:1.3px;color:#f2b632}
+.tourX{width:44px;height:44px;margin:-8px -8px -8px 0;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:#fff;font-size:26px;line-height:1;cursor:pointer}
+.tourT{font-size:19px;color:#fff;line-height:1.25}.tourD{margin:0;font-size:15.5px;line-height:1.5;color:#e9dcc6}
+.tourBtns{display:flex;gap:10px;margin-top:8px}
+.tourBtns button{flex:1;min-height:52px;border:0;border-radius:14px;font:800 17px var(--display,system-ui);cursor:pointer}
+.tourBack{background:rgba(255,255,255,.1);color:#fff}.tourNext{background:#2aa392;color:#fff;box-shadow:0 4px 0 #1d7a6d}
+>>>>>>> 92dcfbf (Update notes and guided tours (build 99): What's new notes from the CRM in Messages and as a one-time pop-up, Show me tours that highlight the real buttons with Back/Next/Close, invite features only for invitees; bc-inbox updates action, crm-leads note actions)
