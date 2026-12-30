@@ -4063,6 +4063,7 @@ function starExpose() { Object.assign(window.__bc || (window.__bc = {}), { STARS
 // Players who already play get the same setup once (Not now keeps it away; Me > Your barista opens it any time).
 // Save: S.char = { g: 'f'|'m', at: 'YYYY-MM-DD', seen: look index last shown, items: {} }   (items: room for the marketplace later)
 //       S.charAsk = 1 once an existing player said Not now.  The name stays in S.settings.name (brag card, camps, cup already read it).
+// Same face and age at every level (his ask Dec 30: "not the age looks"): only outfit, gear, glow and sparkles grow.
 // One look per barista level (RANKS in data.js): 0 Trainee, 1 Junior, 2 Barista, 3 Senior, 4 Head, 5 Master, 6 Coffee legend.
 // Real art: Dijae's Gemini pictures go in img/char/f1.jpg ... f7.jpg and m1.jpg ... m7.jpg (number = look index + 1).
 // List each file in CH_PICS when it is added; until then the game draws its own stand-in with the same colors and gear.
@@ -4071,11 +4072,11 @@ const CH_VOICE_FILE = '';                         // e.g. 'audio/welcome.mp3' if
 const CH_LOOKS = [
   { bg: ['#f8eddb', '#dcc09a'], shirt: '#f7f3ec', apron: '#c9a77c', strap: '#8a6a48', acc: '#c98a4b', hold: 'paper', note: 'White tee, canvas apron and a paper name tag' },
   { bg: ['#e2f5ea', '#9fd4b9'], shirt: '#f7f3ec', apron: '#2f6b4a', strap: '#22503a', acc: '#2aa392', hold: 'pitcher', note: 'Green apron with a pocket, a pen and a bean pin' },
-  { bg: ['#ffe4c8', '#ee9f5c'], shirt: '#2b2522', apron: '#7a4a2a', strap: '#4a2a16', acc: '#e0753a', hold: 'heart', towel: 1, note: 'Leather apron, bar towel and a heart pour' },
-  { bg: ['#d3f0eb', '#56b2a5'], shirt: '#a9c1d8', apron: '#2d4868', strap: '#1f3550', acc: '#c87a3c', hold: 'porta', rivets: 1, note: 'Chambray shirt, denim apron with copper rivets' },
-  { bg: ['#d2ddf4', '#3e5fa8'], shirt: '#fbfbfb', vest: '#5a3a26', acc: '#d9a21b', hold: 'tulip', badge: 1, note: 'White shirt, brown vest and a gold name badge' },
-  { bg: ['#ecd6ef', '#7a4a8a'], jacket: '#34303a', trim: '#e8b84a', acc: '#e8b84a', hold: 'rosetta', glow: 0.45, note: 'Charcoal chef jacket with gold trim' },
-  { bg: ['#fff3c8', '#e0a52a'], jacket: '#f3e6cc', trim: '#d39a22', acc: '#f2b632', hold: 'gold', glow: 0.8, medal: 1, sparks: 1, note: 'Cream and gold coat, a medal and a golden pitcher' }
+  { bg: ['#ffe4c8', '#ee9f5c'], shirt: '#2b2522', apron: '#7a4a2a', strap: '#4a2a16', acc: '#e0753a', hold: 'heart', towel: 1, glow: 0.18, note: 'Leather apron, bar towel and a heart pour' },
+  { bg: ['#d3f0eb', '#56b2a5'], shirt: '#a9c1d8', apron: '#2d4868', strap: '#1f3550', acc: '#c87a3c', hold: 'porta', rivets: 1, glow: 0.28, sparks: 2, note: 'Chambray shirt, denim apron with copper rivets' },
+  { bg: ['#d2ddf4', '#3e5fa8'], shirt: '#fbfbfb', vest: '#5a3a26', acc: '#d9a21b', hold: 'tulip', badge: 1, glow: 0.38, sparks: 3, note: 'White shirt, brown vest and a gold name badge' },
+  { bg: ['#ecd6ef', '#7a4a8a'], jacket: '#34303a', trim: '#e8b84a', acc: '#e8b84a', hold: 'rosetta', glow: 0.6, sparks: 4, note: 'Charcoal chef jacket with gold trim' },
+  { bg: ['#fff3c8', '#e0a52a'], jacket: '#f3e6cc', trim: '#d39a22', acc: '#f2b632', hold: 'gold', glow: 0.9, medal: 1, sparks: 6, note: 'Cream and gold coat, a medal and a golden pitcher' }
 ];
 const CH_G = { f: { word: 'Female', skin: '#f3cba5', skin2: '#e0a983', hair: '#3a2218', hair2: '#6e4632' }, m: { word: 'Male', skin: '#d69b70', skin2: '#ba7d55', hair: '#1c1310', hair2: '#43312a' } };
 const chTier = lv => { let t = 0; RANKS.forEach(([l], i) => { if (lv >= l) t = i; }); return Math.min(t, CH_LOOKS.length - 1); };
@@ -4171,7 +4172,7 @@ function chSVG(g, t, o) {
     p.push(`<path d="M78 46c12-8 30-8 42 0" fill="none" stroke="${hr2}" stroke-width="3" stroke-linecap="round" opacity=".9"/>`);
     p.push(`<path d="M64 84v12M136 84v12" stroke="${hr}" stroke-width="4" stroke-linecap="round"/>`);
   }
-  if (L.sparks) for (const [sx, sy, r] of [[28, 48, 7], [168, 40, 9], [176, 120, 6], [22, 128, 5], [150, 18, 4]]) p.push(`<path d="M${sx} ${sy - r}l${r * 0.28} ${r * 0.72} ${r * 0.72} ${r * 0.28}-${r * 0.72} ${r * 0.28}-${r * 0.28} ${r * 0.72}-${r * 0.28}-${r * 0.72}-${r * 0.72}-${r * 0.28} ${r * 0.72}-${r * 0.28}z" fill="#fffbe0"/>`);
+  if (L.sparks) for (const [sx, sy, r] of [[168, 40, 9], [28, 48, 7], [176, 120, 6], [22, 128, 5], [150, 18, 4], [44, 22, 5]].slice(0, L.sparks)) p.push(`<path d="M${sx} ${sy - r}l${r * 0.28} ${r * 0.72} ${r * 0.72} ${r * 0.28}-${r * 0.72} ${r * 0.28}-${r * 0.28} ${r * 0.72}-${r * 0.28}-${r * 0.72}-${r * 0.72}-${r * 0.28} ${r * 0.72}-${r * 0.28}z" fill="#fffbe0"/>`);
   p.push('</g>');
   const head = o.std ? `<svg xmlns="http://www.w3.org/2000/svg" width="${o.std}" height="${o.std}" viewBox="0 0 200 200">` : `<svg class="chSvg" viewBox="0 0 200 200" aria-hidden="true">`;
   return head + p.join('') + '</svg>';
