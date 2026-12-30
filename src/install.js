@@ -85,22 +85,32 @@ function insQuiet() {   // the home sheet is showing and nothing sits on top of 
   const vis = id => { const e = $(id); return e && !e.hidden && e.style.display !== 'none'; };
   return !$('sheet').hidden && !!($('openBtn') || $('resumeBtn')) && !vis('chOv') && !vis('mvDev') && !vis('inPop') && !vis('tour') && !vis('jnFx');
 }
+// Waits for a quiet moment on the café home: on a fresh open it lets the update notes and messages pop up first (about 3 s after load).
+const INS_T0 = Date.now();
 function insMaybe() {
-  if (insMaybe.done || !insOfferDue()) return;
-  setTimeout(() => {
-    if (insMaybe.done || !insOfferDue() || !insQuiet()) return;
-    insMaybe.done = true;
-    try { const o = JSON.parse(localStorage.getItem(INS_K) || '{}'); localStorage.setItem(INS_K, JSON.stringify({ t: Date.now(), n: (o.n || 0) + 1 })); } catch (e) {}
-    const inapp = insWhere() !== 'safari';
-    const el = jnFx(`<span class="jnIc huge insBig">${insIc('add')}</span>
-      <h2>Add Barista City to your Home Screen</h2>
-      <p>${inapp ? 'Open the game in Safari, then add it to your Home Screen. It takes a few taps and no App Store.' : 'It takes three taps in Safari, with no App Store.'}</p>
-      <p class="note">It opens full screen like an app, works offline, and can send you update notifications.</p>
-      <button class="big" id="insYes">Show me how</button><button class="big warm" id="insNo">Not now</button>`);
-    el.querySelector('.jnRay').remove();
-    $('insYes').onclick = () => { try { SFX.play('pop'); } catch (e) {} jnFxClose(); openInstall(openHome); };
-    $('insNo').onclick = () => { try { SFX.play('pop'); } catch (e) {} jnFxClose(); toast('You can find the steps in Settings any time.'); };
-  }, 1200);
+  if (insMaybe.done || insMaybe.wait || !insOfferDue()) return;
+  let tries = 0;
+  const tick = () => {
+    insMaybe.wait = null;
+    if (insMaybe.done || !insOfferDue()) return;
+    if (!$('openBtn') && !$('resumeBtn')) return;                               // left the café home: the next visit tries again
+    if (Date.now() - INS_T0 < 7000 || !insQuiet()) { if (++tries < 40) insMaybe.wait = setTimeout(tick, 1500); return; }
+    insShow();
+  };
+  insMaybe.wait = setTimeout(tick, Date.now() - INS_T0 < 7000 ? 7000 - (Date.now() - INS_T0) : 1200);
+}
+function insShow() {
+  insMaybe.done = true;
+  try { const o = JSON.parse(localStorage.getItem(INS_K) || '{}'); localStorage.setItem(INS_K, JSON.stringify({ t: Date.now(), n: (o.n || 0) + 1 })); } catch (e) {}
+  const inapp = insWhere() !== 'safari';
+  const el = jnFx(`<span class="jnIc huge insBig">${insIc('add')}</span>
+    <h2>Add Barista City to your Home Screen</h2>
+    <p>${inapp ? 'Open the game in Safari, then add it to your Home Screen. It takes a few taps and no App Store.' : 'It takes three taps in Safari, with no App Store.'}</p>
+    <p class="note">It opens full screen like an app, works offline, and can send you update notifications.</p>
+    <button class="big" id="insYes">Show me how</button><button class="big warm" id="insNo">Not now</button>`);
+  el.querySelector('.jnRay').remove();
+  $('insYes').onclick = () => { try { SFX.play('pop'); } catch (e) {} jnFxClose(); openInstall(openHome); };
+  $('insNo').onclick = () => { try { SFX.play('pop'); } catch (e) {} jnFxClose(); toast('You can find the steps in Settings any time.'); };
 }
 
 // First open of the installed app with an empty café: offer to bring the café over from Safari.
