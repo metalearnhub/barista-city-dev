@@ -485,7 +485,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function tick(dt) {
-  if (G.paused || G.artOpen) { if (++frameN % 3 === 0) { liveScene(); liveGuests(); } return; }
+  if (G.paused || G.artOpen || G.gdOpen) { if (++frameN % 3 === 0) { liveScene(); liveGuests(); } return; }
   if (frameN % 150 === 0) saveShift();
   if (G.running) {
     G.t += dt;

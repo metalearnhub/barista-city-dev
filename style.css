@@ -775,3 +775,16 @@ body.hubOn #top button.stat::after{content:'';width:0;height:0;border-left:4px s
 .tourBtns{display:flex;gap:10px;margin-top:8px}
 .tourBtns button{flex:1;min-height:52px;border:0;border-radius:14px;font:800 17px var(--display,system-ui);cursor:pointer}
 .tourBack{background:rgba(255,255,255,.1);color:#fff}.tourNext{background:#2aa392;color:#fff;box-shadow:0 4px 0 #1d7a6d}
+
+/* top-bar guides: a pop-up under the header over any screen; the page underneath stays as it is */
+#gdPop{position:fixed;left:0;right:0;bottom:0;top:calc(56px + env(safe-area-inset-top,0px));z-index:57;background:rgba(10,5,3,.62);display:flex;align-items:flex-start;justify-content:center;padding:8px 10px 0;box-sizing:border-box;animation:gdFade .15s}
+#gdPop[hidden]{display:none}
+#gdBox{position:relative;width:min(600px,100%);max-height:calc(100% - 16px - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--panel);border-radius:20px;border:1px solid rgba(242,182,50,.22);padding:14px 14px 16px;box-sizing:border-box;box-shadow:0 18px 40px rgba(0,0,0,.55);animation:gdDrop .2s ease-out}
+#gdClose{position:absolute;top:8px;right:8px;z-index:2}
+#gdBody h3{font:800 20px/1.1 var(--display);margin:18px 0 8px;color:var(--crema)}
+#gdBody p{margin:6px 0}
+#gdBody .big{touch-action:manipulation}
+body.gdOn #top{position:relative;z-index:58}
+#top .stat.gdSel{border-color:var(--gold)!important;background:rgba(242,182,50,.24)}
+@keyframes gdDrop{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
+@keyframes gdFade{from{opacity:0}}

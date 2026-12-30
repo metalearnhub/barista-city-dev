@@ -23,9 +23,35 @@ function navGoals() { return { home: () => openHome(), journey: () => openJourne
   recipes: () => openRecipes(), quests: () => openQuests(), settings: () => openSettings(), brag: () => openBrag(),
   practice: () => openArtPractice(), inbox: () => openInbox(), controls: () => openArtCalibration(null), about: () => openAbout(), rate: () => openAbout('rate'),
   install: () => { if (window.bcInstall) window.bcInstall(); },
-  coins: () => navStat(openCoins), rating: () => navStat(openRating), fame: () => navStat(openFame) }; }
-// a top-bar number opens its guide; during a shift it opens over the bar like the menu does
-function navStat(f) { if (G.running && !G.ended) NAV.hub = true; f(); }
+  coins: () => navStat('coins'), rating: () => navStat('rating'), fame: () => navStat('fame') }; }
+// A top-bar number opens its guide as a pop-up over whatever is on screen; the page underneath never changes.
+// Tapping the same number again, the X or the dark area closes it. During a shift the clock and the guests wait while it is open.
+var GD = { k: null };
+const GD_PILL = { coins: 'coinStat', rating: 'repStat', fame: 'fameStat' };
+function navStat(k) {
+  if (GD.k === k) { gdClose(); return; }
+  const html = k === 'coins' ? gdCoins() : k === 'rating' ? gdRating() : gdFame();
+  if (!html) { gdClose(); return; }
+  let p = $('gdPop');
+  if (!p) {
+    p = document.createElement('div'); p.id = 'gdPop'; p.hidden = true; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
+    p.innerHTML = '<div id="gdBox"><button id="gdClose" class="icon-btn" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="gdBody"></div></div>';
+    document.body.appendChild(p);
+    p.addEventListener('click', e => { if (e.target === p || (e.target.closest && e.target.closest('#gdClose'))) gdClose(); });
+  }
+  $('gdBody').innerHTML = html; p.hidden = false; $('gdBox').scrollTop = 0;
+  GD.k = k; document.body.classList.add('gdOn');
+  for (const [kk, id] of Object.entries(GD_PILL)) { const b = $(id); if (b) { b.classList.toggle('gdSel', kk === k); b.setAttribute('aria-expanded', kk === k ? 'true' : 'false'); } }
+  if (G.running && !G.ended) G.gdOpen = true;
+}
+function gdClose() {
+  const p = $('gdPop'); if (p) p.hidden = true;
+  GD.k = null; G.gdOpen = false; document.body.classList.remove('gdOn');
+  for (const id of Object.values(GD_PILL)) { const b = $(id); if (b) { b.classList.remove('gdSel'); b.setAttribute('aria-expanded', 'false'); } }
+}
+function openCoins() { navStat('coins'); }
+function openRating() { navStat('rating'); }
+function openFame() { navStat('fame'); }
 function navGo(k) {
   const f = navGoals()[k]; if (!f) return;
   if (k === 'farms' || k === 'camps' || k === 'cup') { S.navSeen = S.navSeen || {}; if (!S.navSeen[k]) { S.navSeen[k] = 1; save(); } }
@@ -33,7 +59,7 @@ function navGo(k) {
   f();
 }
 function navIsTab() { return !!NAV.tabTap; }
-document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-go]'); if (!b || b.disabled) return; e.preventDefault(); NAV.tabTap = !!b.closest('#nav'); navGo(b.dataset.go); NAV.tabTap = false; });
+document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('[data-go]'); if (!b || b.disabled) return; e.preventDefault(); if (b.closest('#gdPop')) { gdClose(); if (G.running && !G.ended) NAV.hub = true; } NAV.tabTap = !!b.closest('#nav'); navGo(b.dataset.go); NAV.tabTap = false; });
 // ---- every button sounds, and every tap lands ----
 // A button whose own code plays no sound gets a light click. A tap that the browser drops (a finger lifted on the
 // same button, with no click following) is turned into a click, so buttons on pop-ups never feel dead.
@@ -145,12 +171,12 @@ const GD_TRO = '<svg viewBox="0 0 24 24"><path d="M7 4h10v3a5 5 0 01-10 0z" fill
 function navNextGear() {
   let best = null; for (const g of GEAR) { if (g.group === 'Farm stall') continue; const nx = g.tiers[tier(g.id) + 1]; if (nx && (!best || nx.cost < best.cost)) best = { g, cost: nx.cost, name: nx.name }; } return best;
 }
-function openCoins() {
+function gdCoins() {
   fillQuests();
   const st = S.stats, af = navAffordable(), nx = navNextGear(), qc = (S.quests || []).reduce((a, q) => a + (q.prog < q.need ? q.coins : 0), 0);
   const jn = S.jn ? jnCur().m.map(jnMis).filter(m => !S.jn.claimed[m.id]).reduce((a, m) => a + (m.c || 0), 0) : 0, jReady = typeof jnClaimable === 'function' && jnClaimable();
   const jar = tier('tipjar') > 0;
-  openSheet(`<div class="gdHero c-amber"><span class="gdIc">${GD_BEAN}</span><span><span class="gdBig">${S.coins}</span><small>coins to spend · ${st.served} drinks served over ${st.shifts} shifts</small></span></div>
+  return `<div class="gdHero c-amber"><span class="gdIc">${GD_BEAN}</span><span><span class="gdBig">${S.coins}</span><small>coins to spend · ${st.served} drinks served over ${st.shifts} shifts</small></span></div>
     ${nx ? `<p class="note" style="margin-top:12px!important">${af ? `You can buy <b style="color:var(--gold)">${af} upgrade${af > 1 ? 's' : ''}</b> right now.` : `Next upgrade: <b>${nx.g.name}</b> (${nx.name}) for ${nx.cost}. You need <b style="color:var(--gold)">${nx.cost - S.coins} more</b>.`}</p>
       ${!af ? `<div class="gdBar"><i style="width:${Math.min(100, S.coins / nx.cost * 100)}%"></i></div>` : ''}` : '<p class="note">Every upgrade is maxed. Coins now go to the farm stall and the cups.</p>'}
     <h3>How to earn more</h3><div class="gdWays">
@@ -162,12 +188,12 @@ function openCoins() {
       ${gdWay('6', 'Daily quests', 'Finish a quest and a new one takes its place.', qc ? '+' + qc : '')}
       ${gdWay('7', 'Journey missions and chests', jReady ? 'You have a reward ready to claim.' : 'Claim each mission, then open the stage chest.', jn ? '+' + jn : '', jReady)}
     </div>
-    <div class="gdAct"><button class="big warm" data-go="shop">Upgrades</button><button class="big" data-go="${jReady ? 'journey' : 'quests'}">${jReady ? 'Claim reward' : 'Daily quests'}</button></div>`, false);
+    <div class="gdAct"><button class="big warm" data-go="shop">Upgrades</button><button class="big" data-go="${jReady ? 'journey' : 'quests'}">${jReady ? 'Claim reward' : 'Daily quests'}</button></div>`;
 }
-function openRating() {
+function gdRating() {
   const st = S.stats, r = S.rep, after = s => Math.min(5, r * 0.9 + s * 0.1).toFixed(2), goal = 4.5, toGoal = r >= goal ? 0 : Math.ceil(Math.log((5 - goal) / (5 - r)) / Math.log(0.9));
   const pct = st.served ? Math.round(st.five / st.served * 100) : 0;
-  openSheet(`<div class="gdHero c-gold"><span class="gdIc">${GD_STAR}</span><span><span class="gdBig">${r.toFixed(1)}</span><small>café rating out of 5 · ${pct}% of your drinks were five-star</small></span></div>
+  return `<div class="gdHero c-gold"><span class="gdIc">${GD_STAR}</span><span><span class="gdBig">${r.toFixed(1)}</span><small>café rating out of 5 · ${pct}% of your drinks were five-star</small></span></div>
     <p class="note" style="margin-top:12px!important">Your rating follows your recent drinks. Each drink pulls it a little toward that drink's stars.</p>
     <div class="gdWays">
       ${gdWay('5★', 'Next drink at five stars', 'Your rating goes to ' + after(5) + '.', '+' + (after(5) - r).toFixed(2), true)}
@@ -181,12 +207,12 @@ function openRating() {
       ${gdWay('4', 'Pour the art they asked for', 'A clean heart, tulip or rosetta lifts the stars.')}
     </div>
     <div class="res" style="margin-top:12px"><div><b>${st.five}</b><span>five-star drinks</span></div><div><b>${st.bestStreak || 0}</b><span>best five-star streak</span></div><div><b>${st.walkouts}</b><span>walkouts</span></div></div>
-    <div class="gdAct"><button class="big warm" data-go="recipes">Recipe book</button><button class="big" data-go="practice">Practice latte art</button></div>`, false);
+    <div class="gdAct"><button class="big warm" data-go="recipes">Recipe book</button><button class="big" data-go="practice">Practice latte art</button></div>`;
 }
-function openFame() {
-  if (!(typeof gpOn === 'function' && gpOn() && S.gpc)) { openHome(); return; }
+function gdFame() {
+  if (!(typeof gpOn === 'function' && gpOn() && S.gpc)) return '';
   const c = S.gpc, next = GP_LV.find(l => !c.won[l.id]), won = GP_LV.filter(l => c.won[l.id]);
-  openSheet(`<div class="gdHero c-violet"><span class="gdIc">${GD_TRO}</span><span><span class="gdBig">${c.fame || 0}</span><small>fame · ${won.length} of ${GP_LV.length} cups won · ${c.roundsWon || 0} rounds won</small></span></div>
+  return `<div class="gdHero c-violet"><span class="gdIc">${GD_TRO}</span><span><span class="gdBig">${c.fame || 0}</span><small>fame · ${won.length} of ${GP_LV.length} cups won · ${c.roundsWon || 0} rounds won</small></span></div>
     <p class="note" style="margin-top:12px!important">Fame comes from the Golden Pitcher Cup. It shows how well known your café is, and the Journey asks for it.</p>
     <h3>Each cup's fame</h3><div class="gdWays">${GP_LV.map(l => gdWay(c.won[l.id] ? '✓' : l.lv, l.n, c.won[l.id] ? 'Won' : `Opens at level ${l.lv} · ${l.fee} coins to enter · win ${l.win} coins`, '+' + l.fame, !!c.won[l.id])).join('')}</div>
     <h3>How to earn more</h3><div class="gdWays">
@@ -194,5 +220,5 @@ function openFame() {
       ${gdWay('2', 'Win cup rounds', 'Set art, free pour and the mirror pair. The judges score each one.')}
       ${gdWay('3', 'Hang plaques', 'Plaques on your wall add tips to every latte art drink.')}
     </div>
-    <div class="gdAct"><button class="big warm" data-go="camps">Barista camps</button><button class="big" data-go="cup">${next ? 'Open the cup' : 'Your trophies'}</button></div>`, false);
+    <div class="gdAct"><button class="big warm" data-go="camps">Barista camps</button><button class="big" data-go="cup">${next ? 'Open the cup' : 'Your trophies'}</button></div>`;
 }
