@@ -4035,7 +4035,7 @@ function starCupLook(k) { const st = STAR[k]; return st ? { body: '#fbf4ea', rim
 // ---------- screens ----------
 function starCard(st) {
   const sg = S.stars.signed[st.k], dt = sg ? new Date(S.stars.signedAt[st.k] || Date.now()).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
-  return `<div class="stCard ${sg ? '' : 'stLock'}" style="--sc:${st.col}"><img src="${CAMP_IMG}${st.k}.jpg" alt="${st.n}"><div class="stCardT"><span class="k">${st.kind.toUpperCase()}</span><b>${st.n}</b>
+  return `<div class="sgCard ${sg ? '' : 'stLock'}" style="--sc:${st.col}"><img src="${CAMP_IMG}${st.k}.jpg" alt="${st.n}"><div class="sgCardT"><span class="k">${st.kind.toUpperCase()}</span><b>${st.n}</b>
     <small><b>Likes:</b> ${st.like}</small><small>${st.about}</small>
     ${sg ? `<div class="stSign">${st.n.split(' ').slice(-2).join(' ')}</div><small>Signed ${dt} · ${S.stars.five[st.k] || 0} of 3 five-star visits${(S.stars.five[st.k] || 0) >= 3 ? ' · signed cup earned' : ''}</small>` : `<small>${S.stars.visits[st.k] ? `Visited ${S.stars.visits[st.k]}× · serve 4 stars or better to get the signature` : 'Not visited yet'}</small>`}</div></div>`;
 }
@@ -4667,38 +4667,49 @@ function openGearLook(id, show) {
   const buy = $('gaBuy'); if (buy) buy.onclick = () => { if (S.coins < T.cost || tier(id) !== k - 1) return; S.coins -= T.cost; S.gear[id] = k; save(); SFX.play('coin'); toast(`Installed: ${L[k][0]}`, 'good'); updateTop(); resetWorld(); renderScene(); openGearLook(id, k); };
 }
 let resetArmed = false;
+// Settings: grouped cards (Sound, Gameplay, Notifications, Privacy, Progress, Danger zone), big rows, every control works on the spot.
 function openSettings() {
   const st = S.settings;
-  const SI = { mode: '<path d="M4 20h16M6 16l4-9 4 6 3-4 3 7"/>', sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/>', learn: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>', stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>', save: '<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>', smart: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20h6"/>' };
-  const hd = (k, t) => `<h3 class="stH"><span class="stI"><svg viewBox="0 0 24 24" aria-hidden="true">${SI[k]}</svg></span>${t}</h3>`;
-  const sw = (id, on, label) => `<label class="stRow"><span>${label}</span><input type="checkbox" class="stSw" id="${id}" ${on ? 'checked' : ''}></label>`;
-  const vol = (id, label, v) => `<label class="stVol"><span>${label}</span><input type="range" id="${id}" min="0" max="1" step="0.05" value="${v}"><em>${Math.round(v * 100)}</em></label>`;
-  openSheet(`<h2>Settings</h2>
-    <section class="stCard">${hd('mode', 'Difficulty')}${modePicker()}</section>
-    ${machNew() && tier('machine') === 3 ? `<section class="stCard">${hd('smart', 'Smart group screens')}${sw('smartOn', S.settings.smartScreen !== false, 'Show each shot\'s weight and time, and the cup on the tray')}<p class="note">On your Brevora Tre. Easy and Barista always show them. On Pro you can turn them off to keep it a pure skill test.</p></section>` : ''}
-    <section class="stCard">${hd('sound', 'Sound')}${vol('vMusic', 'Music', st.music)}${vol('vAmb', 'Café sounds', st.amb)}${vol('vSfx', 'Machines and buttons', st.sfx)}</section>
-    <section class="stCard">${hd('learn', 'Learn')}<button class="big warm" id="tutBtn">Replay the tutorial</button></section>
-    <section class="stCard">${hd('bell', 'Reminders')}${sw('remindOn', S.settings.remind === true, 'Remind me after a day away')}
-      <p class="note">${pushOk() ? 'One friendly notification about your next mission or reward when you haven\u2019t played for a day. Never at night, at most one per time away.' : pushIos() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on.' : 'This browser can\u2019t show game reminders.'}</p></section>
-    <section class="stCard">${hd('stats', 'Game stats')}${sw('shareStats', S.settings.shareStats === true, 'Share gameplay stats with the developer')}
-      <p class="note">Sends your level, coins, drinks, scores, latte art, shift results, farm partners, beans, calibration and certificates, device and approximate location so the game can be tuned. Turning it off also deletes what was sent. <a href="#" id="shareWhat">What's sent</a></p></section>
+  const SI = { mode: '<path d="M4 20h16M6 16l4-9 4 6 3-4 3 7"/>', sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/>', learn: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>', stats: '<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>', save: '<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>', smart: '<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 20h6"/>', ctrl: '<path d="M5 20l4-11 6 6zM9 9l6-6 6 6-6 6"/>', warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>', game: '<rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10.5v4M6 12.5h4M15.5 11.5h.01M17.5 13.5h.01"/>' };
+  const ic = k => `<span class="stI"><svg viewBox="0 0 24 24" aria-hidden="true">${SI[k]}</svg></span>`;
+  const hd = (k, t, x) => `<h3 class="stH">${ic(k)}<span>${t}</span>${x || ''}</h3>`;
+  const sw = (id, on, label, sub) => `<label class="stRow"><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" class="stSw" id="${id}" ${on ? 'checked' : ''}></label>`;
+  const vol = (id, label, v) => `<label class="stVol"><span class="stVolT"><b>${label}</b><em>${Math.round(v * 100)}</em></span><input type="range" id="${id}" min="0" max="1" step="0.05" value="${v}" style="--p:${Math.round(v * 100)}%" aria-label="${label} volume"></label>`;
+  const link = (id, go, k, t, sub) => `<button class="stLink"${id ? ` id="${id}"` : ''}${go ? ` data-go="${go}"` : ''}>${ic(k)}<span><b>${t}</b><small>${sub}</small></span><svg class="nvChev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
+  const tre = machNew() && tier('machine') === 3;
+  openSheet(`<h2>Settings</h2><p class="note stLead">Changes save on the spot.</p>
+    <section class="stCard${st.muted ? ' stMuted' : ''}" id="stSound">${hd('sound', 'Sound')}
+      ${sw('soundOn', !st.muted, 'Game sound', 'Same as the speaker button at the top')}
+      <div class="stVols">${vol('vMusic', 'Music', st.music)}${vol('vAmb', 'Café sounds', st.amb)}${vol('vSfx', 'Machines and buttons', st.sfx)}</div></section>
+    <section class="stCard">${hd('game', 'Gameplay')}
+      <div class="stSub">Difficulty</div>${modePicker()}
+      ${tre ? sw('smartOn', st.smartScreen !== false, 'Smart group screens', 'Each shot\u2019s weight and time on your Brevora Tre. Easy and Barista always show them.') : ''}
+      <div class="stLinks">${link('tutBtn', '', 'learn', 'Replay the tutorial', 'Walk through a shift again, step by step')}${link('', 'controls', 'ctrl', 'Latte art controls', 'Tune how the pour feels')}</div></section>
+    <section class="stCard">${hd('bell', 'Notifications')}${sw('remindOn', st.remind === true, 'Remind me after a day away')}
+      <p class="note">${pushOk() ? 'One friendly note about your next mission or reward when you haven\u2019t played for a day. Never at night.' : pushIos() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on.' : 'This browser can\u2019t show game reminders.'}</p></section>
+    <section class="stCard">${hd('stats', 'Privacy')}${sw('shareStats', st.shareStats === true, 'Share gameplay stats', 'Helps the developer tune the game')}
+      <p class="note">Your level, scores, latte art, shift results, device and rough location. Turning it off deletes what was sent. <a href="#" id="shareWhat">See what's sent</a></p></section>
     ${featSettingsHtml() ? `<section class="stCard stFeat">${featSettingsHtml()}</section>` : ''}
-    <section class="stCard">${hd('save', 'Progress')}<p class="note">Move your progress to another copy of Barista City, like Dev and Beta, or another phone.</p>
-      <div class="pair"><button class="big warm" id="expBtn">Export progress</button><button class="big warm" id="impBtn">Import progress</button></div>
-      <div id="saveBox"></div>
-      <button class="big red" id="resetBtn" style="margin-top:12px">Reset all progress</button></section>`, false);
-  navSet('more', false);
+    <section class="stCard">${hd('save', 'Your progress')}<p class="note stTop">Move your café to another phone or browser. Export makes a code, import reads it.</p>
+      <div class="pair stPair"><button class="big warm" id="expBtn">Export</button><button class="big warm" id="impBtn">Import</button></div>
+      <div id="saveBox"></div></section>
+    <section class="stCard stDanger">${hd('warn', 'Danger zone')}<p class="note stTop">Erases your level, coins, upgrades, barista and journey on this device. This can\u2019t be undone.</p>
+      <button class="big red" id="resetBtn">Reset all progress</button></section>
+    <p class="stFoot">Barista City ${typeof BC_VERSION !== 'undefined' ? BC_VERSION : ''} · <a href="#" data-go="about">About</a></p>`, false);
+  navSet('more', false); resetArmed = false;
+  $('soundOn').onchange = e => { st.muted = !e.target.checked; SFX.mute(st.muted); save(); updateTop(); $('stSound').classList.toggle('stMuted', st.muted); if (!st.muted) { try { SFX.play('ui'); } catch (x) {} } };
   $('remindOn').onchange = async e => { if (e.target.checked) { const ok = await pushOn(); e.target.checked = ok; if (ok) toast('Reminders are on.', 'good'); } else { await pushOff(); toast('Reminders are off.'); } };
   $('shareStats').onchange = e => { bcSetShare(e.target.checked); toast(e.target.checked ? 'Thanks! Your stats will help tune the game.' : 'Stats sharing is off. What was sent is being deleted.'); };
   $('shareWhat').onclick = e => { e.preventDefault(); bcStatsNotice(openSettings); };
   $('expBtn').onclick = saveExportUI; $('impBtn').onclick = saveImportUI; featSettingsBind();
-  if ($('smartOn')) $('smartOn').onchange = e => { S.settings.smartScreen = e.target.checked; save(); if ($('dyn')) liveScene(); toast(e.target.checked ? 'Smart screens on.' : mode() === 'pro' ? 'Smart screens off. Trust your eyes.' : 'Smart screens off for Pro. Easy and Barista still show them.'); };
+  if ($('smartOn')) $('smartOn').onchange = e => { st.smartScreen = e.target.checked; save(); if ($('dyn')) liveScene(); toast(e.target.checked ? 'Smart screens on.' : mode() === 'pro' ? 'Smart screens off. Trust your eyes.' : 'Smart screens off for Pro. Easy and Barista still show them.'); };
   bindModePicker(openSettings);
-  const vol2 = (id, k) => $(id).oninput = e => { st[k] = +e.target.value; SFX.setVol(k, st[k]); save(); const em = e.target.parentNode.querySelector('em'); if (em) em.textContent = Math.round(st[k] * 100); };
+  const vol2 = (id, k) => $(id).oninput = e => { st[k] = +e.target.value; SFX.setVol(k, st[k]); save(); const pc = Math.round(st[k] * 100); e.target.style.setProperty('--p', pc + '%'); const em = e.target.parentNode.querySelector('em'); if (em) em.textContent = pc; };
   vol2('vMusic', 'music'); vol2('vAmb', 'amb'); vol2('vSfx', 'sfx');
   $('tutBtn').onclick = () => { if (G.running && !G.practice && !G.tutorial) { toast('Finish the shift first'); return; } closeSheet(); SFX.init(); startAudio(); startTutorial(); };
   $('resetBtn').onclick = () => {
-    if (!resetArmed) { resetArmed = true; $('resetBtn').textContent = 'Tap again to erase everything'; setTimeout(() => resetArmed = false, 3000); return; }
+    const b = $('resetBtn');
+    if (!resetArmed) { resetArmed = true; b.textContent = 'Tap again to erase everything'; b.classList.add('armed'); setTimeout(() => { resetArmed = false; if (b.isConnected) { b.textContent = 'Reset all progress'; b.classList.remove('armed'); } }, 3000); return; }
     S = fresh(); jnInit(); farmInit(); campInit(); gpInit(); starInit(); save(); resetArmed = false; G.running = false; G.tutorial = false; G.guests = []; resetWorld(); renderAll(); openHome();
   };
 }
@@ -4723,7 +4734,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { SFX
 window.addEventListener('pagehide', () => { if (G.running) { pauseGame(true); } saveShift(); });
 $('menuBtn').onclick = () => { NAV.hub = true; try { SFX.play('tap'); } catch (e) {} openHome(); };
 $('sheetClose').onclick = () => { if (!navBack()) closeSheet(); };
-$('soundBtn').onclick = () => { S.settings.muted = !S.settings.muted; SFX.mute(S.settings.muted); save(); updateTop(); };
+$('soundBtn').onclick = () => { S.settings.muted = !S.settings.muted; SFX.mute(S.settings.muted); save(); updateTop(); const so = $('soundOn'); if (so) { so.checked = !S.settings.muted; $('stSound').classList.toggle('stMuted', S.settings.muted); } };
 $('goBtn').onclick = startShift;
 
 fillQuests();
@@ -5391,7 +5402,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.9.0';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.9.1';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -5409,6 +5420,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.9.1', 'December 30, 2026', ['Settings, rebuilt: each section is its own card again (Sound, Gameplay, Notifications, Privacy, Your progress, Danger zone), with bigger switches and sliders, a Game sound switch, and Replay the tutorial and Latte art controls in one place. Fixed a layout bug that squeezed every Settings section into a single row.']],
   ['Beta 1.9.0', 'December 30, 2026', ['Gameplay update: everything is now open to every player, no invite needed. Farm partners and bean calibration, the faster espresso machines, the six barista camps with 16 new latte arts, and the Golden Pitcher Cup are on for everyone.', 'New: star guests. Once your café is famous, star guests walk in with their own portrait, rate your café in the café feed, sign your autograph book at 4 stars or more, and give you a signed cup after three 5-star visits. Find them on the café screen under Star guests, in the Golden Pitcher Cup and in your shift summary.', 'The camps still open when you are ready for them: reach Barista or Pro, then either a two-group machine with 14 upgrades, or 300 perfect shots, 60 latte arts served and a 3,000-point shift.', 'Players who already had an invite keep all their progress. Old invite links now just open the game.']],
   ['Beta 1.8.1', 'December 30, 2026', ['Recipe book tabs: the drinks are now grouped into Espresso, Milk drinks, Sweet and Iced & cold, with an All tab, so you can find a drink fast. The book remembers the tab you were on.']],
   ['Beta 1.8.0', 'December 30, 2026', ['Gameplay update: Your barista. Pick a female or male barista, give them a name or go by your level, and watch them appear with a glowing welcome. Your barista dresses up as you level up, from Trainee to Coffee legend, and shows on your level card, the Me page and your brag card. Change them any time in Me > Your barista.']],

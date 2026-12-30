@@ -93,7 +93,7 @@ function starCupLook(k) { const st = STAR[k]; return st ? { body: '#fbf4ea', rim
 // ---------- screens ----------
 function starCard(st) {
   const sg = S.stars.signed[st.k], dt = sg ? new Date(S.stars.signedAt[st.k] || Date.now()).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
-  return `<div class="stCard ${sg ? '' : 'stLock'}" style="--sc:${st.col}"><img src="${CAMP_IMG}${st.k}.jpg" alt="${st.n}"><div class="stCardT"><span class="k">${st.kind.toUpperCase()}</span><b>${st.n}</b>
+  return `<div class="sgCard ${sg ? '' : 'stLock'}" style="--sc:${st.col}"><img src="${CAMP_IMG}${st.k}.jpg" alt="${st.n}"><div class="sgCardT"><span class="k">${st.kind.toUpperCase()}</span><b>${st.n}</b>
     <small><b>Likes:</b> ${st.like}</small><small>${st.about}</small>
     ${sg ? `<div class="stSign">${st.n.split(' ').slice(-2).join(' ')}</div><small>Signed ${dt} · ${S.stars.five[st.k] || 0} of 3 five-star visits${(S.stars.five[st.k] || 0) >= 3 ? ' · signed cup earned' : ''}</small>` : `<small>${S.stars.visits[st.k] ? `Visited ${S.stars.visits[st.k]}× · serve 4 stars or better to get the signature` : 'Not visited yet'}</small>`}</div></div>`;
 }
