@@ -2407,7 +2407,7 @@ function openStage(n) {
     <h3>Missions</h3><div class="jnList">${ms.map(mm => isCur || cl ? jnRow(mm, { noAct: !isCur }) : `<div class="jnRow locked"><span class="jnCk"></span><span class="jnTx"><b>${mm.t}</b><small><span class="pill">+${mm.c}</span> <span class="pill xpP">${mm.x} XP</span></small></span></div>`).join('')}
       ${isCur ? jnGateRow(s) : `<div class="jnRow locked gate"><span class="jnCk"></span><span class="jnTx"><b>Reach level ${s.lv}${s.rep ? ` with a ${s.rep} café rating` : ''}</b><small>opens the chest</small></span></div>`}</div>
     <div class="jnRow chest"><span class="jnIc">${JN_ICON.chest()}</span><span class="jnTx"><b>Stage chest: ${s.chest} coins</b><small>and the "${s.name}" badge</small></span></div>
-    <div class="pair" style="margin-top:12px"><button class="big warm" id="jnBackMap">Back to the map</button>${isCur ? `<button class="big" id="jnHome2">${navRunning() ? 'Back to the bar' : 'Open the café'}</button>` : ''}</div>`, false);
+    <div class="pair" style="margin-top:12px"><button class="big warm" id="jnBackMap">Back to the map</button>${isCur ? `<button class="big jnOpen" id="jnHome2"><span class="jnOpenTx">${navRunning() ? 'Back to the bar' : 'Open the café'}</span></button>` : ''}</div>`, false);
   jnBind(() => openStage(n));
   $('jnBackMap').onclick = () => { SFX.play('swoosh'); openJourney(n); };
   if ($('jnHome2')) $('jnHome2').onclick = () => navPlay();
@@ -4315,7 +4315,9 @@ function welcome() {
     <button class="big" id="wOk">Start the tutorial</button>`, false);
   $('wOk').onclick = startShift;
 }
-function questCard(q) { return `<div class="card"><b>${q.text}</b><span class="pill">+${q.coins}</span><div class="sub"><div class="goalbar"><i style="width:${Math.min(100, q.prog / q.need * 100)}%;background:var(--teal)"></i></div>${Math.min(q.prog, q.need)} / ${q.need} · ${q.xp} XP</div></div>`; }
+// Each quest still open gets a small Play button: one tap opens the café (or goes back to the bar mid-shift) to work on it.
+function questCard(q) { const open = q.prog < q.need;
+  return `<div class="card qCard"><b>${q.text}</b><span class="pill">+${q.coins}</span><div class="sub"><div class="goalbar"><i style="width:${Math.min(100, q.prog / q.need * 100)}%;background:var(--teal)"></i></div>${Math.min(q.prog, q.need)} / ${q.need} · ${q.xp} XP</div>${open ? `<button class="qPlay" data-go="play" aria-label="Play to finish: ${q.text}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Play</button>` : ''}</div>`; }
 function openQuests() {
   fillQuests();
   const st = S.stats, fav = Object.entries(st.drinks).sort((a, b) => b[1] - a[1])[0];
