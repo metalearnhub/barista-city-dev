@@ -4613,6 +4613,7 @@ function openInstall(back) {
 function insOfferDue() {
   if (!insNeeded() || typeof S === 'undefined' || !S.welcomed || !S.char) return false;
   if (navRunning() || G.tutorial) return false;
+  if (typeof bcBreakFree === 'function' && !bcBreakFree()) return false;     // one offer card per break (telemetry.js)
   let t = 0; try { t = +JSON.parse(localStorage.getItem(INS_K) || '{}').t || 0; } catch (e) {}
   return insForce() ? true : Date.now() - t > INS_SNOOZE;
 }
@@ -4636,6 +4637,7 @@ function insMaybe() {
 }
 function insShow() {
   insMaybe.done = true;
+  try { bcBreakTake(); } catch (e) {}
   try { const o = JSON.parse(localStorage.getItem(INS_K) || '{}'); localStorage.setItem(INS_K, JSON.stringify({ t: Date.now(), n: (o.n || 0) + 1 })); } catch (e) {}
   const inapp = insWhere() !== 'safari';
   const el = jnFx(`<span class="jnIc huge insBig">${insIc('add')}</span>
@@ -4843,8 +4845,8 @@ function openSettings() {
     <section class="stCard">${hd('bell', 'Notifications')}${sw('remindOn', st.remind === true, 'Remind me after a day away')}
       <p class="note">${pushOk() ? 'One friendly note about your next mission or reward when you haven\u2019t played for a day. Never at night.' : insNeeded() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on. <a href="#" id="insHow">Show me how</a>' : 'This browser can\u2019t show game reminders.'}</p></section>
     ${insSettingsHtml(hd)}
-    <section class="stCard">${hd('stats', 'Privacy')}${sw('shareStats', st.shareStats === true, 'Share gameplay stats', 'Helps the developer tune the game')}
-      <p class="note">Your level, scores, latte art, shift results, device and rough location. Turning it off deletes what was sent. <a href="#" id="shareWhat">See what's sent</a></p></section>
+    <section class="stCard">${hd('stats', 'Privacy')}${sw('shareStats', st.shareStats === true, 'Share gameplay stats', st.shareStats === true && st.statsAuto ? 'On since you gave your email at download' : 'Helps the developer tune the game')}
+      <p class="note">Your level, scores, latte art, shift results, device and rough location, shown next to your email if you gave one. Turning it off deletes what was sent. <a href="#" id="shareWhat">See what's sent</a></p></section>
     ${featSettingsHtml() ? `<section class="stCard stFeat">${featSettingsHtml()}</section>` : ''}
     <section class="stCard">${hd('save', 'Your progress')}<p class="note stTop">Move your café to another phone or browser. Export makes a code, import reads it.</p>
       <div class="pair stPair"><button class="big warm" id="expBtn">Export</button><button class="big warm" id="impBtn">Import</button></div>
@@ -5579,6 +5581,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.10.1', 'December 30, 2026', ['Privacy: giving your email on the download page now also shares your game stats, so the developer can see how you play and tune the game. The page says so next to the email box, and the game tells you once that stats are on, with a Turn off button. Turn them off anytime in Settings, which deletes what was sent.', 'If you gave your email before this update, the game asks you once, between shifts, whether to share your stats. Nothing changes unless you tap Share my stats.']],
   ['Beta 1.10.0', 'December 30, 2026', ['Install on iPhone and iPad: the game now shows iPhone and iPad players how to add it to the Home Screen from Safari, with no App Store. Find it in Settings and on the caf\u00e9 home; it also offers once in a while when you aren\u2019t in a shift. Installed, it opens full screen, works offline and can send update notifications (iOS 16.4 or later).', 'In Messenger, Facebook or Instagram, the steps show you how to open the game in Safari first, and Copy the game link brings your caf\u00e9 with it.', 'Copy my caf\u00e9 carries your progress from Safari into the Home Screen app, which offers to bring it over the first time it opens.']],
   ['Beta 1.9.2', 'December 30, 2026', ['Fixed: on the Your barista screen, Create my barista stayed dim and could not be tapped for some new players, mostly those who opened a friend\u2019s challenge link. It now works with or without a name, in every browser, including the Messenger and Facebook app browsers.']],
   ['Beta 1.9.1', 'December 30, 2026', ['Settings, rebuilt: each section is its own card again (Sound, Gameplay, Notifications, Privacy, Your progress, Danger zone), with bigger switches and sliders, a Game sound switch, and Replay the tutorial and Latte art controls in one place. Fixed a layout bug that squeezed every Settings section into a single row.']],
@@ -5631,7 +5634,7 @@ function openAbout(tab) {
       <li>Tap the <b>Share</b> button, then <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>, then open <b>Barista City</b> from your Home Screen. On iOS 16.4 or later it can also send you update notifications.</li></ol>
     <p class="note">Share it with a friend: <a href="${BC_GET}" target="_blank" rel="noopener">${BC_GET.replace(/^https?:\/\//, '')}</a></p>
     <h3>Changelog</h3>${BC_CHANGES.map(([v, d, l]) => `<div class="bcLog"><b>${v}</b> <span class="note">${d}</span><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}
-    <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; turning it off deletes them. If you turn on reminders, a push address for your device, your time zone and a short note of your next mission are kept so the game can send one reminder after a day away; turning reminders off deletes them. If you accept an early access invite, the invite's email, a random ID for this device, the device type and the time are kept so the new feature turns on for that device; ask to remove them any time. The game also checks for update notes and messages from the developer; if this device has a random player ID (from stats, reminders, early access or your email), that ID is sent so messages meant for you can show, and read marks are kept. Visits to the game and its download page are counted anonymously (a random visitor ID kept in this browser, the page, where the visit came from, device type and country guessed from the time zone; no IP address or email), unless your browser asks sites not to track; these records are deleted after 12 months. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
+    <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; if you gave your email, they are shown next to it. Giving your email on the download page also turns stats on. Turning it off in Settings deletes them. If you turn on reminders, a push address for your device, your time zone and a short note of your next mission are kept so the game can send one reminder after a day away; turning reminders off deletes them. If you accept an early access invite, the invite's email, a random ID for this device, the device type and the time are kept so the new feature turns on for that device; ask to remove them any time. The game also checks for update notes and messages from the developer; if this device has a random player ID (from stats, reminders, early access or your email), that ID is sent so messages meant for you can show, and read marks are kept. Visits to the game and its download page are counted anonymously (a random visitor ID kept in this browser, the page, where the visit came from, device type and country guessed from the time zone; no IP address or email), unless your browser asks sites not to track; these records are deleted after 12 months. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
     <p class="note bcVer">Version ${BC_VER_FULL()}</p>`;
   if (t === 'rate') body = `
     <p>How is Barista City so far? It takes under a minute.</p>
@@ -6422,7 +6425,7 @@ function bcStatsShift(R, grade, avg, secs) {
 function bcStatsNotice(after) {
   openSheet(`<h2>Help improve Barista City</h2>
     <p>Can the game send your play stats to the developer? He uses them to see how players do and to tune the game.</p>
-    <p class="note">It sends your level, coins, drinks served, star ratings, shift results, latte art scores, farm partners, beans, calibration scores, recipes and certificates, game settings, the name on your Brag card if you set one, your device type, language, and your approximate city and country from your connection. No email, contacts or photos. You can turn this off anytime in Settings, and that also deletes what was sent.</p>
+    <p class="note">It sends your level, coins, drinks served, star ratings, shift results, latte art scores, farm partners, beans, calibration scores, recipes and certificates, game settings, the name on your Brag card if you set one, your device type, language, and your approximate city and country from your connection. It never sends your email, contacts or photos, but if you gave your email for updates, the developer sees your stats next to it. Giving your email on the download page turns stats on. You can turn this off anytime in Settings, and that also deletes what was sent.</p>
     <div class="pair"><button class="big" id="shareYes">Share my stats</button><button class="big warm" id="shareNo">No thanks</button></div>`, false);
   const done = v => { bcSetShare(v); closeSheet(); if (after) after(); };
   $('shareYes').onclick = () => done(true); $('shareNo').onclick = () => done(false);
@@ -6434,12 +6437,67 @@ function bcSetShare(v) {
 }
 // on open: send a summary if they agreed; ask once (after the tutorial, outside a shift, with no other sheet open) if they haven't been asked
 setTimeout(() => { if (S.settings.shareStats === true) bcQueue({ kind: 'open', snap: bcSnap() }); }, 3000);
+
+// ---- Stats with email (Dec 30). Giving an email on the download page now also shares game stats (the page says so next to the box).
+// The page leaves a flag on this device and adds st=1 to the game link (for a link opened on another device). Applied once: after that the Settings switch decides.
+const BC_STATSOKK = 'barista-city-statsok';
+(function bcStatsFromGet() {
+  let ok = false; try { ok = new URLSearchParams(location.search).get('st') === '1' || localStorage.getItem(BC_STATSOKK) === '1'; } catch (e) {}
+  if (!ok) return;
+  try { localStorage.removeItem(BC_STATSOKK); } catch (e) {}
+  if (S.settings.statsAuto) return;
+  S.settings.statsAuto = Date.now(); S.settings.statsAutoNote = true; S.settings.statsEmailAsked = true;
+  S.settings.shareStats = true; S.settings.shareSeen = true; save();      // the open summary above sends the first snapshot
+})();
+// One offer card per break between shifts. Other offer cards can call bcBreakTake() too, so two never stack in one break.
+function bcBreakFree() { return window.bcOfferBreak !== ((S.stats && S.stats.shifts) || 0); }
+function bcBreakTake() { const n = (S.stats && S.stats.shifts) || 0; if (window.bcOfferBreak === n) return false; window.bcOfferBreak = n; return true; }
+// Between shifts: tutorial done, no shift running, on the bar or a tab's main screen, and no other pop-up, tour or overlay up.
+function bcFreeNow() {
+  if (!S.tutDone || (G.running && !G.ended) || G.artOpen || TOUR || (typeof INBOX !== 'undefined' && INBOX && INBOX.popping)) return false;
+  if (!$('sheet').hidden && !($('sheet').classList.contains('hub') && NAV.root)) return false;
+  if (document.querySelector('.pauseBox:not([hidden]), #pause:not([hidden])')) return false;
+  return !['inPop', 'jnFx', 'chOv', 'mvDev', 'tour', 'gdPop'].some(id => { const el = $(id); return el && !el.hidden && el.style.display !== 'none'; });
+}
+// a pop-up card over the screen they are on (same look as update notes; id inPop so notes and messages wait their turn)
+function bcStatsPop(k, title, body, note, yes, no, onYes, onNo) {
+  if (typeof INBOX !== 'undefined' && INBOX) INBOX.popping = true;
+  const el = document.createElement('div'); el.id = 'inPop'; el.className = 'inPop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  el.innerHTML = `<div class="inCard stPop"><span class="inK">${k}</span><b>${title}</b><p>${body}</p><p class="stPopNote">${note}</p><button class="inOk" id="stPopYes">${yes}</button><button class="stPopNo" id="stPopNo">${no}</button></div>`;
+  document.body.appendChild(el);
+  try { SFX.play('ding'); } catch (e) {}
+  const close = fn => { try { SFX.play('pop'); } catch (e) {} el.remove(); if (typeof INBOX !== 'undefined' && INBOX) INBOX.popping = false; fn(); };
+  $('stPopYes').onclick = () => close(onYes); $('stPopNo').onclick = () => close(onNo);
+  return el;
+}
+const BC_STATS_WHAT = 'Your level, scores, drinks, latte art, shift results, device type and rough location, shown next to your email. Turn them off anytime in Settings, and what was sent is deleted.';
+// New download that gave an email: say once that stats are on, with Turn off right there.
+function bcStatsOnNote() {
+  S.settings.statsAutoNote = false; save();
+  return bcStatsPop('GAME STATS', 'Your game stats are on', 'You gave your email on the download page, so your play stats go to the developer to help tune the game.', BC_STATS_WHAT,
+    'Got it', 'Turn off', () => {}, () => { bcSetShare(false); toast('Stats sharing is off. What was sent is being deleted.'); });
+}
+// Players who gave an email before this change: asked once, between shifts, never turned on without a tap.
+function bcStatsEmailCard() {
+  S.settings.statsEmailAsked = true; save();
+  return bcStatsPop('HELP IMPROVE BARISTA CITY', 'Share your game stats?', 'You\u2019re on the update list. Sharing your play stats too helps the developer see how players do and tune the game.', BC_STATS_WHAT,
+    'Share my stats', 'Not now', () => { bcSetShare(true); toast('Thanks! Your stats will help tune the game.', 'good'); },
+    () => { if (S.settings.shareStats !== true) { S.settings.shareSeen = true; save(); } });
+}
+const bcOpenAt = Date.now(), bcAskFast = !!window.__bcAskFast;            // tests run the checks fast
 const bcAskTimer = setInterval(() => {
-  if (S.settings.shareSeen) { clearInterval(bcAskTimer); return; }
-  if (S.tutDone && !(G.running && !G.ended) && $('sheet').hidden && !G.artOpen && !document.querySelector('.pauseBox:not([hidden]), #pause:not([hidden])')) { clearInterval(bcAskTimer); bcStatsNotice(); }
-}, 5000);
+  const hasEmail = typeof bcEmailFile === 'function' && !!bcEmailFile();
+  const note = S.settings.statsAutoNote === true && S.settings.shareStats === true;
+  const emailAsk = hasEmail && S.settings.shareStats !== true && !S.settings.statsEmailAsked;
+  const plainAsk = !hasEmail && !S.settings.shareSeen;
+  if (!note && !emailAsk && !plainAsk) { if (hasEmail || S.settings.shareSeen) clearInterval(bcAskTimer); return; }
+  if (!bcFreeNow()) return;
+  if (note) { if (bcBreakTake()) bcStatsOnNote(); return; }
+  if (emailAsk) { if (Date.now() - bcOpenAt > (bcAskFast ? 200 : 20000) && bcBreakTake()) bcStatsEmailCard(); return; }
+  if ($('sheet').hidden && bcBreakTake()) bcStatsNotice();
+}, bcAskFast ? 100 : 5000);
 window.addEventListener('online', () => bcFlush());
-Object.assign(window.__bc, { bcSnap, bcQueue, bcFlush, bcStatsNotice, bcSetShare, bcPid, bcStatsSync, bcLeave, bcPlayTick });
+Object.assign(window.__bc, { bcBreakFree, bcStatsEmailCard, bcStatsOnNote, bcBreakTake, bcFreeNow, bcSnap, bcQueue, bcFlush, bcStatsNotice, bcSetShare, bcPid, bcStatsSync, bcLeave, bcPlayTick });
 // ---------------- "We miss you" reminders (opt-in web push) ----------------
 // After a day away the server sends at most one reminder per absence, between 9 am and 8 pm the player's time.
 const BC_PUSH = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc-push';

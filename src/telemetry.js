@@ -95,7 +95,7 @@ function bcStatsShift(R, grade, avg, secs) {
 function bcStatsNotice(after) {
   openSheet(`<h2>Help improve Barista City</h2>
     <p>Can the game send your play stats to the developer? He uses them to see how players do and to tune the game.</p>
-    <p class="note">It sends your level, coins, drinks served, star ratings, shift results, latte art scores, farm partners, beans, calibration scores, recipes and certificates, game settings, the name on your Brag card if you set one, your device type, language, and your approximate city and country from your connection. No email, contacts or photos. You can turn this off anytime in Settings, and that also deletes what was sent.</p>
+    <p class="note">It sends your level, coins, drinks served, star ratings, shift results, latte art scores, farm partners, beans, calibration scores, recipes and certificates, game settings, the name on your Brag card if you set one, your device type, language, and your approximate city and country from your connection. It never sends your email, contacts or photos, but if you gave your email for updates, the developer sees your stats next to it. Giving your email on the download page turns stats on. You can turn this off anytime in Settings, and that also deletes what was sent.</p>
     <div class="pair"><button class="big" id="shareYes">Share my stats</button><button class="big warm" id="shareNo">No thanks</button></div>`, false);
   const done = v => { bcSetShare(v); closeSheet(); if (after) after(); };
   $('shareYes').onclick = () => done(true); $('shareNo').onclick = () => done(false);
@@ -107,9 +107,64 @@ function bcSetShare(v) {
 }
 // on open: send a summary if they agreed; ask once (after the tutorial, outside a shift, with no other sheet open) if they haven't been asked
 setTimeout(() => { if (S.settings.shareStats === true) bcQueue({ kind: 'open', snap: bcSnap() }); }, 3000);
+
+// ---- Stats with email (Dec 30). Giving an email on the download page now also shares game stats (the page says so next to the box).
+// The page leaves a flag on this device and adds st=1 to the game link (for a link opened on another device). Applied once: after that the Settings switch decides.
+const BC_STATSOKK = 'barista-city-statsok';
+(function bcStatsFromGet() {
+  let ok = false; try { ok = new URLSearchParams(location.search).get('st') === '1' || localStorage.getItem(BC_STATSOKK) === '1'; } catch (e) {}
+  if (!ok) return;
+  try { localStorage.removeItem(BC_STATSOKK); } catch (e) {}
+  if (S.settings.statsAuto) return;
+  S.settings.statsAuto = Date.now(); S.settings.statsAutoNote = true; S.settings.statsEmailAsked = true;
+  S.settings.shareStats = true; S.settings.shareSeen = true; save();      // the open summary above sends the first snapshot
+})();
+// One offer card per break between shifts. Other offer cards can call bcBreakTake() too, so two never stack in one break.
+function bcBreakFree() { return window.bcOfferBreak !== ((S.stats && S.stats.shifts) || 0); }
+function bcBreakTake() { const n = (S.stats && S.stats.shifts) || 0; if (window.bcOfferBreak === n) return false; window.bcOfferBreak = n; return true; }
+// Between shifts: tutorial done, no shift running, on the bar or a tab's main screen, and no other pop-up, tour or overlay up.
+function bcFreeNow() {
+  if (!S.tutDone || (G.running && !G.ended) || G.artOpen || TOUR || (typeof INBOX !== 'undefined' && INBOX && INBOX.popping)) return false;
+  if (!$('sheet').hidden && !($('sheet').classList.contains('hub') && NAV.root)) return false;
+  if (document.querySelector('.pauseBox:not([hidden]), #pause:not([hidden])')) return false;
+  return !['inPop', 'jnFx', 'chOv', 'mvDev', 'tour', 'gdPop'].some(id => { const el = $(id); return el && !el.hidden && el.style.display !== 'none'; });
+}
+// a pop-up card over the screen they are on (same look as update notes; id inPop so notes and messages wait their turn)
+function bcStatsPop(k, title, body, note, yes, no, onYes, onNo) {
+  if (typeof INBOX !== 'undefined' && INBOX) INBOX.popping = true;
+  const el = document.createElement('div'); el.id = 'inPop'; el.className = 'inPop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  el.innerHTML = `<div class="inCard stPop"><span class="inK">${k}</span><b>${title}</b><p>${body}</p><p class="stPopNote">${note}</p><button class="inOk" id="stPopYes">${yes}</button><button class="stPopNo" id="stPopNo">${no}</button></div>`;
+  document.body.appendChild(el);
+  try { SFX.play('ding'); } catch (e) {}
+  const close = fn => { try { SFX.play('pop'); } catch (e) {} el.remove(); if (typeof INBOX !== 'undefined' && INBOX) INBOX.popping = false; fn(); };
+  $('stPopYes').onclick = () => close(onYes); $('stPopNo').onclick = () => close(onNo);
+  return el;
+}
+const BC_STATS_WHAT = 'Your level, scores, drinks, latte art, shift results, device type and rough location, shown next to your email. Turn them off anytime in Settings, and what was sent is deleted.';
+// New download that gave an email: say once that stats are on, with Turn off right there.
+function bcStatsOnNote() {
+  S.settings.statsAutoNote = false; save();
+  return bcStatsPop('GAME STATS', 'Your game stats are on', 'You gave your email on the download page, so your play stats go to the developer to help tune the game.', BC_STATS_WHAT,
+    'Got it', 'Turn off', () => {}, () => { bcSetShare(false); toast('Stats sharing is off. What was sent is being deleted.'); });
+}
+// Players who gave an email before this change: asked once, between shifts, never turned on without a tap.
+function bcStatsEmailCard() {
+  S.settings.statsEmailAsked = true; save();
+  return bcStatsPop('HELP IMPROVE BARISTA CITY', 'Share your game stats?', 'You\u2019re on the update list. Sharing your play stats too helps the developer see how players do and tune the game.', BC_STATS_WHAT,
+    'Share my stats', 'Not now', () => { bcSetShare(true); toast('Thanks! Your stats will help tune the game.', 'good'); },
+    () => { if (S.settings.shareStats !== true) { S.settings.shareSeen = true; save(); } });
+}
+const bcOpenAt = Date.now(), bcAskFast = !!window.__bcAskFast;            // tests run the checks fast
 const bcAskTimer = setInterval(() => {
-  if (S.settings.shareSeen) { clearInterval(bcAskTimer); return; }
-  if (S.tutDone && !(G.running && !G.ended) && $('sheet').hidden && !G.artOpen && !document.querySelector('.pauseBox:not([hidden]), #pause:not([hidden])')) { clearInterval(bcAskTimer); bcStatsNotice(); }
-}, 5000);
+  const hasEmail = typeof bcEmailFile === 'function' && !!bcEmailFile();
+  const note = S.settings.statsAutoNote === true && S.settings.shareStats === true;
+  const emailAsk = hasEmail && S.settings.shareStats !== true && !S.settings.statsEmailAsked;
+  const plainAsk = !hasEmail && !S.settings.shareSeen;
+  if (!note && !emailAsk && !plainAsk) { if (hasEmail || S.settings.shareSeen) clearInterval(bcAskTimer); return; }
+  if (!bcFreeNow()) return;
+  if (note) { if (bcBreakTake()) bcStatsOnNote(); return; }
+  if (emailAsk) { if (Date.now() - bcOpenAt > (bcAskFast ? 200 : 20000) && bcBreakTake()) bcStatsEmailCard(); return; }
+  if ($('sheet').hidden && bcBreakTake()) bcStatsNotice();
+}, bcAskFast ? 100 : 5000);
 window.addEventListener('online', () => bcFlush());
-Object.assign(window.__bc, { bcSnap, bcQueue, bcFlush, bcStatsNotice, bcSetShare, bcPid, bcStatsSync, bcLeave, bcPlayTick });
+Object.assign(window.__bc, { bcBreakFree, bcStatsEmailCard, bcStatsOnNote, bcBreakTake, bcFreeNow, bcSnap, bcQueue, bcFlush, bcStatsNotice, bcSetShare, bcPid, bcStatsSync, bcLeave, bcPlayTick });

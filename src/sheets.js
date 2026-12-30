@@ -161,8 +161,8 @@ function openSettings() {
     <section class="stCard">${hd('bell', 'Notifications')}${sw('remindOn', st.remind === true, 'Remind me after a day away')}
       <p class="note">${pushOk() ? 'One friendly note about your next mission or reward when you haven\u2019t played for a day. Never at night.' : insNeeded() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on. <a href="#" id="insHow">Show me how</a>' : 'This browser can\u2019t show game reminders.'}</p></section>
     ${insSettingsHtml(hd)}
-    <section class="stCard">${hd('stats', 'Privacy')}${sw('shareStats', st.shareStats === true, 'Share gameplay stats', 'Helps the developer tune the game')}
-      <p class="note">Your level, scores, latte art, shift results, device and rough location. Turning it off deletes what was sent. <a href="#" id="shareWhat">See what's sent</a></p></section>
+    <section class="stCard">${hd('stats', 'Privacy')}${sw('shareStats', st.shareStats === true, 'Share gameplay stats', st.shareStats === true && st.statsAuto ? 'On since you gave your email at download' : 'Helps the developer tune the game')}
+      <p class="note">Your level, scores, latte art, shift results, device and rough location, shown next to your email if you gave one. Turning it off deletes what was sent. <a href="#" id="shareWhat">See what's sent</a></p></section>
     ${featSettingsHtml() ? `<section class="stCard stFeat">${featSettingsHtml()}</section>` : ''}
     <section class="stCard">${hd('save', 'Your progress')}<p class="note stTop">Move your café to another phone or browser. Export makes a code, import reads it.</p>
       <div class="pair stPair"><button class="big warm" id="expBtn">Export</button><button class="big warm" id="impBtn">Import</button></div>

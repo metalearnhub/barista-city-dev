@@ -934,3 +934,6 @@ body.chOn{overflow:hidden}
 .insMsg{min-height:1em}
 .insCode{width:100%;box-sizing:border-box;border-radius:12px;background:#24150e;color:var(--cream);border:2px solid #6b4a36;padding:8px;font:12px monospace;margin-top:6px}
 .insBig .insIc{width:54px;height:54px;stroke:#f2b632;stroke-width:1.8}
+/* stats pop-up (telemetry.js bcStatsPop) */
+.stPop .stPopNote{font-size:13px;line-height:1.45;color:#cdbb9f}
+.stPopNo{border:2px solid #6b4a33;background:transparent;color:#f4ead8;border-radius:14px;font-weight:700;font-size:16px;padding:11px;cursor:pointer}

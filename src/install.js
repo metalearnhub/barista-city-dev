@@ -78,6 +78,7 @@ function openInstall(back) {
 function insOfferDue() {
   if (!insNeeded() || typeof S === 'undefined' || !S.welcomed || !S.char) return false;
   if (navRunning() || G.tutorial) return false;
+  if (typeof bcBreakFree === 'function' && !bcBreakFree()) return false;     // one offer card per break (telemetry.js)
   let t = 0; try { t = +JSON.parse(localStorage.getItem(INS_K) || '{}').t || 0; } catch (e) {}
   return insForce() ? true : Date.now() - t > INS_SNOOZE;
 }
@@ -101,6 +102,7 @@ function insMaybe() {
 }
 function insShow() {
   insMaybe.done = true;
+  try { bcBreakTake(); } catch (e) {}
   try { const o = JSON.parse(localStorage.getItem(INS_K) || '{}'); localStorage.setItem(INS_K, JSON.stringify({ t: Date.now(), n: (o.n || 0) + 1 })); } catch (e) {}
   const inapp = insWhere() !== 'safari';
   const el = jnFx(`<span class="jnIc huge insBig">${insIc('add')}</span>
