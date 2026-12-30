@@ -793,3 +793,9 @@ body.gdOn #top{position:relative;z-index:58}
 @keyframes jnOpenBeat{0%,70%,100%{transform:none}80%{transform:scale(1.07)}90%{transform:scale(.98)}}
 @keyframes jnOpenShine{0%,55%{left:-60%}100%{left:130%}}
 @media (prefers-reduced-motion:reduce){.qPlay svg,.big.jnOpen,.jnOpenTx,.big.jnOpen::after{animation:none!important}.big.jnOpen{box-shadow:0 4px 0 var(--teal2),0 0 0 3px rgba(242,182,50,.85),0 0 16px 4px rgba(242,182,50,.55)}.big.jnOpen::after{display:none}}
+/* level badge opens the level card pop-up (same card as the Me page) */
+#lvlBadge{background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;min-height:44px;text-align:left}
+#lvlBadge.gdSel #lvlNum{box-shadow:0 0 0 2px #1a0f0a,0 0 0 4px var(--gold)}
+#lvlBadge:active #lvlNum{transform:scale(.94)}
+#gdBox.gdLv{padding-top:52px}
+#gdBox.gdLv .meCard{margin-top:0}
