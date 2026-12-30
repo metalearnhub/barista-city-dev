@@ -5880,4 +5880,6 @@ function upCheck(force) {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) upCheck(); });
 setTimeout(() => upCheck(true), 3000);
+// Dev only: ?tour=<id> starts a tour after load, to try one without a note
+if (window.BC_ENV === 'dev') { const tq = new URLSearchParams(location.search).get('tour'); if (tq) setTimeout(() => tourStart(tq), 2500); }
 }
