@@ -99,6 +99,7 @@ canvas#artCv{width:100%;max-width:300px;aspect-ratio:1;touch-action:none;display
 .tabs{display:flex;flex-wrap:wrap;gap:6px;overflow-x:auto;margin:8px 0 10px;scrollbar-width:none}
 .tabs button{flex:none;padding:8px 14px;border-radius:20px;background:rgba(255,255,255,.08);font-weight:800;font-size:14px;min-height:40px}
 .tabs button.on{background:var(--cream);color:var(--espresso)}
+.recCats{margin:2px 0 10px;gap:8px}.recCats button{font-size:15px;min-height:44px;padding:8px 14px;background:var(--panel2);border:1px solid rgba(255,255,255,.12)}.recCats button.on{background:var(--crema);color:var(--espresso);border-color:transparent}.recCats .n{opacity:.7;font-weight:700;font-size:13px;margin-left:2px}
 .res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
 .res div{background:var(--panel2);border-radius:14px;padding:10px;text-align:center}
 .res b{display:block;font:800 26px/1 var(--display);color:var(--gold)}

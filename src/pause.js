@@ -1,3 +1,4 @@
+Object.assign(window.__bc, { drinkCat, openRecipes, REC_CATS });   // recipe book groups (sheets.js)
 
 // ---------------- Pause, and keep the shift when the app is closed ----------------
 const SHIFT_KEY = 'barista-city-shift-v1';
