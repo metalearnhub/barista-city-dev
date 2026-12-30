@@ -1,5 +1,5 @@
 // Barista City: "we miss you" reminders. Players opt in; after a day away they get at most one push per absence.
-// Actions: key (VAPID public key), sub (save a subscription), seen (player opened/left the game), unsub, send (hourly cron).
+// Actions: key (VAPID public key), sub (save a subscription), seen (player opened/left the game), unsub, send (hourly cron), direct (CRM message to picked players).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
@@ -82,6 +82,24 @@ Deno.serve(async (req) => {
       }
       if (sent) await db.from("bc_push_config").delete().eq("k", "test_after");
       return json(req, { ok: true, sent, errs });
+    }
+    if (b.action === "direct") {   // CRM: one message to the devices of picked players (crm-bc checks Dijae's sign-in and the live switch first)
+      if (!b.key || b.key !== (await cfg("cron"))) return json(req, { error: "no" }, 403);
+      const pids = (Array.isArray(b.pids) ? b.pids : []).filter(pidOk).slice(0, 2000);
+      const title = clip(b.title, 120) || "Barista City", body = clip(b.body, 400) || "";
+      const url = typeof b.url === "string" && Object.values(URLS).includes(b.url) ? b.url : URLS.beta;
+      if (!pids.length) return json(req, { ok: true, sent: 0, failed: 0, gone: 0, errs: [] });
+      const s = await app();
+      const { data: rows } = await db.from("bc_push").select("pid, sub, fails").in("pid", pids);
+      let sent = 0, gone = 0, failed = 0; const errs: string[] = [];
+      for (const r of rows || []) {
+        try { await s.subscribe(r.sub).pushTextMessage(JSON.stringify({ title, body, url }), { ttl: 24 * 3600, urgency: webpush.Urgency.Normal, topic: "bc-crm" }); sent++; }
+        catch (e: any) {
+          const g = e && typeof e.isGone === "function" ? e.isGone() : /410|404/.test(String(e && (e.message || e)));
+          if (g) { await db.from("bc_push").delete().eq("pid", r.pid); gone++; } else { failed++; errs.push(String(e && (e.message || e)).slice(0, 120)); }
+        }
+      }
+      return json(req, { ok: true, sent, gone, failed, missing: pids.length - (rows || []).length, errs });
     }
     if (b.action === "send") {
       if (!b.key || b.key !== (await cfg("cron"))) return json(req, { error: "no" }, 403);
