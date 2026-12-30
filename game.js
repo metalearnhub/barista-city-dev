@@ -5112,7 +5112,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.7';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.7.1';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -5130,6 +5130,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.7.1', 'December 30, 2026', ['Tapping your coins, café rating or fame now opens its guide as a pop-up over the screen you are on, even in the middle of a shift. Tap the same number again, the X or the dark area to close it. The page under it stays as it was, and the shift clock waits while the guide is open.']],
   ['Beta 1.7', 'December 29, 2026', ['A new game menu: a tab bar at the bottom with Café, Journey, Upgrades and Me, and a café screen with big tiles for Daily quests, Recipe book, Practice latte art and Brag. Red badges show when a mission is ready to claim or you can buy an upgrade.', 'Tap your coins, café rating or fame at the top to see where you stand and how to earn more.', 'Me holds your profile, difficulty, Settings, Latte art controls, Rate it and About. Settings are easier to read, with clear switches and sliders.', 'Every button now makes a sound, and the tabs have a soft sound of their own.', 'On the Journey map, tap the stage you are on to open the café from there.', 'Early access, for players with the camps invite: the Golden Pitcher Cup, and every camp art now pours like the heart, tulip and rosetta, tipping the phone while you fill.']],
   ['Beta 1.6.2', 'December 29, 2026', ['The hint bar now shows the foam and temperature each milk drink needs, for example 220 ml, silky foam 18–28%, 55–65 °C. On Barista it also names the foam to pick at the steam wand.']],
   ['Beta 1.6.1', 'December 29, 2026', ['If you already gave us your email, on the download page or in the game, the game stops asking for it. About > Updates and Settings > Early access show the address on file instead, and early access is one tap.']],
