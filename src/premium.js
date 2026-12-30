@@ -107,12 +107,52 @@ function pmMachine(gx) {
   return s;
 }
 
-// ---------- distribution tool (WDT: walnut knob and needles, palm: brushed steel puck) ----------
-function pmDist(x, y, spin = 0, sc = 1) {
-  const t = tier('dist');
-  if (t === 2) return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-15" y="-16" width="30" height="16" rx="5" fill="url(#pmChromeV)"/><rect x="-15" y="-16" width="30" height="16" rx="5" fill="url(#pmBrushed)"/><ellipse cy="-16" rx="15" ry="4.5" fill="url(#pmOnyx)"/><path d="M${(-9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16 L${(9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16" stroke="#8a9096" stroke-width="2"/><rect x="-11" y="-9" width="22" height="5" rx="1" fill="#141317"/><text y="-5.3" text-anchor="middle" font-size="3.6" font-weight="800" fill="#ffd56b">LIVELLO</text>${pmGlint(11, -18, 0.4, .8)}</g>`;
+// ---------- prep tools at the bar (Dev build 126, his ask: WDT, spray and puck screen in basic, advanced and premium) ----------
+// WDT (Livello): Ago = walnut knob and 4 needles, Ago Fino = onyx handle and 10 fine needles in a steel stand,
+// Orbita = spinning needles in an onyx body. Distributor (Livello Palmo): brushed steel puck. Spray (Rugiada): plastic
+// mist bottle, amber glass atomizer, auto-mist nozzle on the grinder. Puck screen (Rete): steel mesh, sintered, magnetic.
+function pmWdt(x, y, spin = 0, sc = 1, shelf = false) {
+  const t = tier('wdt') || 1;
+  if (t === 3) {
+    const nd = Array.from({ length: 6 }, (_, k) => { const a = spin * Math.PI / 180 + k * Math.PI / 3, ox = Math.cos(a) * 4.5; return `<path d="M${ox.toFixed(1)} -16 v15" stroke="#e8edf1" stroke-width="${(1 + Math.sin(a) * 0.35).toFixed(2)}" opacity="${(0.65 + Math.sin(a) * 0.35).toFixed(2)}"/>`; }).join('');
+    return `<g transform="translate(${x},${y}) scale(${sc})">${nd}<rect x="-8" y="-40" width="16" height="22" rx="5" fill="url(#pmOnyx)"/><rect x="-8.5" y="-21" width="17" height="5" rx="2" fill="url(#pmChromeV)"/><rect x="-8" y="-34" width="16" height="3" fill="url(#pmGold)"/><circle cy="-42" r="3.4" fill="url(#pmGold)"/><text y="-24.5" text-anchor="middle" font-size="3.4" font-weight="800" fill="#ffd56b">ORBITA</text>${pmGlint(8, -40, 0.7, .8)}</g>`;
+  }
+  if (t === 2) {
+    const nd = Array.from({ length: 10 }, (_, k) => `<path d="M${(-4.5 + k).toFixed(1)} -21 v20" stroke="#e6ebef" stroke-width=".55"/>`).join('');
+    const stand = shelf ? `<path d="M-10 -11 h20 l-1.5 11 h-17z" fill="url(#pmChromeV)"/><path d="M-10 -11 h20" stroke="#fff" stroke-width=".8" opacity=".7"/>` : '';
+    return `<g transform="translate(${x},${y}) scale(${sc})">${nd}<rect x="-5" y="-44" width="10" height="20" rx="5" fill="url(#pmOnyx)"/><rect x="-6.5" y="-25" width="13" height="4" rx="1" fill="url(#pmGold)"/><circle cy="-44" r="2.2" fill="url(#pmGold)"/>${stand}</g>`;
+  }
   return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-7.5" y="-42" width="15" height="18" rx="7" fill="url(#pmWalnut)"/><rect x="-8" y="-25" width="16" height="4" rx="1" fill="url(#pmGold)"/>${[-4.5, -1.5, 1.5, 4.5].map(o => `<path d="M${o} -21 v20" stroke="#dfe4e8" stroke-width="1.2"/>`).join('')}</g>`;
 }
+function pmPalm(x, y, spin = 0, sc = 1) {
+  return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-15" y="-16" width="30" height="16" rx="5" fill="url(#pmChromeV)"/><rect x="-15" y="-16" width="30" height="16" rx="5" fill="url(#pmBrushed)"/><ellipse cy="-16" rx="15" ry="4.5" fill="url(#pmOnyx)"/><path d="M${(-9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16 L${(9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16" stroke="#8a9096" stroke-width="2"/><rect x="-11" y="-9" width="22" height="5" rx="1" fill="#141317"/><text y="-5.3" text-anchor="middle" font-size="3.6" font-weight="800" fill="#ffd56b">LIVELLO</text>${pmGlint(11, -18, 0.4, .8)}</g>`;
+}
+function pmDist(x, y, spin = 0, sc = 1) { return pmPalm(x, y, spin, sc); }
+// spray bottle standing with its base at x, y (about 18 wide, 50 tall)
+function pmSpray(x, y, sc = 1, tilt = 0) {
+  const t = tier('spray') || 1;
+  const body = t === 2 ? `<path d="M-8 -30 q0 -4 4 -5 h8 q4 1 4 5 v27 q0 3 -3 3 h-10 q-3 0 -3 -3z" fill="#b9772f"/><path d="M-8 -30 q0 -4 4 -5 h8 q4 1 4 5 v27 q0 3 -3 3 h-10 q-3 0 -3 -3z" fill="url(#pmGlass)"/><rect x="-5.5" y="-22" width="11" height="9" rx="1.5" fill="#fbf4e6"/><text y="-16" text-anchor="middle" font-size="3" font-weight="800" fill="#7a4a1a">RUGIADA</text><rect x="-3" y="-39" width="6" height="5" fill="url(#pmChromeV)"/><rect x="-4" y="-46" width="8" height="7" rx="2" fill="url(#pmChrome)"/><path d="M4 -43 h3" stroke="#8a939b" stroke-width="1.6"/>${pmGlint(6, -30, 1.1, .6)}`
+    : `<path d="M-8 -28 q0 -4 4 -5 h8 q4 1 4 5 v25 q0 3 -3 3 h-10 q-3 0 -3 -3z" fill="#eaf5f8" stroke="#a9c3cc" stroke-width=".8"/><rect x="-8" y="-20" width="16" height="9" fill="#2aa392"/><text y="-14" text-anchor="middle" font-size="3.2" font-weight="800" fill="#fff">RUGIADA</text><rect x="-3" y="-37" width="6" height="5" fill="#d6e4e8"/><path d="M-5 -37 v-6 h9 l4 3 v2 h-6 v1z" fill="#fff" stroke="#a9c3cc" stroke-width=".8"/><path d="M-1 -37 q-1 5 -4 6" stroke="#2aa392" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  return `<g transform="translate(${x},${y}) scale(${sc}) rotate(${tilt})">${body}</g>`;
+}
+// auto-mist canister on the grinder (top tier): a small steel tank with a line to the hopper
+function pmAutoMist() {
+  return `<path d="M12 20 q2 -14 12 -12" stroke="url(#pmChromeV)" stroke-width="2" fill="none"/><rect x="5" y="18" width="13" height="22" rx="4" fill="url(#pmChromeV)"/><rect x="5" y="18" width="13" height="22" rx="4" fill="url(#pmBrushed)"/><path d="M11.5 24 q-3 5 0 7 q3 -2 0 -7z" fill="#5fb8e0"/><circle cx="11.5" cy="36" r="1.4" fill="#5be3c7"/>`;
+}
+function pmMistCloud(t) {   // t: 0..1 after a mist
+  const o = Math.max(0, 1 - t);
+  return `<g pointer-events="none" opacity="${o.toFixed(2)}">${[[40, 20], [52, 14], [64, 22], [48, 28], [60, 30]].map(([cx, cy], i) => `<circle cx="${cx + Math.sin(i * 2 + t * 6) * 3}" cy="${cy - t * 10}" r="${5 + t * 6}" fill="rgba(190,230,248,.55)"/>`).join('')}</g>`;
+}
+// puck screen seen from the front, hanging on its wall hook (r = radius)
+function pmScreenFace(x, y, r = 12, t = tier('screen') || 1) {
+  const mesh = t === 2 ? `<circle cx="${x}" cy="${y}" r="${r - 2}" fill="#9aa1a8"/>` + Array.from({ length: 12 }, (_, k) => `<circle cx="${(x + Math.cos(k * 2.4) * (k % 3 + 1) * r * 0.22).toFixed(1)}" cy="${(y + Math.sin(k * 2.4) * (k % 3 + 1) * r * 0.22).toFixed(1)}" r=".7" fill="#c9d0d6"/>`).join('')
+    : `<circle cx="${x}" cy="${y}" r="${r - 2}" fill="#d9dee2"/>` + [-0.6, -0.3, 0, 0.3, 0.6].map(o => `<path d="M${x - r * 0.75} ${(y + o * r).toFixed(1)}h${r * 1.5}M${(x + o * r).toFixed(1)} ${y - r * 0.75}v${r * 1.5}" stroke="#9aa3ab" stroke-width=".5"/>`).join('');
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#pmChrome)"/>${mesh}<circle cx="${x}" cy="${y}" r="${r - 2}" fill="none" stroke="#7d868e" stroke-width=".8"/>${t === 2 ? pmGlint(x + r * 0.6, y - r * 0.6, 2.1, .6) : ''}`;
+}
+// the screen lying flat on a puck (relative to the portafilter's centre, inside its scale)
+const pmScreenFlat = (used, t) => `<ellipse cx="0" cy="-.3" rx="10.6" ry="2.4" fill="${used ? '#a7a097' : t >= 3 ? 'url(#pmGold)' : 'url(#pmChrome)'}"/><path d="M-8 -.3h16M-6 -1.4h12M-6 .8h12" stroke="${used ? '#6d655c' : '#8a939b'}" stroke-width=".4"/>`;
+// magnetic screens in every group head (top tier)
+function pmGroupScreens(gx) { return gx.map(x => `<ellipse cx="${x}" cy="${GROUP_Y - 3}" rx="12" ry="2.4" fill="url(#pmGold)"/><path d="M${x - 8} ${GROUP_Y - 3}h16" stroke="#9c6a1c" stroke-width=".5"/>`).join(''); }
 
 // ---------- tamper (at TAMP, drawn every frame) ----------
 function pmTamper(x, ty) {

@@ -90,7 +90,9 @@ function technique() {
   const T = [['Dose', 'Weigh 18 g of fresh ground coffee into a double basket. Consistent dose, consistent shot.'],
     ['Ratio', 'Espresso is about 1:2: 18 g in, 36 g out. Ristretto is 1:1, lungo about 1:3.'],
     ['Time', 'A double takes 25–30 seconds. Too fast tastes sour (grind finer). Too slow tastes bitter (grind coarser).'],
-    ['Distribution and tamp', 'Level the coffee bed so water flows evenly, then tamp straight down at about 15 kg. Uneven beds cause channeling.'],
+    ['Static', 'A light mist of water on the beans before grinding stops static, so grounds don\u2019t cling to the grinder and the dose stays full.'],
+    ['Distribution and tamp', 'Stir out clumps with a WDT tool, level the coffee bed so water flows evenly, then tamp straight down at about 15 kg. Uneven beds cause channeling.'],
+    ['Puck screen', 'A thin metal screen on top of the tamped puck spreads the water from the group evenly, so it can\u2019t dig a channel through one spot.'],
     ['Work in parallel', 'Start steaming the milk while the shot pulls. Both finish together and the drink is fresh.'],
     ['Freshness', 'A shot loses its crema within about half a minute, and steamed milk separates if it waits. Pour soon.'],
     ['Stretching and texturing', 'The wand tip at the surface pulls in air (stretching, the "tss" sound). Deeper, it spins the milk into glossy microfoam.'],
@@ -106,7 +108,7 @@ let shopTab = 'Espresso';
 function openShop() {
   if (shopTab === 'Farm stall' && !featOn('farms')) shopTab = 'Espresso';
   if (shopTab === 'Farm stall') { openStall(); return; }
-  const groups = ['Espresso', 'Milk', 'Café'].concat(featOn('farms') ? ['Farm stall'] : []);
+  const groups = ['Espresso', 'Prep', 'Milk', 'Café'].concat(featOn('farms') ? ['Farm stall'] : []);
   openSheet(`<h2>Upgrades</h2><p class="note">You have <b style="color:var(--gold)">${S.coins}</b> coins.</p>
     <div class="tabs">${groups.map(g => `<button data-sg="${g}" class="${g === shopTab ? 'on' : ''}">${g}</button>`).join('')}</div>
     <div class="list">${GEAR.filter(g => g.group === shopTab).map(g => { const t = tier(g.id), cur = g.tiers[t], nx = g.tiers[t + 1];

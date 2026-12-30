@@ -27,13 +27,13 @@ function evaluate(g, drink) {
   if (s.shot && d.shot) {
     const T = SHOTS[s.shot], sh = d.shot;
     const ys = bandScore(sh.yield, T.yield, 6), ts = bandScore(sh.time, T.time, 8);
-    const ds = Math.abs(sh.dose - 18) <= 0.5 ? 1 : 0.8, dis = sh.dist >= 0.9 ? 1 : 0.6 + sh.dist * 0.4, tps = inRange(sh.tamp, [13, 17]) ? 1 : 0.8;
+    const ds = Math.abs(sh.dose - 18) <= 0.5 ? 1 : 0.8, dis = 0.9 + 0.1 * clamp((sh.dist - 0.85) / 0.15, 0, 1), tps = inRange(sh.tamp, [13, 17]) ? 1 : 0.8;
     let sc = ys * 0.35 + ts * 0.3 + ds * 0.15 + tps * 0.1 + dis * 0.1 - (sh.channel ? 0.12 : 0);
-    sc *= 1 + mach('q') + (tier('portafilter') ? 0.03 : 0);
+    sc *= 1 + mach('q') + (tier('portafilter') ? 0.03 : 0) + PREP.screen.q[sh.screen || 0];
     const notes = [];
     if (!inRange(sh.yield, T.yield)) notes.push(`${fmt1(sh.yield)} g out, aim ${T.yield.join('–')} g (a better scale helps)`);
-    if (sh.channel) notes.push('channeling: a WDT tool or distributor levels the bed');
-    if (ds < 1) notes.push(`dose ${fmt1(sh.dose)} g: a better grinder doses closer to 18 g`);
+    if (sh.channel) notes.push('channeling: water found a path through the puck. ' + (!sh.wdt ? (tier('wdt') ? 'Stir with the WDT tool first' : 'A WDT tool breaks up the clumps') : !sh.screen ? (tier('screen') ? 'Lay the puck screen on before you brew' : 'A puck screen spreads the water') : 'Better prep tools make it rarer'));
+    if (ds < 1) notes.push(`dose ${fmt1(sh.dose)} g: ` + (sh.dose < 17.5 && !sh.mist ? (tier('spray') ? 'mist the beans before you grind, so static keeps less coffee' : 'static kept some coffee in the grinder (a bean mist spray stops it)') : 'a better grinder doses closer to 18 g'));
     if (d.staleShot) { sc -= 0.15; notes.push('the shot waited too long and lost its crema: steam the milk while it pulls'); }
     add(T.name, sc, 3, notes.join('; ') || `${fmt1(sh.yield)} g in ${Math.round(sh.time)} s`);
     g.shotScore = sc;

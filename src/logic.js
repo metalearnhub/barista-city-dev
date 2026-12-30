@@ -28,13 +28,15 @@ function dropOn(it, key) {
     if (tk === 'knock') { W.cups = W.cups.filter(x => x !== c); if (W.sel === c) W.sel = null; SFX.play('clank'); toast('Cup thrown out'); return; }
     placeCup(c, key); return;
   }
-  if (k === 'dist') { const p = pfById(tv); if (p && p.st === 'dosed' && !p.job) { p.job = { k: 'dist', t: 0, dur: tier('dist') === 2 ? 0.7 : 1.1 }; picked = null; SFX.play('scoop'); } return; }
+  if (k === 'wdt' || k === 'dist') { const p = pfById(tv); if (p && p.st === 'dosed' && !p.job) { p.job = { k, t: 0, dur: k === 'wdt' ? PREP.wdt.dur[tier('wdt')] : PREP.dist.dur[1] }; picked = null; SFX.play('scoop'); } return; }
+  if (k === 'spray') { if (tk === 'grinder' && !W.mist && !W.pfs.some(p => p.job && p.job.k === 'grind')) { W.mist = true; W.mistAt = G.t; picked = null; SFX.play('pour'); addFloat(52, 30, 'Beans misted', '#9fd8f0', 12); } return; }
+  if (k === 'screen') { const p = pfById(tv); if (p && p.st === 'tamped' && !p.job && p.loc.k === 'tamp' && !(p.prep && p.prep.screen)) { (p.prep = p.prep || { dose: 18, dist: 0.9, tamp: 15 }).screen = tier('screen'); picked = null; SFX.play('click'); addFloat(TAMP[0], TAMP[1] - 70, 'Puck screen on', '#7fe0cf', 12); } return; }
   if (k === 'pf') {
     const p = pfById(v);
     if (tk === 'grind') { p.loc = { k: 'grinder' }; SFX.play('click'); if (autoMachines()) startGrind(p); return; }
     if (tk === 'tamp') { p.loc = { k: 'tamp' }; SFX.play('click'); return; }
     if (tk === 'group') { p.loc = { k: 'group', i: +tv }; SFX.play('lock'); if (autoMachines() && p.st === 'tamped' && cupAt('tray', +tv)) startBrew(+tv); return; }
-    if (tk === 'knock') { const back = groupXs().findIndex((x, i) => !pfAt({ k: 'group', i })); p.st = 'empty'; p.prep = null; p.loc = back >= 0 ? { k: 'group', i: back } : { k: 'grinder' }; SFX.play('knock'); return; }
+    if (tk === 'knock') { const back = groupXs().findIndex((x, i) => !pfAt({ k: 'group', i })); p.st = 'empty'; p.prep = null; p.chan = false; p.loc = back >= 0 ? { k: 'group', i: back } : { k: 'grinder' }; SFX.play('knock'); return; }
   }
   if (k === 'pit') {
     const p = pitById(v);
@@ -93,7 +95,7 @@ function showRecipe(g) {
 function startGrind(p) {
   p.job = { k: 'grind', t: 0, dur: [3.2, 2.3, 1.6][tier('grinder')], h: SFX.loop('grind') };
 }
-function startTamp(p) { p.job = { k: 'tamp', t: 0, dur: [1.2, 1, 0.8][tier('dist')] * (tier('tamper') ? 0.85 : 1) }; SFX.play('tamp'); }
+function startTamp(p) { const pr = p.prep || {}; p.job = { k: 'tamp', t: 0, dur: (pr.lev ? 0.8 : pr.wdt ? 1 : 1.2) * (tier('tamper') ? 0.85 : 1) }; SFX.play('tamp'); }
 function startBrew(i) {
   const p = pfAt({ k: 'group', i });
   if (!p) { toast('Lock a tamped portafilter into this group first'); return; }
@@ -173,18 +175,22 @@ function tickJobs(dt) {
     if (j.k === 'brew') { const c = cupById(j.cup), T = SHOTS[j.shot], f = clamp(j.t / j.dur, 0, 1); j.layer.ml = Math.max(0, (f - 0.2) / 0.8) * (T.yield[0] + T.yield[1]) / 2; if (j.h) j.h.set(f > 0.2 ? 0.8 : 0.1); if (!c) { if (j.h) j.h.stop(); p.job = null; p.st = 'used'; continue; } }
     if (j.t < j.dur) continue;
     if (j.h) j.h.stop(); p.job = null; changed = true;
-    if (j.k === 'grind') { const t = tier('grinder'); p.st = 'dosed'; p.prep = { dose: 18 + rnd(-1, 1) * [0.7, 0.35, 0.05][t] }; SFX.play('click'); if (autoMachines() && !pfAt({ k: 'tamp' }) && G.tutorial === false && false) {} }
-    if (j.k === 'dist') { (p.prep = p.prep || { dose: 18 }).distDone = true; addFloat(TAMP[0], TAMP[1] - 70, tier('dist') === 2 ? 'Level bed' : 'WDT: no clumps', '#7fe0cf', 12); SFX.play('tap'); }
-    if (j.k === 'tamp') { p.st = 'tamped'; Object.assign(p.prep = p.prep || { dose: 18 }, { dist: [0.86, 0.95, 1][p.prep && p.prep.distDone ? tier('dist') : 0] + rnd(-0.05, 0.04), tamp: tier('tamper') ? 15 : rnd(12.5, 17.5) }); SFX.play('knock'); const tags = [tier('tamper') ? '15 kg' : ''].filter(Boolean); if (tags.length) addFloat(TAMP[0], TAMP[1] - 70, tags.join(' · '), '#7fe0cf', 12); }
+    if (j.k === 'grind') { const t = tier('grinder'), st = tier('spray'), mist = autoMist() || W.mist, loss = mist ? rnd(0, 1) * PREP.spray.loss[st] : rnd(0.05, PREP.spray.loss[0]);
+      p.st = 'dosed'; p.prep = { dose: 18 + rnd(-1, 1) * [0.7, 0.35, 0.05][t] - loss, mist: mist ? st : 0 }; W.mist = false; SFX.play('click');
+      if (!mist) W.mess = Math.min(9, (W.mess || 0) + 1);
+      if (st) addFloat(52, 150, mist ? (autoMist() ? 'Auto-mist: no static' : 'No static') : `Static: −${loss.toFixed(1)} g`, mist ? '#9fd8f0' : '#f2b632', 11); }
+    if (j.k === 'wdt') { const pr = p.prep = p.prep || { dose: 18 }; pr.wdt = tier('wdt'); addFloat(TAMP[0], TAMP[1] - 70, ['', 'WDT: most clumps gone', 'WDT: no clumps', 'Even, fluffy bed'][pr.wdt], '#7fe0cf', 12); SFX.play('tap'); }
+    if (j.k === 'dist') { (p.prep = p.prep || { dose: 18 }).lev = 1; addFloat(TAMP[0], TAMP[1] - 70, 'Level bed', '#7fe0cf', 12); SFX.play('tap'); }
+    if (j.k === 'tamp') { p.st = 'tamped'; const pr = p.prep = p.prep || { dose: 18 }; Object.assign(pr, { dist: prepBed(pr), tamp: tier('tamper') ? 15 : rnd(12.5, 17.5) }); SFX.play('knock'); const tags = [tier('tamper') ? '15 kg' : ''].filter(Boolean); if (tags.length) addFloat(TAMP[0], TAMP[1] - 70, tags.join(' · '), '#7fe0cf', 12); }
     if (j.k === 'brew') {
       const c = cupById(j.cup), T = SHOTS[j.shot], v = [2.2, 1.2, 0.5][tier('scale')] * mach('shot'), pr = p.prep || { dose: 18, dist: 0.9, tamp: 15 };
-      const channel = pr.dist < 0.83 && Math.random() < 0.5;
-      const y = (T.yield[0] + T.yield[1]) / 2 + rnd(-1, 1) * v, tm = (T.time[0] + T.time[1]) / 2 + rnd(-1, 1) * v * 1.5 - (channel ? 4 : 0);
-      c.drink.shot = { yield: y, time: tm, dose: pr.dose, tamp: pr.tamp, dist: pr.dist, channel }; j.layer.ml = y;
+      const scr = autoScreen() ? 3 : (pr.screen || 0), channel = Math.random() < chanChance(pr.dist, scr);
+      const y = (T.yield[0] + T.yield[1]) / 2 + rnd(-1, 1) * v, tm = (T.time[0] + T.time[1]) / 2 + rnd(-1, 1) * v * 1.5 * PREP.screen.time[scr] - (channel ? 4 : 0);
+      c.drink.shot = { yield: y, time: tm, dose: pr.dose, tamp: pr.tamp, dist: pr.dist, channel, screen: scr, mist: pr.mist || 0, wdt: pr.wdt || 0 }; j.layer.ml = y; p.chan = channel;
       c.drink.shotAt = G.t; if (c.drink.milk) c.drink.shotAfterMilk = true;
       p.st = 'used'; SFX.play('click');
       (W.grpShot = W.grpShot || [])[p.loc.i] = { y, tm, ok: inRange(y, T.yield) && inRange(tm, T.time) && !channel };
-      { const [bx] = pfPos(p), tg = channel ? 'Channeled shot' : tier('scale') === 2 ? `Auto-stop ${y.toFixed(0)} g` : tier('scale') ? `${y.toFixed(0)} g in ${tm.toFixed(0)} s` : tier('portafilter') ? 'Even extraction' : ''; if (tg && !smartScreens()) addFloat(bx, TRAY_Y - 60, tg, channel ? '#e2564a' : '#7fe0cf', 11); }
+      { const [bx] = pfPos(p), tg = channel ? 'Channeled shot' : tier('scale') === 2 ? `Auto-stop ${y.toFixed(0)} g` : tier('scale') ? `${y.toFixed(0)} g in ${tm.toFixed(0)} s` : (tier('portafilter') || scr) ? 'Even extraction' : ''; if (tg && !smartScreens()) addFloat(bx, TRAY_Y - 60, tg, channel ? '#e2564a' : '#7fe0cf', 11); }
     }
   }
   for (const p of W.pits) {
@@ -261,7 +267,9 @@ function serveCup(c, g) {
     S.stats.served++; if (ev.stars === 5) S.stats.five++;
     S.stats.streak5 = ev.stars === 5 ? (S.stats.streak5 || 0) + 1 : 0; S.stats.bestStreak = Math.max(S.stats.bestStreak || 0, S.stats.streak5);
     if (combo >= 2) S.stats.bestCombo = Math.max(S.stats.bestCombo || 0, combo);
-    if (g.shotScore >= 0.9) S.stats.perfectShots = (S.stats.perfectShots || 0) + 1; S.stats.drinks[g.spec.id] = (S.stats.drinks[g.spec.id] || 0) + 1;
+    if (g.shotScore >= 0.9) S.stats.perfectShots = (S.stats.perfectShots || 0) + 1;
+    if (g.shotScore >= 0.9 && c.drink.shot && c.drink.shot.mist && c.drink.shot.wdt && c.drink.shot.screen) S.stats.prepShots = (S.stats.prepShots || 0) + 1;   // full prep (prep tools, build 122)
+    S.stats.drinks[g.spec.id] = (S.stats.drinks[g.spec.id] || 0) + 1;
     if (g.shotScore >= 0.9) R.perfShots = (R.perfShots || 0) + 1; if (g.milkScore >= 0.9) R.perfMilks = (R.perfMilks || 0) + 1; if (R.drinks) R.drinks[g.spec.id] = (R.drinks[g.spec.id] || 0) + 1;
     if (c.drink.art) S.stats.bestArt = Math.max(S.stats.bestArt, c.drink.art.score);
     if (c.drink.art && c.drink.art.score >= 0.7) S.stats.artServed = (S.stats.artServed || 0) + 1;   // for the camps unlock
@@ -335,19 +343,25 @@ function shotSteps(g, c) {
   const inG = gi >= 0 ? pfAt({ k: 'group', i: gi }) : null;
   if (inG && inG.job && inG.job.k === 'brew') return { wait: true, text: 'The shot is pulling…' };
   if (inG && inG.st === 'tamped') return { text: 'Tap the brew button to pull the shot', from: 'brew:' + gi, fromR: 16 };
+  const onMat0 = pfAt({ k: 'tamp' });
+  if (onMat0 && onMat0.st === 'tamped' && !onMat0.job && tier('screen') && !autoScreen() && !(onMat0.prep && onMat0.prep.screen)) return { text: 'Lay the puck screen on the tamped coffee', from: 'screen', to: 'pf:' + onMat0.id };
   const tamped = pfs.find(p => p.st === 'tamped' && p.loc.k !== 'group');
   if (tamped) { const tg = gi >= 0 && !inG ? gi : groupXs().findIndex((x, i) => !pfAt({ k: 'group', i })); if (tg >= 0) return { text: 'Lock the portafilter into the group head', from: 'pf:' + tamped.id, to: 'group:' + tg }; }
   const onMat = pfAt({ k: 'tamp' });
-  if (onMat && onMat.job) return { wait: true, text: onMat.job.k === 'dist' ? (tier('dist') === 2 ? 'Leveling the coffee…' : 'Breaking up clumps…') : 'Tamping…' };
-  if (onMat && onMat.st === 'dosed' && tier('dist') && !(onMat.prep && onMat.prep.distDone)) return { text: tier('dist') === 2 ? 'Drag the distributor onto the coffee to level it' : 'Drag the WDT tool onto the coffee to break up clumps', from: 'dist', to: 'pf:' + onMat.id };
+  if (onMat && onMat.job) return { wait: true, text: { wdt: 'Stirring out the clumps…', dist: 'Leveling the coffee…' }[onMat.job.k] || 'Tamping…' };
+  if (onMat && onMat.st === 'dosed' && tier('wdt') && !(onMat.prep && onMat.prep.wdt)) return { text: tier('wdt') === 3 ? 'Drag the spinning WDT onto the coffee' : 'Drag the WDT tool onto the coffee to break up clumps', from: 'wdt', to: 'pf:' + onMat.id };
+  if (onMat && onMat.st === 'dosed' && tier('dist') && !(onMat.prep && onMat.prep.lev)) return { text: 'Drag the distributor onto the coffee to level it', from: 'dist', to: 'pf:' + onMat.id };
   if (onMat && onMat.st === 'dosed') return { text: 'Tap the tamper to press the coffee flat (15 kg)', from: 'tamper', fromR: 22 };
   const onG = pfAt({ k: 'grinder' });
   if (onG && onG.job) return { wait: true, text: 'The grinder is dosing 18 g…' };
   if (onG && onG.st === 'dosed' && !onMat) return { text: 'Drag the dosed portafilter to the tamping mat', from: 'pf:' + onG.id, to: 'tamp' };
+  const mistIt = tier('spray') && !autoMist() && !W.mist;
+  if (onG && onG.st === 'empty' && mistIt) return { text: 'Mist the beans with the spray before you grind', from: 'spray', to: 'grinder' };
   if (onG && onG.st === 'empty') return { text: 'Tap the grinder to dose 18 g of coffee', from: 'grinder', fromR: 30 };
   if (inG && inG.st === 'used') return { text: 'Knock out the used puck', from: 'pf:' + inG.id, to: 'knock' };
   if (!onG) {
     const empty = (inG && inG.st === 'empty' && !inG.job) ? inG : pfs.find(p => p.st === 'empty' && !p.job);
+    if (empty && mistIt) return { text: 'Mist the beans with the spray, then grind', from: 'spray', to: 'grinder' };
     if (empty) return { text: 'Drag an empty portafilter under the grinder', from: 'pf:' + empty.id, to: 'grind' };
     const used = pfs.find(p => p.st === 'used' && !p.job);
     if (used) return { text: 'Knock out the used puck so you can grind fresh coffee', from: 'pf:' + used.id, to: 'knock' };

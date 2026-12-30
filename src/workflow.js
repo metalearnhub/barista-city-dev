@@ -55,8 +55,8 @@ function stepDetail(g, key) {
     case 'icecream': return 'One scoop of vanilla';
     case 'syrup': return Object.entries(s.pumps).map(([k, n]) => `${SYRUPS[k].name} ×${n}`).join(', ');
     case 'water': return `${s.water} ml${s.waterFirst ? ', before the shot' : ''}`;
-    case 'grind': return '18 g into the portafilter';
-    case 'tamp': return tier('dist') ? 'Level the bed, press 15 kg' : 'Level by hand, press 15 kg';
+    case 'grind': return tier('spray') && !autoMist() ? 'Mist the beans, 18 g into the portafilter' : '18 g into the portafilter';
+    case 'tamp': return [tier('wdt') ? 'WDT' : '', tier('dist') ? 'level' : tier('wdt') ? '' : 'level by hand', 'press 15 kg', tier('screen') && !autoScreen() ? 'puck screen on' : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase());
     case 'brew': return `${sh.name}: ${Math.round((sh.yield[0] + sh.yield[1]) / 2)} g in ~${Math.round((sh.time[0] + sh.time[1]) / 2)} s`;
     case 'steam': return `${s.milk} ml ${MILKS[s.milkType].name.toLowerCase()}, ${FOAMS[s.foam].name.toLowerCase()}, ${Math.round((s.temp[0] + s.temp[1]) / 2)} °C`;
     case 'coldmilk': return `${s.milk} ml ${MILKS[s.milkType].name.toLowerCase()}, no steaming`;

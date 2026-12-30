@@ -17,6 +17,9 @@ let S = fresh();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(fresh(), JSON.parse(raw)); } catch (e) {}
 S.settings = Object.assign(fresh().settings, S.settings || {});
 S.stats = Object.assign(fresh().stats, S.stats || {});
+// Prep tools (Dev build 126): the WDT tool and the puck screen became their own upgrade lines. An old WDT keeps a basic WDT,
+// an old palm distributor keeps the WDT and becomes the new distributor, and the old bottomless portafilter's screen comes along.
+if (!S.prepV) { const g = S.gear = S.gear || {}, d = g.dist || 0; if (d >= 1) { g.wdt = Math.max(g.wdt || 0, 1); g.dist = d >= 2 ? 1 : 0; } if ((g.portafilter || 0) >= 1) g.screen = Math.max(g.screen || 0, 1); S.prepV = 1; }
 if (!S.settings.mode) S.settings.mode = S.settings.coach === false ? 'pro' : 'easy';
 // One-time fill for saves made before the Brag stats existed: only what the old save proves, marked as "at least".
 if (!S.stats.backfill && S.stats.served > 0 && ['bestStreak', 'perfectShots', 'quests', 'cleanShifts'].some(k => S.stats[k] === undefined)) {
@@ -60,6 +63,18 @@ const machNew = () => featOn('farms');
 const mach = k => (machNew() ? MACH : MACH_OLD)[k][k === 'th' ? tier('thermo') : tier('machine')];
 const smartScreens = () => machNew() && tier('machine') === 3 && (mode() !== 'pro' || S.settings.smartScreen !== false);
 const wandCount = () => tier('machine') >= 1 || tier('pitcher') >= 2 ? 2 : 1;
+// Prep tools (Dev build 126, his ask). add = how much each tool evens the coffee bed (0.85 by hand, 1 = perfect);
+// dur = seconds the tool takes; spray loss = grams static keeps in the grinder (no spray, then each tier);
+// screen ch = channeling chance multiplier, time = shot time spread multiplier, q = shot quality bonus.
+const PREP = { wdt: { add: [0, 0.09, 0.12, 0.15], dur: [0, 1.2, 0.9, 0.5] }, dist: { add: [0, 0.06], dur: [0, 0.7] },
+  spray: { loss: [0.3, 0.12, 0.04, 0], add: [0, 0.02, 0.03, 0.04] }, screen: { ch: [1, 0.55, 0.3, 0.12], time: [1, 0.85, 0.7, 0.6], q: [0, 0.01, 0.02, 0.03] } };
+const autoMist = () => tier('spray') === 3, autoScreen = () => tier('screen') === 3;
+function prepBed(pr) {
+  const add = (pr.wdt ? PREP.wdt.add[pr.wdt] : 0) + (pr.lev ? PREP.dist.add[1] : 0) + (pr.mist ? PREP.spray.add[pr.mist] : 0);
+  return Math.min(1.02, 0.85 + add + rnd(-0.05, 0.04) * (1 - 0.6 * Math.min(1, add / 0.2)));
+}
+// a less even bed lets water find a path through it; a puck screen spreads the water and stops most of it
+const chanChance = (bed, scr) => clamp((0.88 - bed) * 3.5, 0, 0.5) * PREP.screen.ch[scr || 0];
 
 function toast(msg, cls = '') {
   const d = document.createElement('div'); d.textContent = msg; if (cls) d.className = cls;

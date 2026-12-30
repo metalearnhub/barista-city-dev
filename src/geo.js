@@ -17,6 +17,20 @@ const unlockedTops = () => Object.keys(TOPPINGS).filter(k => TOPPINGS[k].lvl <= 
 const unlockedMilks = () => Object.keys(MILKS).filter(k => k === 'whole' || k === 'skim' || (k === 'half' ? S.lvl >= 9 : S.lvl >= 2));
 const restX = i => pitcherCount() === 1 ? 344 : [320, 370][i], REST_Y = 552;
 const KNOCK = [50, 238], DIST = [130, 138];
+// prep tools (build 126): spray stands under the grinder, WDT and distributor share the wall shelf, the puck screen hangs on a hook
+const SPRAY = [14, 214], SCREEN_P = [165, 182];
+const wdtX = () => tier('dist') ? 115 : 130, distX = () => tier('wdt') ? 143 : 130;
+const prepTool = it => it === 'spray' || it === 'wdt' || it === 'dist' || it === 'screen';
+// where a prep tool can go right now: spray onto the grinder, WDT and distributor onto a dosed puck, screen onto a tamped puck
+function prepSpot(it) {
+  if (it === 'spray') return !W.mist && !W.pfs.some(p => p.job && p.job.k === 'grind') ? 'grinder' : null;
+  const p = pfAt({ k: 'tamp' }); if (!p || p.job) return null; const pr = p.prep || {};
+  if (it === 'wdt' && p.st === 'dosed' && !pr.wdt) return 'pf:' + p.id;
+  if (it === 'dist' && p.st === 'dosed' && !pr.lev) return 'pf:' + p.id;
+  if (it === 'screen' && p.st === 'tamped' && !pr.screen) return 'pf:' + p.id;
+  return null;
+}
+const PREP_WHY = { spray: 'Mist the beans before you grind: drag the spray onto the grinder', wdt: 'Put the dosed portafilter on the tamp mat, then stir it with the WDT tool', dist: 'Put the dosed portafilter on the tamp mat, then level it', screen: 'Tamp the coffee first, then lay the puck screen on it' };
 const DRAWERS = [
   { k: 'milk', name: 'Milk', x: 39, items: () => unlockedMilks().map(k => 'milk:' + k), icon: (x, y) => `<path d="M${x - 10} ${y + 10} v-20 l5 -7 h10 l5 7 v20z" fill="#fbf7ef" stroke="#b9ad98"/><rect x="${x - 10}" y="${y - 6}" width="20" height="7" fill="#2aa392"/>` },
   { k: 'syr', name: 'Syrups', x: 113, items: () => unlockedSyrups().map(k => 'syr:' + k), icon: (x, y) => `<rect x="${x - 9}" y="${y - 8}" width="18" height="20" rx="4" fill="#c9822f"/><rect x="${x - 2}" y="${y - 16}" width="4" height="8" fill="#ccc"/><rect x="${x - 2}" y="${y - 18}" width="10" height="3" fill="#ccc"/>` },
@@ -40,7 +54,7 @@ const W = { pfs: [], cups: [], pits: [], sel: null, nid: 1 };
 function resetWorld() {
   stopAllJobs(); if (typeof closeMachine === 'function' && machOpen) closeMachine();
   W.pfs = groupXs().map((x, i) => ({ id: 'p' + i, loc: { k: 'group', i }, st: 'empty', job: null, prep: null }));
-  W.cups = []; W.sel = null; picked = null; W.grpShot = [];
+  W.cups = []; W.sel = null; picked = null; W.grpShot = []; W.mist = false; W.mess = 0;
   W.pits = Array.from({ length: pitcherCount() }, (_, i) => ({ id: 'm' + i, loc: { k: 'rest', i }, milk: null, job: null }));
 }
 const cupById = id => W.cups.find(c => c.id === id);
@@ -88,8 +102,10 @@ function pfSVG(p, x, y, sc = 1.35) {
   const bed = { empty: '', dosing: `<ellipse cx="0" cy="-1" rx="${7 * Math.min(1, (p.job ? p.job.t / p.job.dur : 1))}" ry="3" fill="#5a3320"/>`,
     dosed: '<path d="M-11 0 q11 -9 22 0z" fill="#5a3320"/><circle cx="-3" cy="-3" r="1" fill="#3a2116"/><circle cx="4" cy="-2" r="1" fill="#3a2116"/>',
     tamped: '<ellipse cx="0" cy="0" rx="11" ry="2.6" fill="#4a2a17"/>', used: '<ellipse cx="0" cy="0" rx="11" ry="2.6" fill="#2a1a10"/><circle cx="-4" cy="-.5" r="1" fill="#6b4a35"/>' }[p.job && p.job.k === 'grind' ? 'dosing' : p.st] || '';
+  const scr = p.prep && p.prep.screen && (p.st === 'tamped' || p.st === 'used') ? pmScreenFlat(p.st === 'used', p.prep.screen) : '';
+  const hole = p.st === 'used' && p.chan && !scr ? '<path d="M1 -1.2 l2.5 1 l-1.5 1.2" stroke="#d9a36a" stroke-width=".9" fill="none"/><circle cx="2.5" cy="-.2" r="1.1" fill="#120a06"/>' : '';
   return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc})"><rect x="12" y="-2" width="30" height="7" rx="3.5" fill="${tier('portafilter') ? 'url(#pmWalnut)' : '#1d1816'}"/><rect x="38" y="-2.5" width="6" height="8" rx="3" fill="${tier('portafilter') ? 'url(#pmGold)' : '#1a1a1a'}"/><rect x="11" y="-1" width="4" height="5" fill="url(#pmChromeV)"/>
-    ${tier('portafilter') ? '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="none" stroke="url(#pmChromeV)" stroke-width="2.4"/><path d="M-10 4 q10 6 20 0" fill="#c9a07a" stroke="#8a6a4a" stroke-width=".8"/>' : '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="url(#pmSteel)" stroke="#7d868e" stroke-width="1"/><path d="M-5 9 l-1.5 5 M5 9 l1.5 5" stroke="url(#pmChromeV)" stroke-width="3" stroke-linecap="round"/>'}<ellipse cx="0" cy="-2" rx="13" ry="3.4" fill="url(#pmChrome)"/>${bed}${tier('portafilter') ? pmGlint(-12, -4, p.id * 0.9, .6) : ''}</g>`;
+    ${tier('portafilter') ? '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="none" stroke="url(#pmChromeV)" stroke-width="2.4"/><path d="M-10 4 q10 6 20 0" fill="#c9a07a" stroke="#8a6a4a" stroke-width=".8"/>' : '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="url(#pmSteel)" stroke="#7d868e" stroke-width="1"/><path d="M-5 9 l-1.5 5 M5 9 l1.5 5" stroke="url(#pmChromeV)" stroke-width="3" stroke-linecap="round"/>'}<ellipse cx="0" cy="-2" rx="13" ry="3.4" fill="url(#pmChrome)"/>${bed}${hole}${scr}${tier('portafilter') ? pmGlint(-12, -4, p.id * 0.9, .6) : ''}</g>`;
 }
 function pitcherSVG(p, x, y, sc = 1, tilt = 0) {
   const m = p.milk, h = m ? clamp(m.ml / 350, 0.2, 1) * 26 : 0, fh = m && !m.cold ? h * (m.foam || 0) / 100 : 0;
@@ -124,10 +140,17 @@ function bgSVG() {
   if (tier('sign')) s += pmNeon();
   if (dec >= 2) s += pmWallArt();
   // little wall shelf for the distribution tool
-  if (tier('dist')) s += `<rect x="${DIST[0] - 24}" y="${DIST[1]}" width="48" height="5" rx="2" fill="url(#pmWalnut)"/><text x="${DIST[0]}" y="${DIST[1] + 16}" text-anchor="middle" font-size="11" font-weight="800" fill="#7a5a3a">${tier('dist') === 2 ? 'Distributor' : 'WDT tool'}</text>`;
+  if (tier('wdt') || tier('dist')) { const both = tier('wdt') && tier('dist');
+    s += `<rect x="${both ? 101 : DIST[0] - 24}" y="${DIST[1]}" width="${both ? 56 : 48}" height="5" rx="2" fill="url(#pmWalnut)"/>`;
+    if (tier('wdt')) s += `<text x="${wdtX()}" y="${DIST[1] + 15}" text-anchor="middle" font-size="${both ? 9.5 : 11}" font-weight="800" fill="#7a5a3a">WDT</text>`;
+    if (tier('dist')) s += `<text x="${distX()}" y="${DIST[1] + 15}" text-anchor="middle" font-size="${both ? 9.5 : 11}" font-weight="800" fill="#7a5a3a">Level</text>`; }
+  if (autoMist()) s += pmAutoMist();
+  if (tier('screen') && !autoScreen()) s += `<path d="M${SCREEN_P[0] - 4} ${SCREEN_P[1] - 20} h8 v3 h-3 v5 h-2 v-5 h-3z" fill="url(#pmChromeV)"/><text x="${SCREEN_P[0]}" y="${SCREEN_P[1] + 25}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#7a5a3a">Screen</text>`;
+  if (tier('spray') && !autoMist()) s += `<ellipse cx="${SPRAY[0]}" cy="${SPRAY[1] + 1}" rx="11" ry="2.5" fill="rgba(0,0,0,.18)"/>`;
   // machine
   const gx = groupXs();
   s += pmMachine(gx);
+  if (autoScreen()) s += pmGroupScreens(gx);
   // back counter
   s += `<rect y="230" width="${VW}" height="24" fill="url(#wood2)"/><rect y="228" width="${VW}" height="4" fill="#c08a5c"/>
     <rect x="${TAMP[0] - 24}" y="${TAMP[1] + 2}" width="48" height="10" rx="4" fill="url(#pmOnyx)"/>`;
@@ -231,12 +254,27 @@ function liveScene() {
   // tamper
   const tp = pfAt({ k: 'tamp' }), tj = tp && tp.job && tp.job.k === 'tamp' ? clamp(tp.job.t / tp.job.dur, 0, 1) : 0;
   const ty = tp ? TAMP[1] - 40 + (tj ? Math.sin(tj * Math.PI) * 16 : 0) : TAMP[1] - 34;
-  if (tier('dist') && !hide('dist')) {
-    const dj = tp && tp.job && tp.job.k === 'dist' ? clamp(tp.job.t / tp.job.dur, 0, 1) : null;
-    if (dj != null) { const [px, py] = pfPos(tp); s += distArt(px + (tier('dist') === 1 ? Math.sin(dj * 40) * 5 : 0), py - 6, tier('dist') === 2 ? dj * 720 : 0); }
-    else s += `<g data-it="dist"><rect x="${DIST[0] - 26}" y="${DIST[1] - 46}" width="52" height="64" fill="transparent"/>${picked && picked.it === 'dist' ? `<circle class="pickring" cx="${DIST[0]}" cy="${DIST[1] - 14}" r="22"/>` : ''}${distArt(DIST[0], DIST[1], 0)}</g>`;
+  let jobArt = '';   // a prep tool at work over the puck, drawn in front of the tamper
+  { // prep tools: static from the grinder, clumps, an uneven top, and water that hits the puck in one spot
+    const both = tier('wdt') && tier('dist'), tjob = tp && tp.job ? tp.job.k : null, jt = tp && tp.job ? clamp(tp.job.t / tp.job.dur, 0, 1) : 0, [px, py] = tp ? pfPos(tp) : [0, 0];
+    const tool = (it, x, w, art) => `<g data-it="${it}"><rect x="${x - w / 2}" y="${DIST[1] - 48}" width="${w}" height="64" fill="transparent"/>${picked && picked.it === it ? `<circle class="pickring" cx="${x}" cy="${DIST[1] - 16}" r="${both ? 15 : 22}"/>` : ''}${art}</g>`;
+    if (tier('wdt') && !hide('wdt')) {
+      if (tjob === 'wdt') jobArt = pmWdt(px + (tier('wdt') < 3 ? Math.sin(jt * 40) * 5 : 0), py - 6, tier('wdt') === 3 ? jt * 1440 : 0);
+      else s += tool('wdt', wdtX(), both ? 28 : 52, pmWdt(wdtX(), DIST[1], 0, 1, true));
+    }
+    if (tier('dist') && !hide('dist')) {
+      if (tjob === 'dist') jobArt = pmPalm(px, py - 6, jt * 720);
+      else s += tool('dist', distX(), both ? 28 : 52, pmPalm(distX(), DIST[1], 0, both ? 0.86 : 1));
+    }
+    if (tier('spray') && !autoMist() && !hide('spray')) s += `<g data-it="spray"><rect x="0" y="152" width="28" height="64" fill="transparent"/>${picked && picked.it === 'spray' ? `<ellipse class="pickring" cx="${SPRAY[0]}" cy="${SPRAY[1] - 22}" rx="16" ry="30"/>` : ''}${pmSpray(SPRAY[0], SPRAY[1])}</g>`;
+    if (W.mist) s += [[36, 18], [47, 27], [58, 15], [66, 26], [42, 32]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#bfe8fb" stroke="#5fb8e0" stroke-width=".6" pointer-events="none"/>`).join('');
+    if (W.mistAt != null && G.t - W.mistAt < 0.9) s += pmMistCloud((G.t - W.mistAt) / 0.9);
+    const gj = W.pfs.find(p => p.job && p.job.k === 'grind'); if (gj && autoMist() && gj.job.t < 0.5) s += pmMistCloud(gj.job.t / 0.5);
+    for (let i = 0; i < (W.mess || 0); i++) s += `<circle cx="${[22, 84, 27, 80, 19, 88, 31, 75, 24][i]}" cy="${[188, 191, 193, 186, 191, 194, 196, 195, 197][i]}" r="${1 + (i % 3) * 0.4}" fill="#4a2a1a" opacity=".8" pointer-events="none"/>`;
+    if (tier('screen') && !autoScreen() && !hide('screen')) s += `<g data-it="screen"><rect x="${SCREEN_P[0] - 15}" y="${SCREEN_P[1] - 22}" width="30" height="52" fill="transparent"/>${picked && picked.it === 'screen' ? `<circle class="pickring" cx="${SCREEN_P[0]}" cy="${SCREEN_P[1]}" r="17"/>` : ''}${pmScreenFace(SCREEN_P[0], SCREEN_P[1], 12)}</g>`;
   }
   s += `<g data-it="tamper"><rect x="${TAMP[0] - 24}" y="${ty - 36}" width="48" height="66" fill="transparent"/>${pmTamper(TAMP[0], ty)}</g>`;
+  s += jobArt;
   // the machine: tap to open the bar view
   const readyN = W.cups.filter(c => { const o = orderOf(c); return o && missingParts(o.spec, c.drink).length === 0 && pumpsOk(o.spec, c.drink) && topsOk(o.spec, c.drink); }).length + W.pits.filter(p => p.milk && p.milk.steamed && !p.job).length;
   const busyN = allJobs().length;
@@ -336,6 +374,10 @@ function keyPos(key) {
     case 'knock': case 'knock2': return [KNOCK[0], KNOCK[1]];
     case 'rest': return [restX(i), REST_Y - 26];
     case 'machine': return [262, 64];
+    case 'spray': return [SPRAY[0], SPRAY[1] - 26];
+    case 'wdt': return [wdtX(), DIST[1] - 20];
+    case 'dist': return [distX(), DIST[1] - 10];
+    case 'screen': return SCREEN_P;
   }
   return null;
 }
@@ -343,7 +385,7 @@ function keyPos(key) {
 // ---------------- Pointer: drag, or tap to pick and tap to place ----------------
 let drag = null, picked = null, pan = null;
 function svgPoint(e) { const svg = $('room'), m = svg.getScreenCTM(); if (!m) return [0, 0]; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return [p.x, p.y]; }
-const DRAGGABLE = /^(pf|cup|pit|stack|milk|syr|top|ice|icecream|whip|dist)(:|$)/;
+const DRAGGABLE = /^(pf|cup|pit|stack|milk|syr|top|ice|icecream|whip|dist|wdt|spray|screen)(:|$)/;
 function onDown(e) {
   SFX.init(); startAudio();
   if (drag || pan) return;
@@ -414,7 +456,7 @@ function tapAt(it, x, y) {
     if (t && picked.it !== it) { const pit = picked.it; if (!/^(syr|top)/.test(pit)) picked = null; dropOn(pit, t.key); return; }
     if (picked.it === it) { picked = null; SFX.play('tap'); return; }
   }
-  if (it === 'dist') { const p = pfAt({ k: 'tamp' }); if (p && p.st === 'dosed' && !p.job && !(p.prep && p.prep.distDone)) { dropOn('dist', 'pf:' + p.id); return; } picked = { it }; SFX.play('tap'); toast('Put the dosed portafilter on the tamp mat, then tap it'); return; }
+  if (prepTool(it)) { const to = prepSpot(it); if (to) { dropOn(it, to); return; } picked = { it }; SFX.play('tap'); toast(PREP_WHY[it]); return; }
   if (/^(pf|cup|pit)(:|$)/.test(it) && canPick(it) && !quickTap(it)) { picked = { it }; W.sel = it.startsWith('cup:') ? cupById(it.split(':')[1]) : W.sel; SFX.play('tap'); if (it.startsWith('cup:')) { const o = orderOf(W.sel); if (o) showRecipe(o); } return; }
   if (drawerOf(it) && !it.startsWith('milk:')) {   // take it out of the tray; the tray closes so every cup is in view
     drawer = null;
@@ -438,7 +480,10 @@ function canPick(it) {
   return true;
 }
 function dragArt(it) {
-  if (it === 'dist') return distArt(0, 20, 0, 1.4);
+  if (it === 'dist') return pmPalm(0, 20, 0, 1.4);
+  if (it === 'wdt') return pmWdt(0, 20, 0, 1.4);
+  if (it === 'spray') return pmSpray(0, 30, 1.3, -20);
+  if (it === 'screen') return pmScreenFace(0, 0, 16);
   const [k, v] = it.split(':');
   if (k === 'pf') return pfSVG(pfById(v), 0, 0, 1.6);
   if (k === 'cup') { const c = cupById(v); return drawCup(c.drink, 0, 30, 70); }
@@ -471,7 +516,7 @@ function dropTargets(it) {
     if (p.milk) add('knock', 54); }
   if (k === 'milk') { W.pits.filter(p => !p.milk && !p.job).forEach(p => add('pit:' + p.id, 52)); W.cups.forEach(c => add('cup:' + c.id, 48)); }
   if (['syr', 'top', 'ice', 'icecream', 'whip'].includes(k)) W.cups.forEach(c => add('cup:' + c.id, 54));
-  if (k === 'dist') { const p = pfAt({ k: 'tamp' }); if (p && p.st === 'dosed' && !p.job && !(p.prep && p.prep.distDone)) add('pf:' + p.id, 70); }
+  if (prepTool(k)) { const to = prepSpot(k); if (to) add(to, to === 'grinder' ? 90 : 70); }
   return T;
 }
 // Nearest legal spot to the item (or to the finger), with generous reach.

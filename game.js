@@ -17,6 +17,9 @@ let S = fresh();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(fresh(), JSON.parse(raw)); } catch (e) {}
 S.settings = Object.assign(fresh().settings, S.settings || {});
 S.stats = Object.assign(fresh().stats, S.stats || {});
+// Prep tools (Dev build 126): the WDT tool and the puck screen became their own upgrade lines. An old WDT keeps a basic WDT,
+// an old palm distributor keeps the WDT and becomes the new distributor, and the old bottomless portafilter's screen comes along.
+if (!S.prepV) { const g = S.gear = S.gear || {}, d = g.dist || 0; if (d >= 1) { g.wdt = Math.max(g.wdt || 0, 1); g.dist = d >= 2 ? 1 : 0; } if ((g.portafilter || 0) >= 1) g.screen = Math.max(g.screen || 0, 1); S.prepV = 1; }
 if (!S.settings.mode) S.settings.mode = S.settings.coach === false ? 'pro' : 'easy';
 // One-time fill for saves made before the Brag stats existed: only what the old save proves, marked as "at least".
 if (!S.stats.backfill && S.stats.served > 0 && ['bestStreak', 'perfectShots', 'quests', 'cleanShifts'].some(k => S.stats[k] === undefined)) {
@@ -60,6 +63,18 @@ const machNew = () => featOn('farms');
 const mach = k => (machNew() ? MACH : MACH_OLD)[k][k === 'th' ? tier('thermo') : tier('machine')];
 const smartScreens = () => machNew() && tier('machine') === 3 && (mode() !== 'pro' || S.settings.smartScreen !== false);
 const wandCount = () => tier('machine') >= 1 || tier('pitcher') >= 2 ? 2 : 1;
+// Prep tools (Dev build 126, his ask). add = how much each tool evens the coffee bed (0.85 by hand, 1 = perfect);
+// dur = seconds the tool takes; spray loss = grams static keeps in the grinder (no spray, then each tier);
+// screen ch = channeling chance multiplier, time = shot time spread multiplier, q = shot quality bonus.
+const PREP = { wdt: { add: [0, 0.09, 0.12, 0.15], dur: [0, 1.2, 0.9, 0.5] }, dist: { add: [0, 0.06], dur: [0, 0.7] },
+  spray: { loss: [0.3, 0.12, 0.04, 0], add: [0, 0.02, 0.03, 0.04] }, screen: { ch: [1, 0.55, 0.3, 0.12], time: [1, 0.85, 0.7, 0.6], q: [0, 0.01, 0.02, 0.03] } };
+const autoMist = () => tier('spray') === 3, autoScreen = () => tier('screen') === 3;
+function prepBed(pr) {
+  const add = (pr.wdt ? PREP.wdt.add[pr.wdt] : 0) + (pr.lev ? PREP.dist.add[1] : 0) + (pr.mist ? PREP.spray.add[pr.mist] : 0);
+  return Math.min(1.02, 0.85 + add + rnd(-0.05, 0.04) * (1 - 0.6 * Math.min(1, add / 0.2)));
+}
+// a less even bed lets water find a path through it; a puck screen spreads the water and stops most of it
+const chanChance = (bed, scr) => clamp((0.88 - bed) * 3.5, 0, 0.5) * PREP.screen.ch[scr || 0];
 
 function toast(msg, cls = '') {
   const d = document.createElement('div'); d.textContent = msg; if (cls) d.className = cls;
@@ -476,8 +491,8 @@ function stepDetail(g, key) {
     case 'icecream': return 'One scoop of vanilla';
     case 'syrup': return Object.entries(s.pumps).map(([k, n]) => `${SYRUPS[k].name} ×${n}`).join(', ');
     case 'water': return `${s.water} ml${s.waterFirst ? ', before the shot' : ''}`;
-    case 'grind': return '18 g into the portafilter';
-    case 'tamp': return tier('dist') ? 'Level the bed, press 15 kg' : 'Level by hand, press 15 kg';
+    case 'grind': return tier('spray') && !autoMist() ? 'Mist the beans, 18 g into the portafilter' : '18 g into the portafilter';
+    case 'tamp': return [tier('wdt') ? 'WDT' : '', tier('dist') ? 'level' : tier('wdt') ? '' : 'level by hand', 'press 15 kg', tier('screen') && !autoScreen() ? 'puck screen on' : ''].filter(Boolean).join(', ').replace(/^./, c => c.toUpperCase());
     case 'brew': return `${sh.name}: ${Math.round((sh.yield[0] + sh.yield[1]) / 2)} g in ~${Math.round((sh.time[0] + sh.time[1]) / 2)} s`;
     case 'steam': return `${s.milk} ml ${MILKS[s.milkType].name.toLowerCase()}, ${FOAMS[s.foam].name.toLowerCase()}, ${Math.round((s.temp[0] + s.temp[1]) / 2)} °C`;
     case 'coldmilk': return `${s.milk} ml ${MILKS[s.milkType].name.toLowerCase()}, no steaming`;
@@ -517,13 +532,13 @@ function evaluate(g, drink) {
   if (s.shot && d.shot) {
     const T = SHOTS[s.shot], sh = d.shot;
     const ys = bandScore(sh.yield, T.yield, 6), ts = bandScore(sh.time, T.time, 8);
-    const ds = Math.abs(sh.dose - 18) <= 0.5 ? 1 : 0.8, dis = sh.dist >= 0.9 ? 1 : 0.6 + sh.dist * 0.4, tps = inRange(sh.tamp, [13, 17]) ? 1 : 0.8;
+    const ds = Math.abs(sh.dose - 18) <= 0.5 ? 1 : 0.8, dis = 0.9 + 0.1 * clamp((sh.dist - 0.85) / 0.15, 0, 1), tps = inRange(sh.tamp, [13, 17]) ? 1 : 0.8;
     let sc = ys * 0.35 + ts * 0.3 + ds * 0.15 + tps * 0.1 + dis * 0.1 - (sh.channel ? 0.12 : 0);
-    sc *= 1 + mach('q') + (tier('portafilter') ? 0.03 : 0);
+    sc *= 1 + mach('q') + (tier('portafilter') ? 0.03 : 0) + PREP.screen.q[sh.screen || 0];
     const notes = [];
     if (!inRange(sh.yield, T.yield)) notes.push(`${fmt1(sh.yield)} g out, aim ${T.yield.join('–')} g (a better scale helps)`);
-    if (sh.channel) notes.push('channeling: a WDT tool or distributor levels the bed');
-    if (ds < 1) notes.push(`dose ${fmt1(sh.dose)} g: a better grinder doses closer to 18 g`);
+    if (sh.channel) notes.push('channeling: water found a path through the puck. ' + (!sh.wdt ? (tier('wdt') ? 'Stir with the WDT tool first' : 'A WDT tool breaks up the clumps') : !sh.screen ? (tier('screen') ? 'Lay the puck screen on before you brew' : 'A puck screen spreads the water') : 'Better prep tools make it rarer'));
+    if (ds < 1) notes.push(`dose ${fmt1(sh.dose)} g: ` + (sh.dose < 17.5 && !sh.mist ? (tier('spray') ? 'mist the beans before you grind, so static keeps less coffee' : 'static kept some coffee in the grinder (a bean mist spray stops it)') : 'a better grinder doses closer to 18 g'));
     if (d.staleShot) { sc -= 0.15; notes.push('the shot waited too long and lost its crema: steam the milk while it pulls'); }
     add(T.name, sc, 3, notes.join('; ') || `${fmt1(sh.yield)} g in ${Math.round(sh.time)} s`);
     g.shotScore = sc;
@@ -741,12 +756,52 @@ function pmMachine(gx) {
   return s;
 }
 
-// ---------- distribution tool (WDT: walnut knob and needles, palm: brushed steel puck) ----------
-function pmDist(x, y, spin = 0, sc = 1) {
-  const t = tier('dist');
-  if (t === 2) return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-15" y="-16" width="30" height="16" rx="5" fill="url(#pmChromeV)"/><rect x="-15" y="-16" width="30" height="16" rx="5" fill="url(#pmBrushed)"/><ellipse cy="-16" rx="15" ry="4.5" fill="url(#pmOnyx)"/><path d="M${(-9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16 L${(9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16" stroke="#8a9096" stroke-width="2"/><rect x="-11" y="-9" width="22" height="5" rx="1" fill="#141317"/><text y="-5.3" text-anchor="middle" font-size="3.6" font-weight="800" fill="#ffd56b">LIVELLO</text>${pmGlint(11, -18, 0.4, .8)}</g>`;
+// ---------- prep tools at the bar (Dev build 126, his ask: WDT, spray and puck screen in basic, advanced and premium) ----------
+// WDT (Livello): Ago = walnut knob and 4 needles, Ago Fino = onyx handle and 10 fine needles in a steel stand,
+// Orbita = spinning needles in an onyx body. Distributor (Livello Palmo): brushed steel puck. Spray (Rugiada): plastic
+// mist bottle, amber glass atomizer, auto-mist nozzle on the grinder. Puck screen (Rete): steel mesh, sintered, magnetic.
+function pmWdt(x, y, spin = 0, sc = 1, shelf = false) {
+  const t = tier('wdt') || 1;
+  if (t === 3) {
+    const nd = Array.from({ length: 6 }, (_, k) => { const a = spin * Math.PI / 180 + k * Math.PI / 3, ox = Math.cos(a) * 4.5; return `<path d="M${ox.toFixed(1)} -16 v15" stroke="#e8edf1" stroke-width="${(1 + Math.sin(a) * 0.35).toFixed(2)}" opacity="${(0.65 + Math.sin(a) * 0.35).toFixed(2)}"/>`; }).join('');
+    return `<g transform="translate(${x},${y}) scale(${sc})">${nd}<rect x="-8" y="-40" width="16" height="22" rx="5" fill="url(#pmOnyx)"/><rect x="-8.5" y="-21" width="17" height="5" rx="2" fill="url(#pmChromeV)"/><rect x="-8" y="-34" width="16" height="3" fill="url(#pmGold)"/><circle cy="-42" r="3.4" fill="url(#pmGold)"/><text y="-24.5" text-anchor="middle" font-size="3.4" font-weight="800" fill="#ffd56b">ORBITA</text>${pmGlint(8, -40, 0.7, .8)}</g>`;
+  }
+  if (t === 2) {
+    const nd = Array.from({ length: 10 }, (_, k) => `<path d="M${(-4.5 + k).toFixed(1)} -21 v20" stroke="#e6ebef" stroke-width=".55"/>`).join('');
+    const stand = shelf ? `<path d="M-10 -11 h20 l-1.5 11 h-17z" fill="url(#pmChromeV)"/><path d="M-10 -11 h20" stroke="#fff" stroke-width=".8" opacity=".7"/>` : '';
+    return `<g transform="translate(${x},${y}) scale(${sc})">${nd}<rect x="-5" y="-44" width="10" height="20" rx="5" fill="url(#pmOnyx)"/><rect x="-6.5" y="-25" width="13" height="4" rx="1" fill="url(#pmGold)"/><circle cy="-44" r="2.2" fill="url(#pmGold)"/>${stand}</g>`;
+  }
   return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-7.5" y="-42" width="15" height="18" rx="7" fill="url(#pmWalnut)"/><rect x="-8" y="-25" width="16" height="4" rx="1" fill="url(#pmGold)"/>${[-4.5, -1.5, 1.5, 4.5].map(o => `<path d="M${o} -21 v20" stroke="#dfe4e8" stroke-width="1.2"/>`).join('')}</g>`;
 }
+function pmPalm(x, y, spin = 0, sc = 1) {
+  return `<g transform="translate(${x},${y}) scale(${sc})"><rect x="-15" y="-16" width="30" height="16" rx="5" fill="url(#pmChromeV)"/><rect x="-15" y="-16" width="30" height="16" rx="5" fill="url(#pmBrushed)"/><ellipse cy="-16" rx="15" ry="4.5" fill="url(#pmOnyx)"/><path d="M${(-9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16 L${(9 * Math.cos(spin * Math.PI / 180)).toFixed(1)} -16" stroke="#8a9096" stroke-width="2"/><rect x="-11" y="-9" width="22" height="5" rx="1" fill="#141317"/><text y="-5.3" text-anchor="middle" font-size="3.6" font-weight="800" fill="#ffd56b">LIVELLO</text>${pmGlint(11, -18, 0.4, .8)}</g>`;
+}
+function pmDist(x, y, spin = 0, sc = 1) { return pmPalm(x, y, spin, sc); }
+// spray bottle standing with its base at x, y (about 18 wide, 50 tall)
+function pmSpray(x, y, sc = 1, tilt = 0) {
+  const t = tier('spray') || 1;
+  const body = t === 2 ? `<path d="M-8 -30 q0 -4 4 -5 h8 q4 1 4 5 v27 q0 3 -3 3 h-10 q-3 0 -3 -3z" fill="#b9772f"/><path d="M-8 -30 q0 -4 4 -5 h8 q4 1 4 5 v27 q0 3 -3 3 h-10 q-3 0 -3 -3z" fill="url(#pmGlass)"/><rect x="-5.5" y="-22" width="11" height="9" rx="1.5" fill="#fbf4e6"/><text y="-16" text-anchor="middle" font-size="3" font-weight="800" fill="#7a4a1a">RUGIADA</text><rect x="-3" y="-39" width="6" height="5" fill="url(#pmChromeV)"/><rect x="-4" y="-46" width="8" height="7" rx="2" fill="url(#pmChrome)"/><path d="M4 -43 h3" stroke="#8a939b" stroke-width="1.6"/>${pmGlint(6, -30, 1.1, .6)}`
+    : `<path d="M-8 -28 q0 -4 4 -5 h8 q4 1 4 5 v25 q0 3 -3 3 h-10 q-3 0 -3 -3z" fill="#eaf5f8" stroke="#a9c3cc" stroke-width=".8"/><rect x="-8" y="-20" width="16" height="9" fill="#2aa392"/><text y="-14" text-anchor="middle" font-size="3.2" font-weight="800" fill="#fff">RUGIADA</text><rect x="-3" y="-37" width="6" height="5" fill="#d6e4e8"/><path d="M-5 -37 v-6 h9 l4 3 v2 h-6 v1z" fill="#fff" stroke="#a9c3cc" stroke-width=".8"/><path d="M-1 -37 q-1 5 -4 6" stroke="#2aa392" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  return `<g transform="translate(${x},${y}) scale(${sc}) rotate(${tilt})">${body}</g>`;
+}
+// auto-mist canister on the grinder (top tier): a small steel tank with a line to the hopper
+function pmAutoMist() {
+  return `<path d="M12 20 q2 -14 12 -12" stroke="url(#pmChromeV)" stroke-width="2" fill="none"/><rect x="5" y="18" width="13" height="22" rx="4" fill="url(#pmChromeV)"/><rect x="5" y="18" width="13" height="22" rx="4" fill="url(#pmBrushed)"/><path d="M11.5 24 q-3 5 0 7 q3 -2 0 -7z" fill="#5fb8e0"/><circle cx="11.5" cy="36" r="1.4" fill="#5be3c7"/>`;
+}
+function pmMistCloud(t) {   // t: 0..1 after a mist
+  const o = Math.max(0, 1 - t);
+  return `<g pointer-events="none" opacity="${o.toFixed(2)}">${[[40, 20], [52, 14], [64, 22], [48, 28], [60, 30]].map(([cx, cy], i) => `<circle cx="${cx + Math.sin(i * 2 + t * 6) * 3}" cy="${cy - t * 10}" r="${5 + t * 6}" fill="rgba(190,230,248,.55)"/>`).join('')}</g>`;
+}
+// puck screen seen from the front, hanging on its wall hook (r = radius)
+function pmScreenFace(x, y, r = 12, t = tier('screen') || 1) {
+  const mesh = t === 2 ? `<circle cx="${x}" cy="${y}" r="${r - 2}" fill="#9aa1a8"/>` + Array.from({ length: 12 }, (_, k) => `<circle cx="${(x + Math.cos(k * 2.4) * (k % 3 + 1) * r * 0.22).toFixed(1)}" cy="${(y + Math.sin(k * 2.4) * (k % 3 + 1) * r * 0.22).toFixed(1)}" r=".7" fill="#c9d0d6"/>`).join('')
+    : `<circle cx="${x}" cy="${y}" r="${r - 2}" fill="#d9dee2"/>` + [-0.6, -0.3, 0, 0.3, 0.6].map(o => `<path d="M${x - r * 0.75} ${(y + o * r).toFixed(1)}h${r * 1.5}M${(x + o * r).toFixed(1)} ${y - r * 0.75}v${r * 1.5}" stroke="#9aa3ab" stroke-width=".5"/>`).join('');
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#pmChrome)"/>${mesh}<circle cx="${x}" cy="${y}" r="${r - 2}" fill="none" stroke="#7d868e" stroke-width=".8"/>${t === 2 ? pmGlint(x + r * 0.6, y - r * 0.6, 2.1, .6) : ''}`;
+}
+// the screen lying flat on a puck (relative to the portafilter's centre, inside its scale)
+const pmScreenFlat = (used, t) => `<ellipse cx="0" cy="-.3" rx="10.6" ry="2.4" fill="${used ? '#a7a097' : t >= 3 ? 'url(#pmGold)' : 'url(#pmChrome)'}"/><path d="M-8 -.3h16M-6 -1.4h12M-6 .8h12" stroke="${used ? '#6d655c' : '#8a939b'}" stroke-width=".4"/>`;
+// magnetic screens in every group head (top tier)
+function pmGroupScreens(gx) { return gx.map(x => `<ellipse cx="${x}" cy="${GROUP_Y - 3}" rx="12" ry="2.4" fill="url(#pmGold)"/><path d="M${x - 8} ${GROUP_Y - 3}h16" stroke="#9c6a1c" stroke-width=".5"/>`).join(''); }
 
 // ---------- tamper (at TAMP, drawn every frame) ----------
 function pmTamper(x, ty) {
@@ -805,8 +860,8 @@ const pmPitcherFill = () => ['url(#pmSteel)', 'url(#pmOnyxS)', 'url(#pmCopper)']
 const pmPitcherEdge = () => ['#8a949c', '#1f2124', '#8a4529'][tier('pitcher')];
 // ---------------- Premium gear drawings for the shop (same as the Upgrade collection page) ----------------
 // Barista City premium gear drawings. Every drawing is an SVG string in a 240 x 180 box, floor at y 166.
-// Brands are invented for the game: Brevora (machines), Molvane (grinders), Livello (distribution),
-// Pressa (tampers), Grammo (scales), Cignetta (pitchers). No real brand marks are used.
+// Brands are invented for the game: Brevora (machines), Molvane (grinders), Livello (WDT and distribution),
+// Pressa (tampers), Grammo (scales), Cignetta (pitchers), Rugiada (bean mist), Rete (puck screens), Nudo (portafilters). No real brand marks are used.
 const GA_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="gaChrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcfd"/><stop offset=".45" stop-color="#c9d0d6"/><stop offset=".55" stop-color="#9aa4ad"/><stop offset="1" stop-color="#e4e8eb"/></linearGradient>
 <linearGradient id="gaChromeV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8e979f"/><stop offset=".35" stop-color="#f6f8f9"/><stop offset=".6" stop-color="#bfc6cc"/><stop offset="1" stop-color="#7f8891"/></linearGradient>
@@ -921,10 +976,69 @@ const GA = (() => {
       (uneven ? `<path d="M88 ${cy}q8-9 18-3t18-4 22 6" fill="none" stroke="#8a5634" stroke-width="5" stroke-linecap="round"/><circle cx="135" cy="${cy - 2}" r="3" fill="#7a4a2c"/><circle cx="104" cy="${cy + 3}" r="2.5" fill="#7a4a2c"/>` : `<ellipse cx="120" cy="${cy}" rx="34" ry="9" fill="none" stroke="#7a4a2c" stroke-width="1.5"/><ellipse cx="120" cy="${cy}" rx="22" ry="6" fill="none" stroke="#7a4a2c" stroke-width="1.2"/>`);
     let s = shadow(120, 50);
     if (t === 0) s += basket(138, true) + `<path d="M140 128c6-28 14-56 18-70 3-9 14-7 13 2l-6 40c8-2 16 2 17 10l2 18" fill="#e9b48f" stroke="#c98a6a" stroke-width="2"/><path d="M155 62q3-3 6 0" stroke="#fff" stroke-width="1.5" opacity=".6" fill="none"/>`;
-    if (t === 1) s += basket(144, true) + `<rect x="100" y="38" width="40" height="30" rx="15" fill="url(#gaWalnut)"/><rect x="104" y="64" width="32" height="8" rx="3" fill="url(#gaGold)"/>` +
-      Array.from({ length: 6 }, (_, i) => `<line x1="${108 + i * 4.8}" y1="72" x2="${108 + i * 4.8}" y2="132" stroke="#c9d0d6" stroke-width="1.4"/>`).join('') + plate(120, 52, 36, 'LIVELLO', 'rgba(0,0,0,0)', '#ffe08a', 7);
-    if (t === 2) s += basket(146, false) + `<ellipse cx="120" cy="116" rx="44" ry="13" fill="url(#gaSteel)"/><rect x="76" y="88" width="88" height="28" fill="url(#gaChromeV)"/><rect x="76" y="88" width="88" height="28" fill="url(#gaBrushed)"/><ellipse cx="120" cy="88" rx="44" ry="13" fill="url(#gaOnyx)"/>` +
+    if (t === 1) s += basket(146, false) + `<ellipse cx="120" cy="116" rx="44" ry="13" fill="url(#gaSteel)"/><rect x="76" y="88" width="88" height="28" fill="url(#gaChromeV)"/><rect x="76" y="88" width="88" height="28" fill="url(#gaBrushed)"/><ellipse cx="120" cy="88" rx="44" ry="13" fill="url(#gaOnyx)"/>` +
       Array.from({ length: 4 }, (_, i) => `<path d="M${92 + i * 18} 82q6 6 12 0" fill="none" stroke="#5a5962" stroke-width="2"/>`).join('') + `<text x="120" y="107" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="10" fill="#3a2116">LIVELLO PALMO</text>`;
+    return svg(s);
+  }
+
+  // ---------- prep tools (Dev build 126): bean mist spray (Rugiada), WDT (Livello), puck screen (Rete) ----------
+  const bed = (cx, cy, kind) => `<ellipse cx="${cx}" cy="${cy + 8}" rx="44" ry="13" fill="url(#gaSteel)"/><ellipse cx="${cx}" cy="${cy}" rx="44" ry="14" fill="url(#gaChrome)"/><ellipse cx="${cx}" cy="${cy}" rx="37" ry="11" fill="#5a3320"/>` +
+    (kind === 'clumps' ? [[-18, -2, 5], [6, 3, 4], [20, -3, 4.5], [-4, -5, 3.5], [-24, 4, 3]].map(([dx, dy, r]) => `<circle cx="${cx + dx}" cy="${cy + dy}" r="${r}" fill="#3e2214"/><circle cx="${cx + dx - r * .3}" cy="${cy + dy - r * .3}" r="${r * .35}" fill="#7a4a2c"/>`).join('')
+      : kind === 'fluffy' ? Array.from({ length: 22 }, (_, i) => `<circle cx="${cx + Math.cos(i * 2.4) * (i % 5 + 1) * 6}" cy="${cy + Math.sin(i * 2.4) * (i % 5 + 1) * 1.8}" r="1.1" fill="#7a4a2c"/>`).join('')
+      : `<ellipse cx="${cx}" cy="${cy}" rx="30" ry="8" fill="none" stroke="#7a4a2c" stroke-width="1.4"/><ellipse cx="${cx}" cy="${cy}" rx="18" ry="5" fill="none" stroke="#7a4a2c" stroke-width="1.1"/>`);
+  function spray(t) {
+    let s = shadow(120, 46);
+    if (t === 0) {
+      s += `<rect x="96" y="20" width="48" height="40" rx="8" fill="url(#gaOnyx)"/><path d="M112 60h16l-3 34h-10z" fill="url(#gaSteel)"/>` +
+        [[106, 70], [134, 76], [109, 88], [131, 92], [104, 100], [138, 104], [120, 104]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${1.6 + (i % 3) * .5}" fill="#5a3320"/>`).join('') +
+        `<path d="M86 64l8 8-6 2 8 10" stroke="#f2b632" stroke-width="3" fill="none" stroke-linejoin="round"/><path d="M156 70l-8 8 6 2-8 10" stroke="#f2b632" stroke-width="3" fill="none" stroke-linejoin="round"/>` +
+        `<path d="M90 130h60l-6 34h-48z" fill="url(#gaSteel)"/><path d="M98 132q8-12 14-4t12-6 18 8" fill="#5a3320"/><circle cx="104" cy="126" r="3" fill="#3e2214"/><circle cx="134" cy="124" r="3.5" fill="#3e2214"/>`;
+    } else if (t === 1) {
+      s += `<path d="M98 74q0-10 10-12h24q10 2 10 12v86q0 6-6 6h-32q-6 0-6-6z" fill="#eaf5f8" stroke="#a9c3cc" stroke-width="2"/><rect x="98" y="96" width="44" height="34" fill="url(#gaTeal)"/>` +
+        `<text x="120" y="111" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="10" fill="#fff">RUGIADA</text><text x="120" y="124" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="7" fill="#dff7f2">BEAN MIST</text>` +
+        `<rect x="110" y="48" width="20" height="14" fill="#d6e4e8"/><path d="M104 48v-18h30l14 9v6h-18v3z" fill="#fff" stroke="#a9c3cc" stroke-width="2"/><path d="M116 48q-2 14-12 18" stroke="#2aa392" stroke-width="6" fill="none" stroke-linecap="round"/>` +
+        [[160, 34, 5], [172, 28, 6], [176, 42, 5], [186, 34, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bfe8fb" opacity=".7"/>`).join('');
+    } else if (t === 2) {
+      s += `<path d="M100 80q0-12 12-14h16q12 2 12 14v80q0 6-6 6h-28q-6 0-6-6z" fill="#b9772f"/><path d="M100 80q0-12 12-14h16q12 2 12 14v80q0 6-6 6h-28q-6 0-6-6z" fill="url(#gaGlass)"/>` +
+        `<rect x="106" y="100" width="28" height="36" rx="3" fill="#fbf4e6"/><text x="120" y="115" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="7.5" fill="#7a4a1a">RUGIADA</text><text x="120" y="127" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="7.5" fill="#b9772f">VETRO</text>` +
+        `<rect x="112" y="50" width="16" height="16" fill="url(#gaChromeV)"/><rect x="108" y="34" width="24" height="18" rx="5" fill="url(#gaChrome)"/><path d="M132 42h12" stroke="#8e979f" stroke-width="4" stroke-linecap="round"/>` +
+        Array.from({ length: 14 }, (_, i) => `<circle cx="${152 + (i % 5) * 9 + (i % 2) * 3}" cy="${32 + Math.floor(i / 5) * 9 + (i % 3)}" r="${2 - (i % 5) * .25}" fill="#bfe8fb" opacity=".8"/>`).join('');
+    } else {
+      s += `<path d="M84 14h72l-10 46h-52z" fill="url(#gaGlass)" stroke="#c9d3da" stroke-width="3"/>` + Array.from({ length: 10 }, (_, i) => `<ellipse cx="${100 + (i % 5) * 10}" cy="${48 - Math.floor(i / 5) * 9}" rx="5" ry="3.6" fill="#6b3a22"/>`).join('') +
+        `<rect x="88" y="60" width="64" height="106" rx="12" fill="url(#gaChromeV)"/><rect x="88" y="60" width="64" height="106" rx="12" fill="url(#gaBrushed)"/>` +
+        `<rect x="160" y="40" width="26" height="54" rx="9" fill="url(#gaChromeV)"/><path d="M173 54q-8 12 0 18q8-6 0-18z" fill="#5fb8e0"/><circle cx="173" cy="84" r="3" fill="#5be3c7"/><path d="M168 40q-4-24-24-22" stroke="url(#gaChromeV)" stroke-width="5" fill="none"/>` +
+        Array.from({ length: 8 }, (_, i) => `<circle cx="${104 + (i % 4) * 10}" cy="${26 + Math.floor(i / 4) * 8}" r="1.8" fill="#bfe8fb" stroke="#5fb8e0" stroke-width=".8"/>`).join('') +
+        plate(120, 120, 56, 'RUGIADA AUTO', '#141317', '#9fe3f7', 7.5);
+    }
+    return svg(s);
+  }
+  function wdt(t) {
+    let s = shadow(120, 52);
+    if (t === 0) s += bed(120, 140, 'clumps') + `<text x="120" y="92" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="13" fill="currentColor" fill-opacity=".6">clumps</text>`;
+    if (t === 1) s += bed(120, 146, 'clumps') + `<rect x="100" y="34" width="40" height="32" rx="16" fill="url(#gaWalnut)"/><rect x="102" y="64" width="36" height="9" rx="3" fill="url(#gaGold)"/>` +
+      [-12, -4, 4, 12].map(o => `<line x1="${120 + o}" y1="73" x2="${120 + o}" y2="138" stroke="#c9d0d6" stroke-width="2.2"/>`).join('') + plate(120, 50, 36, 'LIVELLO', 'rgba(0,0,0,0)', '#ffe08a', 7);
+    if (t === 2) s += bed(92, 146, 'even') + `<ellipse cx="170" cy="118" rx="20" ry="5" fill="#2b2b2e"/>` +
+      `<rect x="162" y="56" width="16" height="44" rx="8" fill="url(#gaOnyx)"/><circle cx="170" cy="56" r="5" fill="url(#gaGold)"/><rect x="158" y="98" width="24" height="7" rx="2" fill="url(#gaGold)"/>` +
+      Array.from({ length: 10 }, (_, i) => `<line x1="${161 + i * 2}" y1="105" x2="${161 + i * 2}" y2="150" stroke="#e6ebef" stroke-width=".9"/>`).join('') +
+      `<path d="M150 118h40l-4 48h-32z" fill="url(#gaChromeV)"/><path d="M150 118h40" stroke="#fff" stroke-width="1.5" opacity=".7"/>` + plate(170, 146, 34, 'FINO', 'rgba(0,0,0,0)', '#3a2116', 7);
+    if (t === 3) s += bed(120, 148, 'fluffy') + `<ellipse cx="120" cy="124" rx="26" ry="5" fill="none" stroke="#c9d0d6" stroke-width="1.5" stroke-dasharray="4 4"/>` +
+      Array.from({ length: 6 }, (_, k) => { const a = k * Math.PI / 3 + 0.4, ox = Math.cos(a) * 14; return `<line x1="${120 + ox}" y1="96" x2="${120 + ox}" y2="${136 + Math.sin(a) * 4}" stroke="#e6ebef" stroke-width="2" opacity="${0.55 + Math.sin(a) * 0.4}"/>`; }).join('') +
+      `<rect x="96" y="30" width="48" height="56" rx="12" fill="url(#gaOnyx)"/><rect x="94" y="84" width="52" height="12" rx="4" fill="url(#gaChromeV)"/><rect x="96" y="44" width="48" height="6" fill="url(#gaGold)"/><circle cx="120" cy="26" r="9" fill="url(#gaGold)"/>` +
+      `<text x="120" y="70" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="10" fill="#ffd56b">ORBITA</text><path d="M66 92a54 16 0 0 1 22-12M174 92a54 16 0 0 0-22-12" stroke="#2aa392" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+    return svg(s);
+  }
+  function screen(t) {
+    let s = shadow(120, 56);
+    if (t === 0) s += bed(120, 140, 'even') + `<path d="M120 30v92" stroke="#9cc6d8" stroke-width="7" stroke-dasharray="10 5"/><circle cx="120" cy="138" r="9" fill="#2a170d"/><path d="M128 136q10 4 18 0M112 140q-8 4-16 0" stroke="#d9a36a" stroke-width="2" fill="none"/>` +
+      `<text x="120" y="22" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="11" fill="currentColor" fill-opacity=".6">water hits one spot</text>`;
+    const disc = (fill, holes, label, ink) => `<ellipse cx="120" cy="124" rx="70" ry="24" fill="url(#gaSteel)"/><ellipse cx="120" cy="118" rx="70" ry="24" fill="url(#gaChrome)"/><ellipse cx="120" cy="118" rx="62" ry="20" fill="${fill}"/>${holes}` +
+      plate(120, 154, 64, label, 'rgba(0,0,0,0)', ink, 8);
+    if (t === 1) s += disc('#d9dee2', Array.from({ length: 9 }, (_, i) => `<path d="M${68 + i * 13} ${118 - Math.sqrt(Math.max(0, 1 - ((i - 4) / 4.6) ** 2)) * 18}v${Math.sqrt(Math.max(0, 1 - ((i - 4) / 4.6) ** 2)) * 36}" stroke="#9aa3ab" stroke-width="1"/>`).join('') + [-12, -6, 0, 6, 12].map(o => `<path d="M${120 - Math.sqrt(Math.max(0, 1 - (o / 20) ** 2)) * 60} ${118 + o}h${Math.sqrt(Math.max(0, 1 - (o / 20) ** 2)) * 120}" stroke="#9aa3ab" stroke-width="1"/>`).join(''), 'RETE 1.0', '#3a2116');
+    if (t === 2) s += disc('#9aa1a8', Array.from({ length: 60 }, (_, i) => `<circle cx="${120 + Math.cos(i * 2.4) * (i % 6 + 1) * 9.5}" cy="${118 + Math.sin(i * 2.4) * (i % 6 + 1) * 3}" r=".9" fill="#d5dade"/>`).join(''), 'RETE SINTER', '#3a2116');
+    if (t === 3) s += `<rect x="70" y="30" width="100" height="40" rx="8" fill="url(#gaChromeV)"/><rect x="84" y="70" width="72" height="16" fill="url(#gaSteel)"/><ellipse cx="120" cy="92" rx="44" ry="10" fill="url(#gaChrome)"/><ellipse cx="120" cy="96" rx="40" ry="8" fill="url(#gaGold)"/>` +
+      Array.from({ length: 7 }, (_, i) => `<path d="M${92 + i * 9.3} 92v8" stroke="#9c6a1c" stroke-width=".8"/>`).join('') +
+      `<path d="M112 112v18a8 8 0 0 0 16 0v-18" stroke="#e2564a" stroke-width="8" fill="none"/><rect x="108" y="108" width="8" height="8" fill="url(#gaChrome)"/><rect x="124" y="108" width="8" height="8" fill="url(#gaChrome)"/>` +
+      plate(120, 50, 70, 'RETE MAGNETE', '#141317', '#ffd56b', 7.5) + plate(120, 156, 90, 'stays in the group', 'rgba(0,0,0,0)', '#7a5a3a', 7);
     return svg(s);
   }
 
@@ -944,8 +1058,7 @@ const GA = (() => {
     s += `<rect x="128" y="88" width="88" height="16" rx="8" fill="${t ? 'url(#gaWalnut)' : '#1d1816'}"/><rect x="120" y="90" width="14" height="12" fill="url(#gaSteel)"/>`;
     s += `<path d="M42 78h84l-8 30q-34 14-68 0z" fill="url(#gaSteel)"/><ellipse cx="84" cy="78" rx="42" ry="10" fill="url(#gaChrome)"/><ellipse cx="84" cy="78" rx="35" ry="7" fill="#5a3320"/>`;
     if (t === 0) s += `<path d="M76 112l-6 14h-8l4-14zM92 112l6 14h8l-4-14z" fill="url(#gaSteel)"/><circle cx="66" cy="130" r="3" fill="#c98a4b"/><circle cx="102" cy="130" r="3" fill="#c98a4b"/>`;
-    if (t === 1) s += `<ellipse cx="84" cy="110" rx="30" ry="5" fill="#2b2b2e"/><path d="M70 112q14 26 28 0" fill="#c98a4b"/><path d="M80 118v18M88 118v18" stroke="#b87a3d" stroke-width="3" stroke-linecap="round"/>` +
-      `<ellipse cx="190" cy="140" rx="26" ry="9" fill="url(#gaChrome)"/>` + Array.from({ length: 16 }, (_, i) => `<circle cx="${174 + (i % 8) * 4.6}" cy="${137 + Math.floor(i / 8) * 5}" r="1" fill="#7d868e"/>`).join('') + `<text x="190" y="162" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="8" fill="currentColor" fill-opacity=".7">puck screen</text>`;
+    if (t === 1) s += `<ellipse cx="84" cy="110" rx="30" ry="5" fill="#2b2b2e"/><path d="M70 112q14 26 28 0" fill="#c98a4b"/><path d="M80 118v18M88 118v18" stroke="#b87a3d" stroke-width="3" stroke-linecap="round"/>`;
     s += plate(174, 96, 40, t ? 'NUDO' : 'BREVORA', 'rgba(0,0,0,0)', t ? '#ffd56b' : '#c9b39a', 7);
     return svg(s);
   }
@@ -1021,16 +1134,19 @@ const GA = (() => {
       `<text x="166" y="94" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="34" fill="none" stroke="#ff6fb5" stroke-width="2.4">OPEN</text><text x="120" y="138" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="14" fill="#ffd56b">BARISTA CITY</text>`);
   }
 
-  return { machine, grinder, dist, tamper, portafilter, scale, pitcher, thermo, counter, decor, tipjar, pastry, sign };
+  return { machine, grinder, dist, tamper, portafilter, scale, pitcher, thermo, counter, decor, tipjar, pastry, sign, spray, wdt, screen };
 })();
 
 // brand model and short boost tags for each tier (also used by the Upgrade collection page)
 const GA_LOOK = {
   machine: [['Brevora Uno', ['1 group', '1 wand']], ['Brevora Duetto', ['2 groups', '2 wands', '+3% shots']], ['Brevora Leva', ['Lever pulls', '+6% shots', 'Faster shots']], ['Brevora Tre', ['3 groups', '+9% shots', 'Fastest steam']]],
   grinder: [['Molvane Cono', ['About 3 s', 'Dose may drift']], ['Molvane 83', ['About 2 s', 'Closer to 18 g']], ['Molvane Esatto', ['Exactly 18.0 g', 'Under 2 s']]],
-  dist: [['Your finger', ['Some channeling']], ['Livello Ago', ['Fewer channeled shots']], ['Livello Palmo', ['No channeling']]],
+  spray: [['No spray', ['Static', 'Light dose']], ['Rugiada Mist', ['Less static', 'Fuller dose']], ['Rugiada Vetro', ['Almost no static', 'No clumps']], ['Rugiada Auto', ['No static', 'No step', 'Every grind']]],
+  wdt: [['No WDT', ['Clumps stay']], ['Livello Ago', ['4 needles', 'Fewer channeled shots']], ['Livello Ago Fino', ['10 fine needles', 'No clumps', 'Faster']], ['Livello Orbita', ['Spinning needles', '0.5 s', 'Perfect bed']]],
+  dist: [['Your finger', ['Uneven top']], ['Livello Palmo', ['Flat top', 'Faster tamp']]],
+  screen: [['No screen', ['Water hits one spot']], ['Rete 1.0', ['Less channeling', 'Steadier time', '+1% shots']], ['Rete Sinter', ['Rare channeling', 'Very steady', '+2% shots']], ['Rete Magnete', ['In the group', 'No step', '+3% shots']]],
   tamper: [['Pressa 58', ['12 to 18 kg']], ['Pressa Click', ['Always 15 kg']]],
-  portafilter: [['Brevora spouted', ['Classic']], ['Nudo + screen', ['+3% shots', 'Spots channeling']]],
+  portafilter: [['Brevora spouted', ['Classic']], ['Nudo bottomless', ['+3% shots', 'Spots channeling']]],
   scale: [['Drip-tray scale', ['±2 g']], ['Grammo Timer', ['±1 g', 'Shot timer']], ['Grammo Auto', ['Auto-stop', 'Exact yield']]],
   pitcher: [['Cignetta 350', ['Simple art']], ['Cignetta Punta', ['Finer lines']], ['Cignetta Gara 600', ['Best art', '2 pitchers']]],
   thermo: [['Your hand', ['A few degrees off']], ['Termo Clip', ['±2 °C', 'Milk keeps longer']], ['Brevora AutoSteam', ['Perfect temp', 'Milk keeps 2×']]],
@@ -1070,6 +1186,20 @@ const unlockedTops = () => Object.keys(TOPPINGS).filter(k => TOPPINGS[k].lvl <= 
 const unlockedMilks = () => Object.keys(MILKS).filter(k => k === 'whole' || k === 'skim' || (k === 'half' ? S.lvl >= 9 : S.lvl >= 2));
 const restX = i => pitcherCount() === 1 ? 344 : [320, 370][i], REST_Y = 552;
 const KNOCK = [50, 238], DIST = [130, 138];
+// prep tools (build 126): spray stands under the grinder, WDT and distributor share the wall shelf, the puck screen hangs on a hook
+const SPRAY = [14, 214], SCREEN_P = [165, 182];
+const wdtX = () => tier('dist') ? 115 : 130, distX = () => tier('wdt') ? 143 : 130;
+const prepTool = it => it === 'spray' || it === 'wdt' || it === 'dist' || it === 'screen';
+// where a prep tool can go right now: spray onto the grinder, WDT and distributor onto a dosed puck, screen onto a tamped puck
+function prepSpot(it) {
+  if (it === 'spray') return !W.mist && !W.pfs.some(p => p.job && p.job.k === 'grind') ? 'grinder' : null;
+  const p = pfAt({ k: 'tamp' }); if (!p || p.job) return null; const pr = p.prep || {};
+  if (it === 'wdt' && p.st === 'dosed' && !pr.wdt) return 'pf:' + p.id;
+  if (it === 'dist' && p.st === 'dosed' && !pr.lev) return 'pf:' + p.id;
+  if (it === 'screen' && p.st === 'tamped' && !pr.screen) return 'pf:' + p.id;
+  return null;
+}
+const PREP_WHY = { spray: 'Mist the beans before you grind: drag the spray onto the grinder', wdt: 'Put the dosed portafilter on the tamp mat, then stir it with the WDT tool', dist: 'Put the dosed portafilter on the tamp mat, then level it', screen: 'Tamp the coffee first, then lay the puck screen on it' };
 const DRAWERS = [
   { k: 'milk', name: 'Milk', x: 39, items: () => unlockedMilks().map(k => 'milk:' + k), icon: (x, y) => `<path d="M${x - 10} ${y + 10} v-20 l5 -7 h10 l5 7 v20z" fill="#fbf7ef" stroke="#b9ad98"/><rect x="${x - 10}" y="${y - 6}" width="20" height="7" fill="#2aa392"/>` },
   { k: 'syr', name: 'Syrups', x: 113, items: () => unlockedSyrups().map(k => 'syr:' + k), icon: (x, y) => `<rect x="${x - 9}" y="${y - 8}" width="18" height="20" rx="4" fill="#c9822f"/><rect x="${x - 2}" y="${y - 16}" width="4" height="8" fill="#ccc"/><rect x="${x - 2}" y="${y - 18}" width="10" height="3" fill="#ccc"/>` },
@@ -1093,7 +1223,7 @@ const W = { pfs: [], cups: [], pits: [], sel: null, nid: 1 };
 function resetWorld() {
   stopAllJobs(); if (typeof closeMachine === 'function' && machOpen) closeMachine();
   W.pfs = groupXs().map((x, i) => ({ id: 'p' + i, loc: { k: 'group', i }, st: 'empty', job: null, prep: null }));
-  W.cups = []; W.sel = null; picked = null; W.grpShot = [];
+  W.cups = []; W.sel = null; picked = null; W.grpShot = []; W.mist = false; W.mess = 0;
   W.pits = Array.from({ length: pitcherCount() }, (_, i) => ({ id: 'm' + i, loc: { k: 'rest', i }, milk: null, job: null }));
 }
 const cupById = id => W.cups.find(c => c.id === id);
@@ -1141,8 +1271,10 @@ function pfSVG(p, x, y, sc = 1.35) {
   const bed = { empty: '', dosing: `<ellipse cx="0" cy="-1" rx="${7 * Math.min(1, (p.job ? p.job.t / p.job.dur : 1))}" ry="3" fill="#5a3320"/>`,
     dosed: '<path d="M-11 0 q11 -9 22 0z" fill="#5a3320"/><circle cx="-3" cy="-3" r="1" fill="#3a2116"/><circle cx="4" cy="-2" r="1" fill="#3a2116"/>',
     tamped: '<ellipse cx="0" cy="0" rx="11" ry="2.6" fill="#4a2a17"/>', used: '<ellipse cx="0" cy="0" rx="11" ry="2.6" fill="#2a1a10"/><circle cx="-4" cy="-.5" r="1" fill="#6b4a35"/>' }[p.job && p.job.k === 'grind' ? 'dosing' : p.st] || '';
+  const scr = p.prep && p.prep.screen && (p.st === 'tamped' || p.st === 'used') ? pmScreenFlat(p.st === 'used', p.prep.screen) : '';
+  const hole = p.st === 'used' && p.chan && !scr ? '<path d="M1 -1.2 l2.5 1 l-1.5 1.2" stroke="#d9a36a" stroke-width=".9" fill="none"/><circle cx="2.5" cy="-.2" r="1.1" fill="#120a06"/>' : '';
   return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc})"><rect x="12" y="-2" width="30" height="7" rx="3.5" fill="${tier('portafilter') ? 'url(#pmWalnut)' : '#1d1816'}"/><rect x="38" y="-2.5" width="6" height="8" rx="3" fill="${tier('portafilter') ? 'url(#pmGold)' : '#1a1a1a'}"/><rect x="11" y="-1" width="4" height="5" fill="url(#pmChromeV)"/>
-    ${tier('portafilter') ? '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="none" stroke="url(#pmChromeV)" stroke-width="2.4"/><path d="M-10 4 q10 6 20 0" fill="#c9a07a" stroke="#8a6a4a" stroke-width=".8"/>' : '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="url(#pmSteel)" stroke="#7d868e" stroke-width="1"/><path d="M-5 9 l-1.5 5 M5 9 l1.5 5" stroke="url(#pmChromeV)" stroke-width="3" stroke-linecap="round"/>'}<ellipse cx="0" cy="-2" rx="13" ry="3.4" fill="url(#pmChrome)"/>${bed}${tier('portafilter') ? pmGlint(-12, -4, p.id * 0.9, .6) : ''}</g>`;
+    ${tier('portafilter') ? '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="none" stroke="url(#pmChromeV)" stroke-width="2.4"/><path d="M-10 4 q10 6 20 0" fill="#c9a07a" stroke="#8a6a4a" stroke-width=".8"/>' : '<path d="M-14 -2 h28 v4 q0 6 -6 7 h-16 q-6 -1 -6 -7z" fill="url(#pmSteel)" stroke="#7d868e" stroke-width="1"/><path d="M-5 9 l-1.5 5 M5 9 l1.5 5" stroke="url(#pmChromeV)" stroke-width="3" stroke-linecap="round"/>'}<ellipse cx="0" cy="-2" rx="13" ry="3.4" fill="url(#pmChrome)"/>${bed}${hole}${scr}${tier('portafilter') ? pmGlint(-12, -4, p.id * 0.9, .6) : ''}</g>`;
 }
 function pitcherSVG(p, x, y, sc = 1, tilt = 0) {
   const m = p.milk, h = m ? clamp(m.ml / 350, 0.2, 1) * 26 : 0, fh = m && !m.cold ? h * (m.foam || 0) / 100 : 0;
@@ -1177,10 +1309,17 @@ function bgSVG() {
   if (tier('sign')) s += pmNeon();
   if (dec >= 2) s += pmWallArt();
   // little wall shelf for the distribution tool
-  if (tier('dist')) s += `<rect x="${DIST[0] - 24}" y="${DIST[1]}" width="48" height="5" rx="2" fill="url(#pmWalnut)"/><text x="${DIST[0]}" y="${DIST[1] + 16}" text-anchor="middle" font-size="11" font-weight="800" fill="#7a5a3a">${tier('dist') === 2 ? 'Distributor' : 'WDT tool'}</text>`;
+  if (tier('wdt') || tier('dist')) { const both = tier('wdt') && tier('dist');
+    s += `<rect x="${both ? 101 : DIST[0] - 24}" y="${DIST[1]}" width="${both ? 56 : 48}" height="5" rx="2" fill="url(#pmWalnut)"/>`;
+    if (tier('wdt')) s += `<text x="${wdtX()}" y="${DIST[1] + 15}" text-anchor="middle" font-size="${both ? 9.5 : 11}" font-weight="800" fill="#7a5a3a">WDT</text>`;
+    if (tier('dist')) s += `<text x="${distX()}" y="${DIST[1] + 15}" text-anchor="middle" font-size="${both ? 9.5 : 11}" font-weight="800" fill="#7a5a3a">Level</text>`; }
+  if (autoMist()) s += pmAutoMist();
+  if (tier('screen') && !autoScreen()) s += `<path d="M${SCREEN_P[0] - 4} ${SCREEN_P[1] - 20} h8 v3 h-3 v5 h-2 v-5 h-3z" fill="url(#pmChromeV)"/><text x="${SCREEN_P[0]}" y="${SCREEN_P[1] + 25}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#7a5a3a">Screen</text>`;
+  if (tier('spray') && !autoMist()) s += `<ellipse cx="${SPRAY[0]}" cy="${SPRAY[1] + 1}" rx="11" ry="2.5" fill="rgba(0,0,0,.18)"/>`;
   // machine
   const gx = groupXs();
   s += pmMachine(gx);
+  if (autoScreen()) s += pmGroupScreens(gx);
   // back counter
   s += `<rect y="230" width="${VW}" height="24" fill="url(#wood2)"/><rect y="228" width="${VW}" height="4" fill="#c08a5c"/>
     <rect x="${TAMP[0] - 24}" y="${TAMP[1] + 2}" width="48" height="10" rx="4" fill="url(#pmOnyx)"/>`;
@@ -1284,12 +1423,27 @@ function liveScene() {
   // tamper
   const tp = pfAt({ k: 'tamp' }), tj = tp && tp.job && tp.job.k === 'tamp' ? clamp(tp.job.t / tp.job.dur, 0, 1) : 0;
   const ty = tp ? TAMP[1] - 40 + (tj ? Math.sin(tj * Math.PI) * 16 : 0) : TAMP[1] - 34;
-  if (tier('dist') && !hide('dist')) {
-    const dj = tp && tp.job && tp.job.k === 'dist' ? clamp(tp.job.t / tp.job.dur, 0, 1) : null;
-    if (dj != null) { const [px, py] = pfPos(tp); s += distArt(px + (tier('dist') === 1 ? Math.sin(dj * 40) * 5 : 0), py - 6, tier('dist') === 2 ? dj * 720 : 0); }
-    else s += `<g data-it="dist"><rect x="${DIST[0] - 26}" y="${DIST[1] - 46}" width="52" height="64" fill="transparent"/>${picked && picked.it === 'dist' ? `<circle class="pickring" cx="${DIST[0]}" cy="${DIST[1] - 14}" r="22"/>` : ''}${distArt(DIST[0], DIST[1], 0)}</g>`;
+  let jobArt = '';   // a prep tool at work over the puck, drawn in front of the tamper
+  { // prep tools: static from the grinder, clumps, an uneven top, and water that hits the puck in one spot
+    const both = tier('wdt') && tier('dist'), tjob = tp && tp.job ? tp.job.k : null, jt = tp && tp.job ? clamp(tp.job.t / tp.job.dur, 0, 1) : 0, [px, py] = tp ? pfPos(tp) : [0, 0];
+    const tool = (it, x, w, art) => `<g data-it="${it}"><rect x="${x - w / 2}" y="${DIST[1] - 48}" width="${w}" height="64" fill="transparent"/>${picked && picked.it === it ? `<circle class="pickring" cx="${x}" cy="${DIST[1] - 16}" r="${both ? 15 : 22}"/>` : ''}${art}</g>`;
+    if (tier('wdt') && !hide('wdt')) {
+      if (tjob === 'wdt') jobArt = pmWdt(px + (tier('wdt') < 3 ? Math.sin(jt * 40) * 5 : 0), py - 6, tier('wdt') === 3 ? jt * 1440 : 0);
+      else s += tool('wdt', wdtX(), both ? 28 : 52, pmWdt(wdtX(), DIST[1], 0, 1, true));
+    }
+    if (tier('dist') && !hide('dist')) {
+      if (tjob === 'dist') jobArt = pmPalm(px, py - 6, jt * 720);
+      else s += tool('dist', distX(), both ? 28 : 52, pmPalm(distX(), DIST[1], 0, both ? 0.86 : 1));
+    }
+    if (tier('spray') && !autoMist() && !hide('spray')) s += `<g data-it="spray"><rect x="0" y="152" width="28" height="64" fill="transparent"/>${picked && picked.it === 'spray' ? `<ellipse class="pickring" cx="${SPRAY[0]}" cy="${SPRAY[1] - 22}" rx="16" ry="30"/>` : ''}${pmSpray(SPRAY[0], SPRAY[1])}</g>`;
+    if (W.mist) s += [[36, 18], [47, 27], [58, 15], [66, 26], [42, 32]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#bfe8fb" stroke="#5fb8e0" stroke-width=".6" pointer-events="none"/>`).join('');
+    if (W.mistAt != null && G.t - W.mistAt < 0.9) s += pmMistCloud((G.t - W.mistAt) / 0.9);
+    const gj = W.pfs.find(p => p.job && p.job.k === 'grind'); if (gj && autoMist() && gj.job.t < 0.5) s += pmMistCloud(gj.job.t / 0.5);
+    for (let i = 0; i < (W.mess || 0); i++) s += `<circle cx="${[22, 84, 27, 80, 19, 88, 31, 75, 24][i]}" cy="${[188, 191, 193, 186, 191, 194, 196, 195, 197][i]}" r="${1 + (i % 3) * 0.4}" fill="#4a2a1a" opacity=".8" pointer-events="none"/>`;
+    if (tier('screen') && !autoScreen() && !hide('screen')) s += `<g data-it="screen"><rect x="${SCREEN_P[0] - 15}" y="${SCREEN_P[1] - 22}" width="30" height="52" fill="transparent"/>${picked && picked.it === 'screen' ? `<circle class="pickring" cx="${SCREEN_P[0]}" cy="${SCREEN_P[1]}" r="17"/>` : ''}${pmScreenFace(SCREEN_P[0], SCREEN_P[1], 12)}</g>`;
   }
   s += `<g data-it="tamper"><rect x="${TAMP[0] - 24}" y="${ty - 36}" width="48" height="66" fill="transparent"/>${pmTamper(TAMP[0], ty)}</g>`;
+  s += jobArt;
   // the machine: tap to open the bar view
   const readyN = W.cups.filter(c => { const o = orderOf(c); return o && missingParts(o.spec, c.drink).length === 0 && pumpsOk(o.spec, c.drink) && topsOk(o.spec, c.drink); }).length + W.pits.filter(p => p.milk && p.milk.steamed && !p.job).length;
   const busyN = allJobs().length;
@@ -1389,6 +1543,10 @@ function keyPos(key) {
     case 'knock': case 'knock2': return [KNOCK[0], KNOCK[1]];
     case 'rest': return [restX(i), REST_Y - 26];
     case 'machine': return [262, 64];
+    case 'spray': return [SPRAY[0], SPRAY[1] - 26];
+    case 'wdt': return [wdtX(), DIST[1] - 20];
+    case 'dist': return [distX(), DIST[1] - 10];
+    case 'screen': return SCREEN_P;
   }
   return null;
 }
@@ -1396,7 +1554,7 @@ function keyPos(key) {
 // ---------------- Pointer: drag, or tap to pick and tap to place ----------------
 let drag = null, picked = null, pan = null;
 function svgPoint(e) { const svg = $('room'), m = svg.getScreenCTM(); if (!m) return [0, 0]; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return [p.x, p.y]; }
-const DRAGGABLE = /^(pf|cup|pit|stack|milk|syr|top|ice|icecream|whip|dist)(:|$)/;
+const DRAGGABLE = /^(pf|cup|pit|stack|milk|syr|top|ice|icecream|whip|dist|wdt|spray|screen)(:|$)/;
 function onDown(e) {
   SFX.init(); startAudio();
   if (drag || pan) return;
@@ -1467,7 +1625,7 @@ function tapAt(it, x, y) {
     if (t && picked.it !== it) { const pit = picked.it; if (!/^(syr|top)/.test(pit)) picked = null; dropOn(pit, t.key); return; }
     if (picked.it === it) { picked = null; SFX.play('tap'); return; }
   }
-  if (it === 'dist') { const p = pfAt({ k: 'tamp' }); if (p && p.st === 'dosed' && !p.job && !(p.prep && p.prep.distDone)) { dropOn('dist', 'pf:' + p.id); return; } picked = { it }; SFX.play('tap'); toast('Put the dosed portafilter on the tamp mat, then tap it'); return; }
+  if (prepTool(it)) { const to = prepSpot(it); if (to) { dropOn(it, to); return; } picked = { it }; SFX.play('tap'); toast(PREP_WHY[it]); return; }
   if (/^(pf|cup|pit)(:|$)/.test(it) && canPick(it) && !quickTap(it)) { picked = { it }; W.sel = it.startsWith('cup:') ? cupById(it.split(':')[1]) : W.sel; SFX.play('tap'); if (it.startsWith('cup:')) { const o = orderOf(W.sel); if (o) showRecipe(o); } return; }
   if (drawerOf(it) && !it.startsWith('milk:')) {   // take it out of the tray; the tray closes so every cup is in view
     drawer = null;
@@ -1491,7 +1649,10 @@ function canPick(it) {
   return true;
 }
 function dragArt(it) {
-  if (it === 'dist') return distArt(0, 20, 0, 1.4);
+  if (it === 'dist') return pmPalm(0, 20, 0, 1.4);
+  if (it === 'wdt') return pmWdt(0, 20, 0, 1.4);
+  if (it === 'spray') return pmSpray(0, 30, 1.3, -20);
+  if (it === 'screen') return pmScreenFace(0, 0, 16);
   const [k, v] = it.split(':');
   if (k === 'pf') return pfSVG(pfById(v), 0, 0, 1.6);
   if (k === 'cup') { const c = cupById(v); return drawCup(c.drink, 0, 30, 70); }
@@ -1524,7 +1685,7 @@ function dropTargets(it) {
     if (p.milk) add('knock', 54); }
   if (k === 'milk') { W.pits.filter(p => !p.milk && !p.job).forEach(p => add('pit:' + p.id, 52)); W.cups.forEach(c => add('cup:' + c.id, 48)); }
   if (['syr', 'top', 'ice', 'icecream', 'whip'].includes(k)) W.cups.forEach(c => add('cup:' + c.id, 54));
-  if (k === 'dist') { const p = pfAt({ k: 'tamp' }); if (p && p.st === 'dosed' && !p.job && !(p.prep && p.prep.distDone)) add('pf:' + p.id, 70); }
+  if (prepTool(k)) { const to = prepSpot(k); if (to) add(to, to === 'grinder' ? 90 : 70); }
   return T;
 }
 // Nearest legal spot to the item (or to the finger), with generous reach.
@@ -1587,13 +1748,15 @@ function dropOn(it, key) {
     if (tk === 'knock') { W.cups = W.cups.filter(x => x !== c); if (W.sel === c) W.sel = null; SFX.play('clank'); toast('Cup thrown out'); return; }
     placeCup(c, key); return;
   }
-  if (k === 'dist') { const p = pfById(tv); if (p && p.st === 'dosed' && !p.job) { p.job = { k: 'dist', t: 0, dur: tier('dist') === 2 ? 0.7 : 1.1 }; picked = null; SFX.play('scoop'); } return; }
+  if (k === 'wdt' || k === 'dist') { const p = pfById(tv); if (p && p.st === 'dosed' && !p.job) { p.job = { k, t: 0, dur: k === 'wdt' ? PREP.wdt.dur[tier('wdt')] : PREP.dist.dur[1] }; picked = null; SFX.play('scoop'); } return; }
+  if (k === 'spray') { if (tk === 'grinder' && !W.mist && !W.pfs.some(p => p.job && p.job.k === 'grind')) { W.mist = true; W.mistAt = G.t; picked = null; SFX.play('pour'); addFloat(52, 30, 'Beans misted', '#9fd8f0', 12); } return; }
+  if (k === 'screen') { const p = pfById(tv); if (p && p.st === 'tamped' && !p.job && p.loc.k === 'tamp' && !(p.prep && p.prep.screen)) { (p.prep = p.prep || { dose: 18, dist: 0.9, tamp: 15 }).screen = tier('screen'); picked = null; SFX.play('click'); addFloat(TAMP[0], TAMP[1] - 70, 'Puck screen on', '#7fe0cf', 12); } return; }
   if (k === 'pf') {
     const p = pfById(v);
     if (tk === 'grind') { p.loc = { k: 'grinder' }; SFX.play('click'); if (autoMachines()) startGrind(p); return; }
     if (tk === 'tamp') { p.loc = { k: 'tamp' }; SFX.play('click'); return; }
     if (tk === 'group') { p.loc = { k: 'group', i: +tv }; SFX.play('lock'); if (autoMachines() && p.st === 'tamped' && cupAt('tray', +tv)) startBrew(+tv); return; }
-    if (tk === 'knock') { const back = groupXs().findIndex((x, i) => !pfAt({ k: 'group', i })); p.st = 'empty'; p.prep = null; p.loc = back >= 0 ? { k: 'group', i: back } : { k: 'grinder' }; SFX.play('knock'); return; }
+    if (tk === 'knock') { const back = groupXs().findIndex((x, i) => !pfAt({ k: 'group', i })); p.st = 'empty'; p.prep = null; p.chan = false; p.loc = back >= 0 ? { k: 'group', i: back } : { k: 'grinder' }; SFX.play('knock'); return; }
   }
   if (k === 'pit') {
     const p = pitById(v);
@@ -1652,7 +1815,7 @@ function showRecipe(g) {
 function startGrind(p) {
   p.job = { k: 'grind', t: 0, dur: [3.2, 2.3, 1.6][tier('grinder')], h: SFX.loop('grind') };
 }
-function startTamp(p) { p.job = { k: 'tamp', t: 0, dur: [1.2, 1, 0.8][tier('dist')] * (tier('tamper') ? 0.85 : 1) }; SFX.play('tamp'); }
+function startTamp(p) { const pr = p.prep || {}; p.job = { k: 'tamp', t: 0, dur: (pr.lev ? 0.8 : pr.wdt ? 1 : 1.2) * (tier('tamper') ? 0.85 : 1) }; SFX.play('tamp'); }
 function startBrew(i) {
   const p = pfAt({ k: 'group', i });
   if (!p) { toast('Lock a tamped portafilter into this group first'); return; }
@@ -1732,18 +1895,22 @@ function tickJobs(dt) {
     if (j.k === 'brew') { const c = cupById(j.cup), T = SHOTS[j.shot], f = clamp(j.t / j.dur, 0, 1); j.layer.ml = Math.max(0, (f - 0.2) / 0.8) * (T.yield[0] + T.yield[1]) / 2; if (j.h) j.h.set(f > 0.2 ? 0.8 : 0.1); if (!c) { if (j.h) j.h.stop(); p.job = null; p.st = 'used'; continue; } }
     if (j.t < j.dur) continue;
     if (j.h) j.h.stop(); p.job = null; changed = true;
-    if (j.k === 'grind') { const t = tier('grinder'); p.st = 'dosed'; p.prep = { dose: 18 + rnd(-1, 1) * [0.7, 0.35, 0.05][t] }; SFX.play('click'); if (autoMachines() && !pfAt({ k: 'tamp' }) && G.tutorial === false && false) {} }
-    if (j.k === 'dist') { (p.prep = p.prep || { dose: 18 }).distDone = true; addFloat(TAMP[0], TAMP[1] - 70, tier('dist') === 2 ? 'Level bed' : 'WDT: no clumps', '#7fe0cf', 12); SFX.play('tap'); }
-    if (j.k === 'tamp') { p.st = 'tamped'; Object.assign(p.prep = p.prep || { dose: 18 }, { dist: [0.86, 0.95, 1][p.prep && p.prep.distDone ? tier('dist') : 0] + rnd(-0.05, 0.04), tamp: tier('tamper') ? 15 : rnd(12.5, 17.5) }); SFX.play('knock'); const tags = [tier('tamper') ? '15 kg' : ''].filter(Boolean); if (tags.length) addFloat(TAMP[0], TAMP[1] - 70, tags.join(' · '), '#7fe0cf', 12); }
+    if (j.k === 'grind') { const t = tier('grinder'), st = tier('spray'), mist = autoMist() || W.mist, loss = mist ? rnd(0, 1) * PREP.spray.loss[st] : rnd(0.05, PREP.spray.loss[0]);
+      p.st = 'dosed'; p.prep = { dose: 18 + rnd(-1, 1) * [0.7, 0.35, 0.05][t] - loss, mist: mist ? st : 0 }; W.mist = false; SFX.play('click');
+      if (!mist) W.mess = Math.min(9, (W.mess || 0) + 1);
+      if (st) addFloat(52, 150, mist ? (autoMist() ? 'Auto-mist: no static' : 'No static') : `Static: −${loss.toFixed(1)} g`, mist ? '#9fd8f0' : '#f2b632', 11); }
+    if (j.k === 'wdt') { const pr = p.prep = p.prep || { dose: 18 }; pr.wdt = tier('wdt'); addFloat(TAMP[0], TAMP[1] - 70, ['', 'WDT: most clumps gone', 'WDT: no clumps', 'Even, fluffy bed'][pr.wdt], '#7fe0cf', 12); SFX.play('tap'); }
+    if (j.k === 'dist') { (p.prep = p.prep || { dose: 18 }).lev = 1; addFloat(TAMP[0], TAMP[1] - 70, 'Level bed', '#7fe0cf', 12); SFX.play('tap'); }
+    if (j.k === 'tamp') { p.st = 'tamped'; const pr = p.prep = p.prep || { dose: 18 }; Object.assign(pr, { dist: prepBed(pr), tamp: tier('tamper') ? 15 : rnd(12.5, 17.5) }); SFX.play('knock'); const tags = [tier('tamper') ? '15 kg' : ''].filter(Boolean); if (tags.length) addFloat(TAMP[0], TAMP[1] - 70, tags.join(' · '), '#7fe0cf', 12); }
     if (j.k === 'brew') {
       const c = cupById(j.cup), T = SHOTS[j.shot], v = [2.2, 1.2, 0.5][tier('scale')] * mach('shot'), pr = p.prep || { dose: 18, dist: 0.9, tamp: 15 };
-      const channel = pr.dist < 0.83 && Math.random() < 0.5;
-      const y = (T.yield[0] + T.yield[1]) / 2 + rnd(-1, 1) * v, tm = (T.time[0] + T.time[1]) / 2 + rnd(-1, 1) * v * 1.5 - (channel ? 4 : 0);
-      c.drink.shot = { yield: y, time: tm, dose: pr.dose, tamp: pr.tamp, dist: pr.dist, channel }; j.layer.ml = y;
+      const scr = autoScreen() ? 3 : (pr.screen || 0), channel = Math.random() < chanChance(pr.dist, scr);
+      const y = (T.yield[0] + T.yield[1]) / 2 + rnd(-1, 1) * v, tm = (T.time[0] + T.time[1]) / 2 + rnd(-1, 1) * v * 1.5 * PREP.screen.time[scr] - (channel ? 4 : 0);
+      c.drink.shot = { yield: y, time: tm, dose: pr.dose, tamp: pr.tamp, dist: pr.dist, channel, screen: scr, mist: pr.mist || 0, wdt: pr.wdt || 0 }; j.layer.ml = y; p.chan = channel;
       c.drink.shotAt = G.t; if (c.drink.milk) c.drink.shotAfterMilk = true;
       p.st = 'used'; SFX.play('click');
       (W.grpShot = W.grpShot || [])[p.loc.i] = { y, tm, ok: inRange(y, T.yield) && inRange(tm, T.time) && !channel };
-      { const [bx] = pfPos(p), tg = channel ? 'Channeled shot' : tier('scale') === 2 ? `Auto-stop ${y.toFixed(0)} g` : tier('scale') ? `${y.toFixed(0)} g in ${tm.toFixed(0)} s` : tier('portafilter') ? 'Even extraction' : ''; if (tg && !smartScreens()) addFloat(bx, TRAY_Y - 60, tg, channel ? '#e2564a' : '#7fe0cf', 11); }
+      { const [bx] = pfPos(p), tg = channel ? 'Channeled shot' : tier('scale') === 2 ? `Auto-stop ${y.toFixed(0)} g` : tier('scale') ? `${y.toFixed(0)} g in ${tm.toFixed(0)} s` : (tier('portafilter') || scr) ? 'Even extraction' : ''; if (tg && !smartScreens()) addFloat(bx, TRAY_Y - 60, tg, channel ? '#e2564a' : '#7fe0cf', 11); }
     }
   }
   for (const p of W.pits) {
@@ -1820,7 +1987,9 @@ function serveCup(c, g) {
     S.stats.served++; if (ev.stars === 5) S.stats.five++;
     S.stats.streak5 = ev.stars === 5 ? (S.stats.streak5 || 0) + 1 : 0; S.stats.bestStreak = Math.max(S.stats.bestStreak || 0, S.stats.streak5);
     if (combo >= 2) S.stats.bestCombo = Math.max(S.stats.bestCombo || 0, combo);
-    if (g.shotScore >= 0.9) S.stats.perfectShots = (S.stats.perfectShots || 0) + 1; S.stats.drinks[g.spec.id] = (S.stats.drinks[g.spec.id] || 0) + 1;
+    if (g.shotScore >= 0.9) S.stats.perfectShots = (S.stats.perfectShots || 0) + 1;
+    if (g.shotScore >= 0.9 && c.drink.shot && c.drink.shot.mist && c.drink.shot.wdt && c.drink.shot.screen) S.stats.prepShots = (S.stats.prepShots || 0) + 1;   // full prep (prep tools, build 122)
+    S.stats.drinks[g.spec.id] = (S.stats.drinks[g.spec.id] || 0) + 1;
     if (g.shotScore >= 0.9) R.perfShots = (R.perfShots || 0) + 1; if (g.milkScore >= 0.9) R.perfMilks = (R.perfMilks || 0) + 1; if (R.drinks) R.drinks[g.spec.id] = (R.drinks[g.spec.id] || 0) + 1;
     if (c.drink.art) S.stats.bestArt = Math.max(S.stats.bestArt, c.drink.art.score);
     if (c.drink.art && c.drink.art.score >= 0.7) S.stats.artServed = (S.stats.artServed || 0) + 1;   // for the camps unlock
@@ -1894,19 +2063,25 @@ function shotSteps(g, c) {
   const inG = gi >= 0 ? pfAt({ k: 'group', i: gi }) : null;
   if (inG && inG.job && inG.job.k === 'brew') return { wait: true, text: 'The shot is pulling…' };
   if (inG && inG.st === 'tamped') return { text: 'Tap the brew button to pull the shot', from: 'brew:' + gi, fromR: 16 };
+  const onMat0 = pfAt({ k: 'tamp' });
+  if (onMat0 && onMat0.st === 'tamped' && !onMat0.job && tier('screen') && !autoScreen() && !(onMat0.prep && onMat0.prep.screen)) return { text: 'Lay the puck screen on the tamped coffee', from: 'screen', to: 'pf:' + onMat0.id };
   const tamped = pfs.find(p => p.st === 'tamped' && p.loc.k !== 'group');
   if (tamped) { const tg = gi >= 0 && !inG ? gi : groupXs().findIndex((x, i) => !pfAt({ k: 'group', i })); if (tg >= 0) return { text: 'Lock the portafilter into the group head', from: 'pf:' + tamped.id, to: 'group:' + tg }; }
   const onMat = pfAt({ k: 'tamp' });
-  if (onMat && onMat.job) return { wait: true, text: onMat.job.k === 'dist' ? (tier('dist') === 2 ? 'Leveling the coffee…' : 'Breaking up clumps…') : 'Tamping…' };
-  if (onMat && onMat.st === 'dosed' && tier('dist') && !(onMat.prep && onMat.prep.distDone)) return { text: tier('dist') === 2 ? 'Drag the distributor onto the coffee to level it' : 'Drag the WDT tool onto the coffee to break up clumps', from: 'dist', to: 'pf:' + onMat.id };
+  if (onMat && onMat.job) return { wait: true, text: { wdt: 'Stirring out the clumps…', dist: 'Leveling the coffee…' }[onMat.job.k] || 'Tamping…' };
+  if (onMat && onMat.st === 'dosed' && tier('wdt') && !(onMat.prep && onMat.prep.wdt)) return { text: tier('wdt') === 3 ? 'Drag the spinning WDT onto the coffee' : 'Drag the WDT tool onto the coffee to break up clumps', from: 'wdt', to: 'pf:' + onMat.id };
+  if (onMat && onMat.st === 'dosed' && tier('dist') && !(onMat.prep && onMat.prep.lev)) return { text: 'Drag the distributor onto the coffee to level it', from: 'dist', to: 'pf:' + onMat.id };
   if (onMat && onMat.st === 'dosed') return { text: 'Tap the tamper to press the coffee flat (15 kg)', from: 'tamper', fromR: 22 };
   const onG = pfAt({ k: 'grinder' });
   if (onG && onG.job) return { wait: true, text: 'The grinder is dosing 18 g…' };
   if (onG && onG.st === 'dosed' && !onMat) return { text: 'Drag the dosed portafilter to the tamping mat', from: 'pf:' + onG.id, to: 'tamp' };
+  const mistIt = tier('spray') && !autoMist() && !W.mist;
+  if (onG && onG.st === 'empty' && mistIt) return { text: 'Mist the beans with the spray before you grind', from: 'spray', to: 'grinder' };
   if (onG && onG.st === 'empty') return { text: 'Tap the grinder to dose 18 g of coffee', from: 'grinder', fromR: 30 };
   if (inG && inG.st === 'used') return { text: 'Knock out the used puck', from: 'pf:' + inG.id, to: 'knock' };
   if (!onG) {
     const empty = (inG && inG.st === 'empty' && !inG.job) ? inG : pfs.find(p => p.st === 'empty' && !p.job);
+    if (empty && mistIt) return { text: 'Mist the beans with the spray, then grind', from: 'spray', to: 'grinder' };
     if (empty) return { text: 'Drag an empty portafilter under the grinder', from: 'pf:' + empty.id, to: 'grind' };
     const used = pfs.find(p => p.st === 'used' && !p.job);
     if (used) return { text: 'Knock out the used puck so you can grind fresh coffee', from: 'pf:' + used.id, to: 'knock' };
@@ -2769,7 +2944,7 @@ function openStall() {
     return `<div class="fmStallFarm"><div class="fmCbHd"><b>${f.name}</b><span class="pill xpP">Trust ${L}</span></div>${row(reg, 3, L >= 5 ? ' · 10% off' : '')}${row(ex, 8, L >= 8 ? ` · ${exLeft(ex)} of ${EX_WEEK} left this week` : '')}</div>`;
   }).join('') : '<p class="note">The stall opens when your first farm partner says yes.</p>';
   openSheet(`<h2>Upgrades</h2><p class="note">You have <b style="color:var(--gold)">${S.coins}</b> coins.</p>
-    <div class="tabs">${['Espresso', 'Milk', 'Café', 'Farm stall'].map(g => `<button data-stg="${g}" class="${g === 'Farm stall' ? 'on' : ''}">${g}</button>`).join('')}</div>
+    <div class="tabs">${['Espresso', 'Prep', 'Milk', 'Café', 'Farm stall'].map(g => `<button data-stg="${g}" class="${g === 'Farm stall' ? 'on' : ''}">${g}</button>`).join('')}</div>
     <p class="note">Bags arrive freshly roasted and taste best from day 7 to 21. Each shift is one day.</p><div class="list">${items}</div>
     <button class="big warm" id="fmToPantry" style="margin-top:10px">Bean pantry</button>`, false);
   document.querySelectorAll('[data-stg]').forEach(b => b.onclick = () => { if (b.dataset.stg === 'Farm stall') return; shopTab = b.dataset.stg; openShop(); });
@@ -4774,7 +4949,9 @@ function technique() {
   const T = [['Dose', 'Weigh 18 g of fresh ground coffee into a double basket. Consistent dose, consistent shot.'],
     ['Ratio', 'Espresso is about 1:2: 18 g in, 36 g out. Ristretto is 1:1, lungo about 1:3.'],
     ['Time', 'A double takes 25–30 seconds. Too fast tastes sour (grind finer). Too slow tastes bitter (grind coarser).'],
-    ['Distribution and tamp', 'Level the coffee bed so water flows evenly, then tamp straight down at about 15 kg. Uneven beds cause channeling.'],
+    ['Static', 'A light mist of water on the beans before grinding stops static, so grounds don\u2019t cling to the grinder and the dose stays full.'],
+    ['Distribution and tamp', 'Stir out clumps with a WDT tool, level the coffee bed so water flows evenly, then tamp straight down at about 15 kg. Uneven beds cause channeling.'],
+    ['Puck screen', 'A thin metal screen on top of the tamped puck spreads the water from the group evenly, so it can\u2019t dig a channel through one spot.'],
     ['Work in parallel', 'Start steaming the milk while the shot pulls. Both finish together and the drink is fresh.'],
     ['Freshness', 'A shot loses its crema within about half a minute, and steamed milk separates if it waits. Pour soon.'],
     ['Stretching and texturing', 'The wand tip at the surface pulls in air (stretching, the "tss" sound). Deeper, it spins the milk into glossy microfoam.'],
@@ -4790,7 +4967,7 @@ let shopTab = 'Espresso';
 function openShop() {
   if (shopTab === 'Farm stall' && !featOn('farms')) shopTab = 'Espresso';
   if (shopTab === 'Farm stall') { openStall(); return; }
-  const groups = ['Espresso', 'Milk', 'Café'].concat(featOn('farms') ? ['Farm stall'] : []);
+  const groups = ['Espresso', 'Prep', 'Milk', 'Café'].concat(featOn('farms') ? ['Farm stall'] : []);
   openSheet(`<h2>Upgrades</h2><p class="note">You have <b style="color:var(--gold)">${S.coins}</b> coins.</p>
     <div class="tabs">${groups.map(g => `<button data-sg="${g}" class="${g === shopTab ? 'on' : ''}">${g}</button>`).join('')}</div>
     <div class="list">${GEAR.filter(g => g.group === shopTab).map(g => { const t = tier(g.id), cur = g.tiers[t], nx = g.tiers[t + 1];
@@ -5005,6 +5182,7 @@ if (restoreShift()) { closeSheet(); renderAll(); showPaused(true); }
 Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift, showPaused, endShiftEarly, jnCheck, jnClaim, jnOpenChest, jnCatchup, jnInit, openJourney, openStage, jnBoard, JN, jnCur, jnClaimable });
 Object.assign(window.__bc, { MACH, mach, smartScreens, pmGroupScreen });
 Object.assign(window.__bc, { insIos, insApp, insWhere, insNeeded, openInstall, insMaybe, insOfferDue, insArrive, insSettingsHtml });
+Object.assign(window.__bc, { PREP, prepBed, chanChance, autoMist, autoScreen, prepSpot, openGearLook, GEAR, GA, GA_LOOK });   // prep tools (build 126)
 Object.assign(window.__bc, { bcSnap, featOn, featSet, featNudge, featNudgeDue, featNudgeSheet, bcEmailFile, bcEmailCheck, featClaimUI, featCelebrate, featRefresh, openShop, openSettings, openHome, openPantry, openStall, openFarms, openCerts, openLetter, openBean, farmAccept, farmOnServe, farmShiftStart, farmSummary, farmHome, farmTrust, trustLvl, farmMastery, openCalibrate, calPull, calTarget, calMul, BEANS, FARMS, gramsOf, activeBean, freshOf });
 campExpose();
 gpExpose();
@@ -5937,6 +6115,11 @@ function achList() {
     how: n => `Pull ${n} perfect espresso shots (90% or better).`, sub: () => `${achN(st.perfectShots || 0)} perfect shots`,
     stats: () => [[achN(st.perfectShots || 0), 'perfect shots'], [achN(st.five || 0), 'five-star drinks'], [achN(st.served || 0), 'drinks served']],
     quote: () => praise('shot'), hero: (x, bx) => achHeroGear(x, bx, 'machine', st.perfectShots || 0, 'perfect espresso shots') });
+  // prep tools (build 126): shots pulled with the full prep: misted beans, WDT, puck screen
+  L.push({ id: 'prep', group: 'bar', icon: 'prep', col: '#9fd8f0', title: 'Even pucks, sweet shots', steps: [20, 100, 400], count: () => st.prepShots || 0,
+    how: n => `Pull ${n} shots of 90% or better with the full prep: mist the beans, stir with a WDT tool and use a puck screen.`, sub: () => `${achN(st.prepShots || 0)} full-prep shots`,
+    stats: () => [[achN(st.prepShots || 0), 'full-prep shots'], [achN(st.perfectShots || 0), 'perfect shots'], [tier('wdt') + tier('spray') + tier('screen') + tier('dist'), 'prep tool upgrades']],
+    quote: () => praise('shot'), hero: (x, bx) => achHeroGear(x, bx, tier('wdt') ? 'wdt' : 'screen', st.prepShots || 0, 'full-prep shots') });
   L.push({ id: 'milk', group: 'bar', icon: 'milk', col: '#e8d9c2', title: 'Silky milk, every time', steps: [25, 150, 600], count: () => st.perfMilks || 0,
     how: n => `Steam ${n} perfect milks: the right foam and temperature (90% or better).${st.milkSince ? ' Counted from this update on.' : ''}`, sub: () => `${achN(st.perfMilks || 0)} silky milk pours`,
     stats: () => [[achN(st.perfMilks || 0), 'silky milk pours'], [achN(st.artServed || 0), 'latte arts served'], [achN(st.five || 0), 'five-star drinks']],
@@ -6099,6 +6282,7 @@ const ACH_ICON = {
   art: '<circle cx="24" cy="24" r="17" fill="#fbf8f2"/><circle cx="24" cy="24" r="13" fill="#a46a3c"/><path d="M24 31c-6-4-9-7-9-10a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-3 6-9 10z" fill="#fbf4e6"/>',
   shot: '<path d="M12 17h22v8a11 11 0 0 1-22 0z" fill="#fbf8f2"/><path d="M34 19h3a4 4 0 0 1 0 8h-4" stroke="#fbf8f2" stroke-width="3" fill="none"/><ellipse cx="23" cy="18" rx="10" ry="2.6" fill="#c98a4b"/><path d="M18 8c2 2-2 4 0 6M24 7c2 2-2 4 0 6" stroke="#e8d9c2" stroke-width="2" fill="none" stroke-linecap="round"/>',
   milk: '<path d="M15 12h16l-2 6 3 18H14l3-18z" fill="#e8ecef"/><path d="M15 12h16l-1 3H16z" fill="#b9c2c8"/><path d="M31 18l7-4" stroke="#e8ecef" stroke-width="3" stroke-linecap="round"/><path d="M18 26h12" stroke="#b9c2c8" stroke-width="2"/>',
+  prep: '<rect x="18" y="6" width="12" height="14" rx="6" fill="#c98a4b"/><rect x="17" y="19" width="14" height="3" fill="#ffd56b"/><path d="M20 22v12M23 22v12M26 22v12M29 22v12" stroke="#e8ecef" stroke-width="1.6"/><ellipse cx="24" cy="37" rx="14" ry="5" fill="#5a3320" stroke="#e8ecef" stroke-width="2"/>',
   taste: '<path d="M24 8l4.7 9.6 10.5 1.5-7.6 7.4 1.8 10.5L24 32l-9.4 5 1.8-10.5-7.6-7.4 10.5-1.5z" fill="#ffc44d"/>',
   farm: '<path d="M12 36c8-6 14-14 24-24" stroke="#8a5a35" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="22" cy="20" rx="7" ry="3.5" transform="rotate(-40 22 20)" fill="#5f9a4a"/><ellipse cx="30" cy="27" rx="7" ry="3.5" transform="rotate(30 30 27)" fill="#4f7a3a"/><circle cx="18" cy="30" r="3.6" fill="#c42a22"/><circle cx="23" cy="32" r="3.6" fill="#a3191a"/>',
   book: '<path d="M10 12h13v26H10z" fill="#ffd76a"/><path d="M25 12h13v26H25z" fill="#f2c28a"/><path d="M13 30c3-4 5 2 8-3M28 30c3-4 5 2 8-3" stroke="#3a2116" stroke-width="1.8" fill="none" stroke-linecap="round"/>'

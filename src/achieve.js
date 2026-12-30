@@ -55,6 +55,11 @@ function achList() {
     how: n => `Pull ${n} perfect espresso shots (90% or better).`, sub: () => `${achN(st.perfectShots || 0)} perfect shots`,
     stats: () => [[achN(st.perfectShots || 0), 'perfect shots'], [achN(st.five || 0), 'five-star drinks'], [achN(st.served || 0), 'drinks served']],
     quote: () => praise('shot'), hero: (x, bx) => achHeroGear(x, bx, 'machine', st.perfectShots || 0, 'perfect espresso shots') });
+  // prep tools (build 126): shots pulled with the full prep: misted beans, WDT, puck screen
+  L.push({ id: 'prep', group: 'bar', icon: 'prep', col: '#9fd8f0', title: 'Even pucks, sweet shots', steps: [20, 100, 400], count: () => st.prepShots || 0,
+    how: n => `Pull ${n} shots of 90% or better with the full prep: mist the beans, stir with a WDT tool and use a puck screen.`, sub: () => `${achN(st.prepShots || 0)} full-prep shots`,
+    stats: () => [[achN(st.prepShots || 0), 'full-prep shots'], [achN(st.perfectShots || 0), 'perfect shots'], [tier('wdt') + tier('spray') + tier('screen') + tier('dist'), 'prep tool upgrades']],
+    quote: () => praise('shot'), hero: (x, bx) => achHeroGear(x, bx, tier('wdt') ? 'wdt' : 'screen', st.prepShots || 0, 'full-prep shots') });
   L.push({ id: 'milk', group: 'bar', icon: 'milk', col: '#e8d9c2', title: 'Silky milk, every time', steps: [25, 150, 600], count: () => st.perfMilks || 0,
     how: n => `Steam ${n} perfect milks: the right foam and temperature (90% or better).${st.milkSince ? ' Counted from this update on.' : ''}`, sub: () => `${achN(st.perfMilks || 0)} silky milk pours`,
     stats: () => [[achN(st.perfMilks || 0), 'silky milk pours'], [achN(st.artServed || 0), 'latte arts served'], [achN(st.five || 0), 'five-star drinks']],
@@ -217,6 +222,7 @@ const ACH_ICON = {
   art: '<circle cx="24" cy="24" r="17" fill="#fbf8f2"/><circle cx="24" cy="24" r="13" fill="#a46a3c"/><path d="M24 31c-6-4-9-7-9-10a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-3 6-9 10z" fill="#fbf4e6"/>',
   shot: '<path d="M12 17h22v8a11 11 0 0 1-22 0z" fill="#fbf8f2"/><path d="M34 19h3a4 4 0 0 1 0 8h-4" stroke="#fbf8f2" stroke-width="3" fill="none"/><ellipse cx="23" cy="18" rx="10" ry="2.6" fill="#c98a4b"/><path d="M18 8c2 2-2 4 0 6M24 7c2 2-2 4 0 6" stroke="#e8d9c2" stroke-width="2" fill="none" stroke-linecap="round"/>',
   milk: '<path d="M15 12h16l-2 6 3 18H14l3-18z" fill="#e8ecef"/><path d="M15 12h16l-1 3H16z" fill="#b9c2c8"/><path d="M31 18l7-4" stroke="#e8ecef" stroke-width="3" stroke-linecap="round"/><path d="M18 26h12" stroke="#b9c2c8" stroke-width="2"/>',
+  prep: '<rect x="18" y="6" width="12" height="14" rx="6" fill="#c98a4b"/><rect x="17" y="19" width="14" height="3" fill="#ffd56b"/><path d="M20 22v12M23 22v12M26 22v12M29 22v12" stroke="#e8ecef" stroke-width="1.6"/><ellipse cx="24" cy="37" rx="14" ry="5" fill="#5a3320" stroke="#e8ecef" stroke-width="2"/>',
   taste: '<path d="M24 8l4.7 9.6 10.5 1.5-7.6 7.4 1.8 10.5L24 32l-9.4 5 1.8-10.5-7.6-7.4 10.5-1.5z" fill="#ffc44d"/>',
   farm: '<path d="M12 36c8-6 14-14 24-24" stroke="#8a5a35" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="22" cy="20" rx="7" ry="3.5" transform="rotate(-40 22 20)" fill="#5f9a4a"/><ellipse cx="30" cy="27" rx="7" ry="3.5" transform="rotate(30 30 27)" fill="#4f7a3a"/><circle cx="18" cy="30" r="3.6" fill="#c42a22"/><circle cx="23" cy="32" r="3.6" fill="#a3191a"/>',
   book: '<path d="M10 12h13v26H10z" fill="#ffd76a"/><path d="M25 12h13v26H25z" fill="#f2c28a"/><path d="M13 30c3-4 5 2 8-3M28 30c3-4 5 2 8-3" stroke="#3a2116" stroke-width="1.8" fill="none" stroke-linecap="round"/>'

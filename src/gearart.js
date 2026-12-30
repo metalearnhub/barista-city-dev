@@ -1,7 +1,7 @@
 // ---------------- Premium gear drawings for the shop (same as the Upgrade collection page) ----------------
 // Barista City premium gear drawings. Every drawing is an SVG string in a 240 x 180 box, floor at y 166.
-// Brands are invented for the game: Brevora (machines), Molvane (grinders), Livello (distribution),
-// Pressa (tampers), Grammo (scales), Cignetta (pitchers). No real brand marks are used.
+// Brands are invented for the game: Brevora (machines), Molvane (grinders), Livello (WDT and distribution),
+// Pressa (tampers), Grammo (scales), Cignetta (pitchers), Rugiada (bean mist), Rete (puck screens), Nudo (portafilters). No real brand marks are used.
 const GA_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <linearGradient id="gaChrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcfd"/><stop offset=".45" stop-color="#c9d0d6"/><stop offset=".55" stop-color="#9aa4ad"/><stop offset="1" stop-color="#e4e8eb"/></linearGradient>
 <linearGradient id="gaChromeV" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8e979f"/><stop offset=".35" stop-color="#f6f8f9"/><stop offset=".6" stop-color="#bfc6cc"/><stop offset="1" stop-color="#7f8891"/></linearGradient>
@@ -116,10 +116,69 @@ const GA = (() => {
       (uneven ? `<path d="M88 ${cy}q8-9 18-3t18-4 22 6" fill="none" stroke="#8a5634" stroke-width="5" stroke-linecap="round"/><circle cx="135" cy="${cy - 2}" r="3" fill="#7a4a2c"/><circle cx="104" cy="${cy + 3}" r="2.5" fill="#7a4a2c"/>` : `<ellipse cx="120" cy="${cy}" rx="34" ry="9" fill="none" stroke="#7a4a2c" stroke-width="1.5"/><ellipse cx="120" cy="${cy}" rx="22" ry="6" fill="none" stroke="#7a4a2c" stroke-width="1.2"/>`);
     let s = shadow(120, 50);
     if (t === 0) s += basket(138, true) + `<path d="M140 128c6-28 14-56 18-70 3-9 14-7 13 2l-6 40c8-2 16 2 17 10l2 18" fill="#e9b48f" stroke="#c98a6a" stroke-width="2"/><path d="M155 62q3-3 6 0" stroke="#fff" stroke-width="1.5" opacity=".6" fill="none"/>`;
-    if (t === 1) s += basket(144, true) + `<rect x="100" y="38" width="40" height="30" rx="15" fill="url(#gaWalnut)"/><rect x="104" y="64" width="32" height="8" rx="3" fill="url(#gaGold)"/>` +
-      Array.from({ length: 6 }, (_, i) => `<line x1="${108 + i * 4.8}" y1="72" x2="${108 + i * 4.8}" y2="132" stroke="#c9d0d6" stroke-width="1.4"/>`).join('') + plate(120, 52, 36, 'LIVELLO', 'rgba(0,0,0,0)', '#ffe08a', 7);
-    if (t === 2) s += basket(146, false) + `<ellipse cx="120" cy="116" rx="44" ry="13" fill="url(#gaSteel)"/><rect x="76" y="88" width="88" height="28" fill="url(#gaChromeV)"/><rect x="76" y="88" width="88" height="28" fill="url(#gaBrushed)"/><ellipse cx="120" cy="88" rx="44" ry="13" fill="url(#gaOnyx)"/>` +
+    if (t === 1) s += basket(146, false) + `<ellipse cx="120" cy="116" rx="44" ry="13" fill="url(#gaSteel)"/><rect x="76" y="88" width="88" height="28" fill="url(#gaChromeV)"/><rect x="76" y="88" width="88" height="28" fill="url(#gaBrushed)"/><ellipse cx="120" cy="88" rx="44" ry="13" fill="url(#gaOnyx)"/>` +
       Array.from({ length: 4 }, (_, i) => `<path d="M${92 + i * 18} 82q6 6 12 0" fill="none" stroke="#5a5962" stroke-width="2"/>`).join('') + `<text x="120" y="107" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="10" fill="#3a2116">LIVELLO PALMO</text>`;
+    return svg(s);
+  }
+
+  // ---------- prep tools (Dev build 126): bean mist spray (Rugiada), WDT (Livello), puck screen (Rete) ----------
+  const bed = (cx, cy, kind) => `<ellipse cx="${cx}" cy="${cy + 8}" rx="44" ry="13" fill="url(#gaSteel)"/><ellipse cx="${cx}" cy="${cy}" rx="44" ry="14" fill="url(#gaChrome)"/><ellipse cx="${cx}" cy="${cy}" rx="37" ry="11" fill="#5a3320"/>` +
+    (kind === 'clumps' ? [[-18, -2, 5], [6, 3, 4], [20, -3, 4.5], [-4, -5, 3.5], [-24, 4, 3]].map(([dx, dy, r]) => `<circle cx="${cx + dx}" cy="${cy + dy}" r="${r}" fill="#3e2214"/><circle cx="${cx + dx - r * .3}" cy="${cy + dy - r * .3}" r="${r * .35}" fill="#7a4a2c"/>`).join('')
+      : kind === 'fluffy' ? Array.from({ length: 22 }, (_, i) => `<circle cx="${cx + Math.cos(i * 2.4) * (i % 5 + 1) * 6}" cy="${cy + Math.sin(i * 2.4) * (i % 5 + 1) * 1.8}" r="1.1" fill="#7a4a2c"/>`).join('')
+      : `<ellipse cx="${cx}" cy="${cy}" rx="30" ry="8" fill="none" stroke="#7a4a2c" stroke-width="1.4"/><ellipse cx="${cx}" cy="${cy}" rx="18" ry="5" fill="none" stroke="#7a4a2c" stroke-width="1.1"/>`);
+  function spray(t) {
+    let s = shadow(120, 46);
+    if (t === 0) {
+      s += `<rect x="96" y="20" width="48" height="40" rx="8" fill="url(#gaOnyx)"/><path d="M112 60h16l-3 34h-10z" fill="url(#gaSteel)"/>` +
+        [[106, 70], [134, 76], [109, 88], [131, 92], [104, 100], [138, 104], [120, 104]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${1.6 + (i % 3) * .5}" fill="#5a3320"/>`).join('') +
+        `<path d="M86 64l8 8-6 2 8 10" stroke="#f2b632" stroke-width="3" fill="none" stroke-linejoin="round"/><path d="M156 70l-8 8 6 2-8 10" stroke="#f2b632" stroke-width="3" fill="none" stroke-linejoin="round"/>` +
+        `<path d="M90 130h60l-6 34h-48z" fill="url(#gaSteel)"/><path d="M98 132q8-12 14-4t12-6 18 8" fill="#5a3320"/><circle cx="104" cy="126" r="3" fill="#3e2214"/><circle cx="134" cy="124" r="3.5" fill="#3e2214"/>`;
+    } else if (t === 1) {
+      s += `<path d="M98 74q0-10 10-12h24q10 2 10 12v86q0 6-6 6h-32q-6 0-6-6z" fill="#eaf5f8" stroke="#a9c3cc" stroke-width="2"/><rect x="98" y="96" width="44" height="34" fill="url(#gaTeal)"/>` +
+        `<text x="120" y="111" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="10" fill="#fff">RUGIADA</text><text x="120" y="124" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="7" fill="#dff7f2">BEAN MIST</text>` +
+        `<rect x="110" y="48" width="20" height="14" fill="#d6e4e8"/><path d="M104 48v-18h30l14 9v6h-18v3z" fill="#fff" stroke="#a9c3cc" stroke-width="2"/><path d="M116 48q-2 14-12 18" stroke="#2aa392" stroke-width="6" fill="none" stroke-linecap="round"/>` +
+        [[160, 34, 5], [172, 28, 6], [176, 42, 5], [186, 34, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#bfe8fb" opacity=".7"/>`).join('');
+    } else if (t === 2) {
+      s += `<path d="M100 80q0-12 12-14h16q12 2 12 14v80q0 6-6 6h-28q-6 0-6-6z" fill="#b9772f"/><path d="M100 80q0-12 12-14h16q12 2 12 14v80q0 6-6 6h-28q-6 0-6-6z" fill="url(#gaGlass)"/>` +
+        `<rect x="106" y="100" width="28" height="36" rx="3" fill="#fbf4e6"/><text x="120" y="115" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="7.5" fill="#7a4a1a">RUGIADA</text><text x="120" y="127" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="7.5" fill="#b9772f">VETRO</text>` +
+        `<rect x="112" y="50" width="16" height="16" fill="url(#gaChromeV)"/><rect x="108" y="34" width="24" height="18" rx="5" fill="url(#gaChrome)"/><path d="M132 42h12" stroke="#8e979f" stroke-width="4" stroke-linecap="round"/>` +
+        Array.from({ length: 14 }, (_, i) => `<circle cx="${152 + (i % 5) * 9 + (i % 2) * 3}" cy="${32 + Math.floor(i / 5) * 9 + (i % 3)}" r="${2 - (i % 5) * .25}" fill="#bfe8fb" opacity=".8"/>`).join('');
+    } else {
+      s += `<path d="M84 14h72l-10 46h-52z" fill="url(#gaGlass)" stroke="#c9d3da" stroke-width="3"/>` + Array.from({ length: 10 }, (_, i) => `<ellipse cx="${100 + (i % 5) * 10}" cy="${48 - Math.floor(i / 5) * 9}" rx="5" ry="3.6" fill="#6b3a22"/>`).join('') +
+        `<rect x="88" y="60" width="64" height="106" rx="12" fill="url(#gaChromeV)"/><rect x="88" y="60" width="64" height="106" rx="12" fill="url(#gaBrushed)"/>` +
+        `<rect x="160" y="40" width="26" height="54" rx="9" fill="url(#gaChromeV)"/><path d="M173 54q-8 12 0 18q8-6 0-18z" fill="#5fb8e0"/><circle cx="173" cy="84" r="3" fill="#5be3c7"/><path d="M168 40q-4-24-24-22" stroke="url(#gaChromeV)" stroke-width="5" fill="none"/>` +
+        Array.from({ length: 8 }, (_, i) => `<circle cx="${104 + (i % 4) * 10}" cy="${26 + Math.floor(i / 4) * 8}" r="1.8" fill="#bfe8fb" stroke="#5fb8e0" stroke-width=".8"/>`).join('') +
+        plate(120, 120, 56, 'RUGIADA AUTO', '#141317', '#9fe3f7', 7.5);
+    }
+    return svg(s);
+  }
+  function wdt(t) {
+    let s = shadow(120, 52);
+    if (t === 0) s += bed(120, 140, 'clumps') + `<text x="120" y="92" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="13" fill="currentColor" fill-opacity=".6">clumps</text>`;
+    if (t === 1) s += bed(120, 146, 'clumps') + `<rect x="100" y="34" width="40" height="32" rx="16" fill="url(#gaWalnut)"/><rect x="102" y="64" width="36" height="9" rx="3" fill="url(#gaGold)"/>` +
+      [-12, -4, 4, 12].map(o => `<line x1="${120 + o}" y1="73" x2="${120 + o}" y2="138" stroke="#c9d0d6" stroke-width="2.2"/>`).join('') + plate(120, 50, 36, 'LIVELLO', 'rgba(0,0,0,0)', '#ffe08a', 7);
+    if (t === 2) s += bed(92, 146, 'even') + `<ellipse cx="170" cy="118" rx="20" ry="5" fill="#2b2b2e"/>` +
+      `<rect x="162" y="56" width="16" height="44" rx="8" fill="url(#gaOnyx)"/><circle cx="170" cy="56" r="5" fill="url(#gaGold)"/><rect x="158" y="98" width="24" height="7" rx="2" fill="url(#gaGold)"/>` +
+      Array.from({ length: 10 }, (_, i) => `<line x1="${161 + i * 2}" y1="105" x2="${161 + i * 2}" y2="150" stroke="#e6ebef" stroke-width=".9"/>`).join('') +
+      `<path d="M150 118h40l-4 48h-32z" fill="url(#gaChromeV)"/><path d="M150 118h40" stroke="#fff" stroke-width="1.5" opacity=".7"/>` + plate(170, 146, 34, 'FINO', 'rgba(0,0,0,0)', '#3a2116', 7);
+    if (t === 3) s += bed(120, 148, 'fluffy') + `<ellipse cx="120" cy="124" rx="26" ry="5" fill="none" stroke="#c9d0d6" stroke-width="1.5" stroke-dasharray="4 4"/>` +
+      Array.from({ length: 6 }, (_, k) => { const a = k * Math.PI / 3 + 0.4, ox = Math.cos(a) * 14; return `<line x1="${120 + ox}" y1="96" x2="${120 + ox}" y2="${136 + Math.sin(a) * 4}" stroke="#e6ebef" stroke-width="2" opacity="${0.55 + Math.sin(a) * 0.4}"/>`; }).join('') +
+      `<rect x="96" y="30" width="48" height="56" rx="12" fill="url(#gaOnyx)"/><rect x="94" y="84" width="52" height="12" rx="4" fill="url(#gaChromeV)"/><rect x="96" y="44" width="48" height="6" fill="url(#gaGold)"/><circle cx="120" cy="26" r="9" fill="url(#gaGold)"/>` +
+      `<text x="120" y="70" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="10" fill="#ffd56b">ORBITA</text><path d="M66 92a54 16 0 0 1 22-12M174 92a54 16 0 0 0-22-12" stroke="#2aa392" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+    return svg(s);
+  }
+  function screen(t) {
+    let s = shadow(120, 56);
+    if (t === 0) s += bed(120, 140, 'even') + `<path d="M120 30v92" stroke="#9cc6d8" stroke-width="7" stroke-dasharray="10 5"/><circle cx="120" cy="138" r="9" fill="#2a170d"/><path d="M128 136q10 4 18 0M112 140q-8 4-16 0" stroke="#d9a36a" stroke-width="2" fill="none"/>` +
+      `<text x="120" y="22" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="11" fill="currentColor" fill-opacity=".6">water hits one spot</text>`;
+    const disc = (fill, holes, label, ink) => `<ellipse cx="120" cy="124" rx="70" ry="24" fill="url(#gaSteel)"/><ellipse cx="120" cy="118" rx="70" ry="24" fill="url(#gaChrome)"/><ellipse cx="120" cy="118" rx="62" ry="20" fill="${fill}"/>${holes}` +
+      plate(120, 154, 64, label, 'rgba(0,0,0,0)', ink, 8);
+    if (t === 1) s += disc('#d9dee2', Array.from({ length: 9 }, (_, i) => `<path d="M${68 + i * 13} ${118 - Math.sqrt(Math.max(0, 1 - ((i - 4) / 4.6) ** 2)) * 18}v${Math.sqrt(Math.max(0, 1 - ((i - 4) / 4.6) ** 2)) * 36}" stroke="#9aa3ab" stroke-width="1"/>`).join('') + [-12, -6, 0, 6, 12].map(o => `<path d="M${120 - Math.sqrt(Math.max(0, 1 - (o / 20) ** 2)) * 60} ${118 + o}h${Math.sqrt(Math.max(0, 1 - (o / 20) ** 2)) * 120}" stroke="#9aa3ab" stroke-width="1"/>`).join(''), 'RETE 1.0', '#3a2116');
+    if (t === 2) s += disc('#9aa1a8', Array.from({ length: 60 }, (_, i) => `<circle cx="${120 + Math.cos(i * 2.4) * (i % 6 + 1) * 9.5}" cy="${118 + Math.sin(i * 2.4) * (i % 6 + 1) * 3}" r=".9" fill="#d5dade"/>`).join(''), 'RETE SINTER', '#3a2116');
+    if (t === 3) s += `<rect x="70" y="30" width="100" height="40" rx="8" fill="url(#gaChromeV)"/><rect x="84" y="70" width="72" height="16" fill="url(#gaSteel)"/><ellipse cx="120" cy="92" rx="44" ry="10" fill="url(#gaChrome)"/><ellipse cx="120" cy="96" rx="40" ry="8" fill="url(#gaGold)"/>` +
+      Array.from({ length: 7 }, (_, i) => `<path d="M${92 + i * 9.3} 92v8" stroke="#9c6a1c" stroke-width=".8"/>`).join('') +
+      `<path d="M112 112v18a8 8 0 0 0 16 0v-18" stroke="#e2564a" stroke-width="8" fill="none"/><rect x="108" y="108" width="8" height="8" fill="url(#gaChrome)"/><rect x="124" y="108" width="8" height="8" fill="url(#gaChrome)"/>` +
+      plate(120, 50, 70, 'RETE MAGNETE', '#141317', '#ffd56b', 7.5) + plate(120, 156, 90, 'stays in the group', 'rgba(0,0,0,0)', '#7a5a3a', 7);
     return svg(s);
   }
 
@@ -139,8 +198,7 @@ const GA = (() => {
     s += `<rect x="128" y="88" width="88" height="16" rx="8" fill="${t ? 'url(#gaWalnut)' : '#1d1816'}"/><rect x="120" y="90" width="14" height="12" fill="url(#gaSteel)"/>`;
     s += `<path d="M42 78h84l-8 30q-34 14-68 0z" fill="url(#gaSteel)"/><ellipse cx="84" cy="78" rx="42" ry="10" fill="url(#gaChrome)"/><ellipse cx="84" cy="78" rx="35" ry="7" fill="#5a3320"/>`;
     if (t === 0) s += `<path d="M76 112l-6 14h-8l4-14zM92 112l6 14h8l-4-14z" fill="url(#gaSteel)"/><circle cx="66" cy="130" r="3" fill="#c98a4b"/><circle cx="102" cy="130" r="3" fill="#c98a4b"/>`;
-    if (t === 1) s += `<ellipse cx="84" cy="110" rx="30" ry="5" fill="#2b2b2e"/><path d="M70 112q14 26 28 0" fill="#c98a4b"/><path d="M80 118v18M88 118v18" stroke="#b87a3d" stroke-width="3" stroke-linecap="round"/>` +
-      `<ellipse cx="190" cy="140" rx="26" ry="9" fill="url(#gaChrome)"/>` + Array.from({ length: 16 }, (_, i) => `<circle cx="${174 + (i % 8) * 4.6}" cy="${137 + Math.floor(i / 8) * 5}" r="1" fill="#7d868e"/>`).join('') + `<text x="190" y="162" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="8" fill="currentColor" fill-opacity=".7">puck screen</text>`;
+    if (t === 1) s += `<ellipse cx="84" cy="110" rx="30" ry="5" fill="#2b2b2e"/><path d="M70 112q14 26 28 0" fill="#c98a4b"/><path d="M80 118v18M88 118v18" stroke="#b87a3d" stroke-width="3" stroke-linecap="round"/>`;
     s += plate(174, 96, 40, t ? 'NUDO' : 'BREVORA', 'rgba(0,0,0,0)', t ? '#ffd56b' : '#c9b39a', 7);
     return svg(s);
   }
@@ -216,16 +274,19 @@ const GA = (() => {
       `<text x="166" y="94" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="34" fill="none" stroke="#ff6fb5" stroke-width="2.4">OPEN</text><text x="120" y="138" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="14" fill="#ffd56b">BARISTA CITY</text>`);
   }
 
-  return { machine, grinder, dist, tamper, portafilter, scale, pitcher, thermo, counter, decor, tipjar, pastry, sign };
+  return { machine, grinder, dist, tamper, portafilter, scale, pitcher, thermo, counter, decor, tipjar, pastry, sign, spray, wdt, screen };
 })();
 
 // brand model and short boost tags for each tier (also used by the Upgrade collection page)
 const GA_LOOK = {
   machine: [['Brevora Uno', ['1 group', '1 wand']], ['Brevora Duetto', ['2 groups', '2 wands', '+3% shots']], ['Brevora Leva', ['Lever pulls', '+6% shots', 'Faster shots']], ['Brevora Tre', ['3 groups', '+9% shots', 'Fastest steam']]],
   grinder: [['Molvane Cono', ['About 3 s', 'Dose may drift']], ['Molvane 83', ['About 2 s', 'Closer to 18 g']], ['Molvane Esatto', ['Exactly 18.0 g', 'Under 2 s']]],
-  dist: [['Your finger', ['Some channeling']], ['Livello Ago', ['Fewer channeled shots']], ['Livello Palmo', ['No channeling']]],
+  spray: [['No spray', ['Static', 'Light dose']], ['Rugiada Mist', ['Less static', 'Fuller dose']], ['Rugiada Vetro', ['Almost no static', 'No clumps']], ['Rugiada Auto', ['No static', 'No step', 'Every grind']]],
+  wdt: [['No WDT', ['Clumps stay']], ['Livello Ago', ['4 needles', 'Fewer channeled shots']], ['Livello Ago Fino', ['10 fine needles', 'No clumps', 'Faster']], ['Livello Orbita', ['Spinning needles', '0.5 s', 'Perfect bed']]],
+  dist: [['Your finger', ['Uneven top']], ['Livello Palmo', ['Flat top', 'Faster tamp']]],
+  screen: [['No screen', ['Water hits one spot']], ['Rete 1.0', ['Less channeling', 'Steadier time', '+1% shots']], ['Rete Sinter', ['Rare channeling', 'Very steady', '+2% shots']], ['Rete Magnete', ['In the group', 'No step', '+3% shots']]],
   tamper: [['Pressa 58', ['12 to 18 kg']], ['Pressa Click', ['Always 15 kg']]],
-  portafilter: [['Brevora spouted', ['Classic']], ['Nudo + screen', ['+3% shots', 'Spots channeling']]],
+  portafilter: [['Brevora spouted', ['Classic']], ['Nudo bottomless', ['+3% shots', 'Spots channeling']]],
   scale: [['Drip-tray scale', ['±2 g']], ['Grammo Timer', ['±1 g', 'Shot timer']], ['Grammo Auto', ['Auto-stop', 'Exact yield']]],
   pitcher: [['Cignetta 350', ['Simple art']], ['Cignetta Punta', ['Finer lines']], ['Cignetta Gara 600', ['Best art', '2 pitchers']]],
   thermo: [['Your hand', ['A few degrees off']], ['Termo Clip', ['±2 °C', 'Milk keeps longer']], ['Brevora AutoSteam', ['Perfect temp', 'Milk keeps 2×']]],

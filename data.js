@@ -122,23 +122,42 @@ const GEAR = [
     { name: 'Large flat burr grinder', cost: 220, text: 'Faster (about 2 seconds) and closer to 18 g.' },
     { name: 'Grind-by-weight grinder', cost: 640, text: 'Exactly 18.0 g in under 2 seconds.' }
   ]},
-  { id: 'dist', group: 'Espresso', name: 'Distribution tool', tiers: [
-    { name: 'Finger leveling', cost: 0, text: 'The bed is leveled by hand. Sometimes a shot channels.' },
-    { name: 'WDT needle tool', cost: 90, text: 'Breaks up clumps. Fewer channeled shots.' },
-    { name: 'Palm distributor', cost: 240, text: 'A perfectly level bed. No channeling.' }
-  ]},
-  { id: 'tamper', group: 'Espresso', name: 'Tamper', tiers: [
-    { name: 'Basic tamper', cost: 0, text: 'Tamps somewhere between 12 and 18 kg.' },
-    { name: 'Calibrated click tamper', cost: 130, text: 'Always exactly 15 kg.' }
-  ]},
   { id: 'portafilter', group: 'Espresso', name: 'Portafilter', tiers: [
     { name: 'Spouted portafilter', cost: 0, text: 'The classic double spout.' },
-    { name: 'Bottomless portafilter + puck screen', cost: 300, text: 'Shows channeling early and evens the water: +3% shot quality.' }
+    { name: 'Bottomless portafilter', cost: 240, text: 'You see the shot flow out of the basket, so channeling shows early: +3% shot quality.' }
   ]},
   { id: 'scale', group: 'Espresso', name: 'Scale', tiers: [
     { name: 'Drip-tray scale', cost: 0, text: 'Shots land within about 2 g of target.' },
     { name: 'Barista scale with timer', cost: 100, text: 'Shots land within about 1 g of target.' },
     { name: 'Smart scale with auto-stop', cost: 420, text: 'Stops the pump right at the target yield.' }
+  ]},
+  // Prep tools (Dev build 126, his ask: WDT, spray and puck screen in basic, advanced and premium). Used in order at the bar:
+  // mist the beans, grind, stir with the WDT, level with the distributor, tamp, lay the puck screen on, brew.
+  { id: 'spray', group: 'Prep', name: 'Bean mist spray', tiers: [
+    { name: 'No spray', cost: 0, text: 'Static makes grounds cling to the grinder: the dose comes out a little light and clumpy.' },
+    { name: 'Mist spray bottle', cost: 40, text: 'Drag it onto the grinder before you grind. One mist cuts most of the static: fuller dose, fewer clumps.' },
+    { name: 'Fine-mist glass atomizer', cost: 120, text: 'An even, fine mist. Almost no static, no clumps from the grinder and a cleaner bar.' },
+    { name: 'Auto-mist grinder nozzle', cost: 360, text: 'Fitted on the grinder and mists the beans by itself on every grind. No static at all, and one less step.' }
+  ]},
+  { id: 'wdt', group: 'Prep', name: 'WDT tool', tiers: [
+    { name: 'No WDT tool', cost: 0, text: 'Clumps stay in the coffee bed. Some shots channel.' },
+    { name: 'WDT needle tool', cost: 90, text: 'Four needles stir out most clumps. Fewer channeled shots.' },
+    { name: 'Fine-needle WDT with stand', cost: 220, text: 'Ten thin needles break every clump, faster, for a more even bed.' },
+    { name: 'Spinning WDT', cost: 480, text: 'Needles spin in circles in half a second. A perfectly fluffy, even bed every time.' }
+  ]},
+  { id: 'dist', group: 'Prep', name: 'Distributor', tiers: [
+    { name: 'Finger leveling', cost: 0, text: 'The top of the bed is leveled by hand.' },
+    { name: 'Palm distributor', cost: 200, text: 'Spins the top of the bed perfectly flat after the WDT. Faster tamping.' }
+  ]},
+  { id: 'tamper', group: 'Prep', name: 'Tamper', tiers: [
+    { name: 'Basic tamper', cost: 0, text: 'Tamps somewhere between 12 and 18 kg.' },
+    { name: 'Calibrated click tamper', cost: 130, text: 'Always exactly 15 kg.' }
+  ]},
+  { id: 'screen', group: 'Prep', name: 'Puck screen', tiers: [
+    { name: 'No puck screen', cost: 0, text: 'Water hits the puck straight from the group, so some spots get more than others.' },
+    { name: 'Steel puck screen', cost: 80, text: 'Lay it on the tamped puck. Spreads the water: fewer channeled shots, steadier shot times, +1% shot quality.' },
+    { name: 'Sintered puck screen', cost: 200, text: 'Spreads the water evenly across the whole puck: channeling is rare, shot times very steady, +2% shot quality.' },
+    { name: 'Magnetic group screen', cost: 450, text: 'Clicks into the group head and stays there, so every shot gets it with no step. Almost no channeling, +3% shot quality.' }
   ]},
   { id: 'pitcher', group: 'Milk', name: 'Milk pitcher', tiers: [
     { name: 'Steel pitcher 350 ml', cost: 0, text: 'Wide spout. Simple latte art.' },
