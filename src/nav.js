@@ -21,7 +21,7 @@ const NAV_ART = {
 function navGoals() { return { home: () => openHome(), journey: () => openJourney(), play: () => navPlay(), shop: () => openShop(), more: () => openMore(),
   farms: () => openPantry(), camps: () => { campTab = 'camps'; openCamps(); }, cup: () => { gpTab = 'cup'; openCup(); },
   recipes: () => openRecipes(), quests: () => openQuests(), settings: () => openSettings(), brag: () => openBrag(),
-  practice: () => openArtPractice(), controls: () => openArtCalibration(null), about: () => openAbout(), rate: () => openAbout('rate'),
+  practice: () => openArtPractice(), inbox: () => openInbox(), controls: () => openArtCalibration(null), about: () => openAbout(), rate: () => openAbout('rate'),
   install: () => { if (window.bcInstall) window.bcInstall(); },
   coins: () => navStat(openCoins), rating: () => navStat(openRating), fame: () => navStat(openFame) }; }
 // a top-bar number opens its guide; during a shift it opens over the bar like the menu does
@@ -89,6 +89,8 @@ function navPaint() {
   navBadge('journey', jnClaimable() ? '!' : '');
   const af = navAffordable(); navBadge('shop', af ? String(af) : '');
   navBadge('home', NAV.tab !== 'home' && navPlaces().some(p => navNew(p.k)) ? true : '');
+  const ur = typeof inboxUnread === 'function' ? inboxUnread() : 0; navBadge('more', ur ? String(ur) : '');
+  if (typeof inboxPop === 'function' && !G.running) setTimeout(inboxPop, 700);
   const hub = document.body.classList.contains('hubOn');
   const fs = $('fameStat'); if (fs) { const on = hub && typeof gpOn === 'function' && gpOn() && S.gpc; fs.hidden = !on; if (on) $('fame').textContent = S.gpc.fame || 0; }
   const cs = $('clockStat'); if (cs) cs.classList.toggle('nvAway', hub && !G.running);
@@ -120,7 +122,8 @@ const NAV_RI = {
   controls: '<svg viewBox="0 0 24 24"><path d="M5 20l4-11 6 6zM9 9l6-6 6 6-6 6"/></svg>',
   about: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
   rate: '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg>',
-  install: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>'
+  install: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>',
+  inbox: '<svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg>'
 };
 function openMore() {
   const st = S.stats, need = xpNeed(S.lvl), fame = typeof gpOn === 'function' && gpOn() && S.gpc ? S.gpc.fame || 0 : null;
@@ -130,7 +133,7 @@ function openMore() {
       <div><b>${st.five}</b><span>five-star drinks</span></div><div><b>${st.bestShift}</b><span>best shift</span></div><div><b>${Math.round((st.bestArt || 0) * 100)}%</b><span>best latte art</span></div></div>
     <h3>Difficulty</h3>${modePicker()}
     <h3>Game</h3><div class="nvRows">${navRow('settings', NAV_RI.settings, 'Settings & tutorial', 'Sound, reminders, early access, progress')}${navRow('controls', NAV_RI.controls, 'Latte art controls', 'Tune how the pour feels')}${window.bcCanInstall && window.bcCanInstall() ? navRow('install', NAV_RI.install, 'Install the app', 'Full screen, plays offline') : ''}</div>
-    <h3>Barista City</h3><div class="nvRows">${navRow('rate', NAV_RI.rate, 'Rate it', 'Under a minute, keeps it free')}${navRow('about', NAV_RI.about, 'About', BC_VERSION)}</div>`, false);
+    <h3>Barista City</h3><div class="nvRows">${navRow('inbox', NAV_RI.inbox, 'Messages', inboxUnread() ? inboxUnread() + ' new from Dijae' : 'Notes from Dijae', inboxUnread() ? `<i class="nvTag">${inboxUnread()}</i>` : '')}${navRow('rate', NAV_RI.rate, 'Rate it', 'Under a minute, keeps it free')}${navRow('about', NAV_RI.about, 'About', BC_VERSION)}</div>`, false);
   bindModePicker(openMore); navSet('more');
 }
 
