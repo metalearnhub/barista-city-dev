@@ -44,7 +44,9 @@ function welcome() {
     <button class="big" id="wOk">Start the tutorial</button>`, false);
   $('wOk').onclick = startShift;
 }
-function questCard(q) { return `<div class="card"><b>${q.text}</b><span class="pill">+${q.coins}</span><div class="sub"><div class="goalbar"><i style="width:${Math.min(100, q.prog / q.need * 100)}%;background:var(--teal)"></i></div>${Math.min(q.prog, q.need)} / ${q.need} · ${q.xp} XP</div></div>`; }
+// Each quest still open gets a small Play button: one tap opens the café (or goes back to the bar mid-shift) to work on it.
+function questCard(q) { const open = q.prog < q.need;
+  return `<div class="card qCard"><b>${q.text}</b><span class="pill">+${q.coins}</span><div class="sub"><div class="goalbar"><i style="width:${Math.min(100, q.prog / q.need * 100)}%;background:var(--teal)"></i></div>${Math.min(q.prog, q.need)} / ${q.need} · ${q.xp} XP</div>${open ? `<button class="qPlay" data-go="play" aria-label="Play to finish: ${q.text}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Play</button>` : ''}</div>`; }
 function openQuests() {
   fillQuests();
   const st = S.stats, fav = Object.entries(st.drinks).sort((a, b) => b[1] - a[1])[0];

@@ -254,7 +254,7 @@ function openStage(n) {
     <h3>Missions</h3><div class="jnList">${ms.map(mm => isCur || cl ? jnRow(mm, { noAct: !isCur }) : `<div class="jnRow locked"><span class="jnCk"></span><span class="jnTx"><b>${mm.t}</b><small><span class="pill">+${mm.c}</span> <span class="pill xpP">${mm.x} XP</span></small></span></div>`).join('')}
       ${isCur ? jnGateRow(s) : `<div class="jnRow locked gate"><span class="jnCk"></span><span class="jnTx"><b>Reach level ${s.lv}${s.rep ? ` with a ${s.rep} café rating` : ''}</b><small>opens the chest</small></span></div>`}</div>
     <div class="jnRow chest"><span class="jnIc">${JN_ICON.chest()}</span><span class="jnTx"><b>Stage chest: ${s.chest} coins</b><small>and the "${s.name}" badge</small></span></div>
-    <div class="pair" style="margin-top:12px"><button class="big warm" id="jnBackMap">Back to the map</button>${isCur ? `<button class="big" id="jnHome2">${navRunning() ? 'Back to the bar' : 'Open the café'}</button>` : ''}</div>`, false);
+    <div class="pair" style="margin-top:12px"><button class="big warm" id="jnBackMap">Back to the map</button>${isCur ? `<button class="big jnOpen" id="jnHome2"><span class="jnOpenTx">${navRunning() ? 'Back to the bar' : 'Open the café'}</span></button>` : ''}</div>`, false);
   jnBind(() => openStage(n));
   $('jnBackMap').onclick = () => { SFX.play('swoosh'); openJourney(n); };
   if ($('jnHome2')) $('jnHome2').onclick = () => navPlay();
