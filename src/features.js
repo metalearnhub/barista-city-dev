@@ -26,7 +26,7 @@ try { if (!localStorage.getItem(BC_FIRSTK)) localStorage.setItem(BC_FIRSTK, Stri
 const BC_EMAILK = 'barista-city-email';
 const bcMask = e => { const [u, d] = String(e || '').split('@'); return u && d ? u[0] + '***@' + d : ''; };
 function bcEmailFile() { try { const o = JSON.parse(localStorage.getItem(BC_EMAILK) || 'null'); return o && o.m ? o : null; } catch (e) { return null; } }
-function bcEmailKeep(masked, early) { try { const o = bcEmailFile() || {}; localStorage.setItem(BC_EMAILK, JSON.stringify({ m: masked || o.m, early: !!(early || o.early) })); } catch (e) {} }
+function bcEmailKeep(masked, early) { try { if (window.bcTrack) window.bcTrack('email'); } catch (e) {} try { const o = bcEmailFile() || {}; localStorage.setItem(BC_EMAILK, JSON.stringify({ m: masked || o.m, early: !!(early || o.early) })); } catch (e) {} }
 function bcDlToken() { try { return localStorage.getItem('barista-city-dltoken') || null; } catch (e) { return null; } }
 function bcEmailCheck() {                                   // once per open, only while we don't know yet
   if (bcEmailFile() || !window.fetch) return;

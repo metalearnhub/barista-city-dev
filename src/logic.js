@@ -451,6 +451,7 @@ function endShift() {
   const clean = R.walkouts === 0 && R.served > 0 && !R.early;
   if (clean) questEvent('clean');
   questEvent('coins', R.coins);
+  try { if (window.bcTrack) window.bcTrack('shift'); } catch (e) {}
   S.stats.shifts++; S.stats.bestShift = Math.max(S.stats.bestShift, R.points); if (clean) S.stats.cleanShifts = (S.stats.cleanShifts || 0) + 1;
   let grade = R.served === 0 ? 'D' : avg >= 4.6 && R.walkouts === 0 ? 'S' : avg >= 4 && R.walkouts <= 1 ? 'A' : avg >= 3.2 ? 'B' : avg >= 2.4 ? 'C' : 'D';
   if (R.early && grade === 'S') grade = 'A';
