@@ -7,7 +7,7 @@
 // One look per barista level (RANKS in data.js): 0 Trainee, 1 Junior, 2 Barista, 3 Senior, 4 Head, 5 Master, 6 Coffee legend.
 // Real art: Dijae's Gemini pictures go in img/char/f1.jpg ... f7.jpg and m1.jpg ... m7.jpg (number = look index + 1).
 // List each file in CH_PICS when it is added; until then the game draws its own stand-in with the same colors and gear.
-const CH_PICS = { f: [1, 2, 3, 4, 5, 6, 7], m: [] };              // e.g. f: [1, 2, 3] once f1.jpg, f2.jpg, f3.jpg are in img/char/
+const CH_PICS = { f: [1, 2, 3, 4, 5, 6, 7], m: [1, 2, 3, 4, 5, 6, 7] };              // e.g. f: [1, 2, 3] once f1.jpg, f2.jpg, f3.jpg are in img/char/
 const CH_VOICE_FILE = '';                         // e.g. 'audio/welcome.mp3' if a recorded welcome line is added; empty = the device's own voice
 const CH_LOOKS = [
   { bg: ['#f8eddb', '#dcc09a'], shirt: '#f7f3ec', apron: '#c9a77c', strap: '#8a6a48', acc: '#c98a4b', hold: 'paper', note: 'White tee, canvas apron and a paper name tag' },
