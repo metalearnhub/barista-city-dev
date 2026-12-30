@@ -9,7 +9,7 @@ BETA="$1"; N="$2"
 DEV="$(cd "$(dirname "$0")" && pwd)"; G="$BETA/games/barista-city"
 [ -f "$G/index.html" ] || { echo "no games/barista-city in $BETA"; exit 1; }
 sh "$DEV/src/build.sh" "$DEV/game.js"
-cp "$DEV/style.css" "$DEV/data.js" "$DEV/audio.js" "$DEV/game.js" "$DEV/CREDITS.md" "$G/"
+cp "$DEV/style.css" "$DEV/data.js" "$DEV/audio.js" "$DEV/game.js" "$DEV/track.js" "$DEV/CREDITS.md" "$G/"
 cp -r "$DEV/icons/." "$G/icons/"; cp -r "$DEV/audio/." "$G/audio/"
 # Pictures the game loads (camp coaches and portraits)
 [ -d "$DEV/img" ] && mkdir -p "$G/img" && cp -r "$DEV/img/." "$G/img/"
