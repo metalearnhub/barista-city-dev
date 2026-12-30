@@ -1,5 +1,5 @@
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.7.4';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.7.5';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -17,6 +17,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.7.5', 'December 30, 2026', ['Privacy: visits to the game and its download page are now counted anonymously, with a random visitor ID kept in your browser and where the visit came from, so we can see which posts bring players. No IP address or email. Browsers that ask sites not to track are never counted. The privacy note has the details.']],
   ['Beta 1.7.4', 'December 30, 2026', ['Tap your level number at the top left to see your level card and stats, the same as on the Me page, as a pop-up over the screen you are on. Tap it again, the X or the dark area to close it. During a shift the clock waits while it is open.']],
   ['Beta 1.7.3', 'December 30, 2026', ['Daily quests: every quest you are still working on has a small Play button that takes you straight to the café, or back to the bar during a shift.', 'On the Journey, the Open the café button on your stage page now glows and shines so it is easy to spot.']],
   ['Beta 1.7.2', 'December 30, 2026', ['Update notes: Me > Messages now shows what is new, what got better and what was fixed in each update, and a new note pops up once between shifts. Big changes to how the game plays are marked Gameplay update.', 'Show me: tap it on a new feature and the game takes you there and points at the real buttons, step by step, with Back, Next and Close.', 'Messages from Dijae now arrive in the game, with an unread number on the Me tab.']],
