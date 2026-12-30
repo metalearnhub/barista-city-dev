@@ -133,7 +133,7 @@ function openMore() {
       <div><b>${st.five}</b><span>five-star drinks</span></div><div><b>${st.bestShift}</b><span>best shift</span></div><div><b>${Math.round((st.bestArt || 0) * 100)}%</b><span>best latte art</span></div></div>
     <h3>Difficulty</h3>${modePicker()}
     <h3>Game</h3><div class="nvRows">${navRow('settings', NAV_RI.settings, 'Settings & tutorial', 'Sound, reminders, early access, progress')}${navRow('controls', NAV_RI.controls, 'Latte art controls', 'Tune how the pour feels')}${window.bcCanInstall && window.bcCanInstall() ? navRow('install', NAV_RI.install, 'Install the app', 'Full screen, plays offline') : ''}</div>
-    <h3>Barista City</h3><div class="nvRows">${navRow('inbox', NAV_RI.inbox, 'Messages', inboxUnread() ? inboxUnread() + ' new from Dijae' : 'Notes from Dijae', inboxUnread() ? `<i class="nvTag">${inboxUnread()}</i>` : '')}${navRow('rate', NAV_RI.rate, 'Rate it', 'Under a minute, keeps it free')}${navRow('about', NAV_RI.about, 'About', BC_VERSION)}</div>`, false);
+    <h3>Barista City</h3><div class="nvRows">${navRow('inbox', NAV_RI.inbox, 'Messages', inboxUnread() ? inboxUnread() + ' new' : 'Update notes and notes from Dijae', inboxUnread() ? `<i class="nvTag">${inboxUnread()}</i>` : '')}${navRow('rate', NAV_RI.rate, 'Rate it', 'Under a minute, keeps it free')}${navRow('about', NAV_RI.about, 'About', BC_VERSION)}</div>`, false);
   bindModePicker(openMore); navSet('more');
 }
 

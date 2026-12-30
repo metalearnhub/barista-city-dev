@@ -1,5 +1,6 @@
 // Barista City in-app inbox: notifications and messages Dijae sends from the CRM (crm-leads) to a device. Game build 98+ (Dev first).
-// Actions: inbox (list this device's items from the last 60 days, marks new ones seen), inbox_read (mark items read).
+// Actions: inbox (list this device's items from the last 60 days, marks new ones seen), inbox_read (mark items read),
+// updates (update notes for this build: live ones for everyone, test ones only for Dijae's test devices; no player id needed).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -13,6 +14,16 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(req, { error: "POST only" }, 405);
   let b: any; try { b = await req.json(); } catch { return json(req, { error: "bad json" }, 400); }
   const pid = typeof b.pid === "string" ? b.pid.slice(0, 40) : "";
+  if (b.action === "updates") {
+    try {
+      const build = Math.max(0, Math.min(1e6, Number(b.build) || 0));
+      let test = false;
+      if (PID.test(pid)) { const { data: c } = await db.from("bc_push_config").select("v").eq("k", "crm_test").maybeSingle(); test = !!(c && c.v && Array.isArray(c.v.pids) && c.v.pids.includes(pid)); }
+      const { data, error } = await db.from("bc_updates").select("id,title,ver,intro,items,min_build,status,published_at,created_at").in("status", test ? ["live", "test"] : ["live"]).lte("min_build", build).order("id", { ascending: false }).limit(20);
+      if (error) throw error;
+      return json(req, { status: "ok", updates: (data || []).map((u: any) => ({ ...u, at: u.published_at || u.created_at, test: u.status === "test" })) });
+    } catch (e) { console.error(e); return json(req, { error: "Something went wrong." }, 500); }
+  }
   if (!PID.test(pid)) return json(req, { error: "bad id" }, 400);
   try {
     if (b.action === "inbox_read") {

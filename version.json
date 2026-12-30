@@ -1,1 +1,9 @@
-{"v":98}
+{"v":99,
+"notes":{"title":"Update notes and tours","ver":"Dev build 99","intro":"See what changed in each update, and let the game show you where new things are.","items":[
+ {"type":"new","text":"Update notes: Messages now lists what is new, what got better and what was fixed in each update.","tour":"updates"},
+ {"type":"new","text":"Show me tours: tap Show me on a new feature and the game walks you to it, step by step.","tour":"updates"},
+ {"type":"new","text":"Messages from Dijae, with an unread number on the Me tab.","tour":"messages"}]},
+"tours":[
+ {"id":"updates","name":"Update notes"},{"id":"messages","name":"Messages"},{"id":"tabs","name":"Main menu tabs"},{"id":"pills","name":"Coins, rating and fame"},
+ {"id":"journey","name":"The Barista Journey"},{"id":"farms","name":"Farm partners","feat":"farms"},{"id":"camps","name":"Barista camps","feat":"camps"},
+ {"id":"cup","name":"Golden Pitcher Cup","feat":"camps"},{"id":"stars","name":"Star guests","feat":"camps"}]}

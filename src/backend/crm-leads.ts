@@ -77,7 +77,7 @@ async function sendMails(list: { to: string; subject: string; html: string; text
 // ---------------- Unified leads ----------------
 // A lead is one person, joined from: bc_emails (email), bc_players (opt-in stats, by pid), bc_tokens (download links),
 // bc_feature_grants / bc_push (devices by pid). Dijae's own data per lead (stage, batch, tags, fields, note) lives in bc_leads.
-const LEAD_ACTIONS = new Set(["bc.leads", "bc.lead", "bc.lead_save", "bc.stages_save", "bc.cfg", "bc.live", "bc.act", "bc.sends"]);
+const LEAD_ACTIONS = new Set(["bc.leads", "bc.lead", "bc.lead_save", "bc.stages_save", "bc.cfg", "bc.live", "bc.act", "bc.sends", "bc.updates", "bc.update_save", "bc.update_status", "bc.update_del"]);
 const INBOX_BUILD = 98;                                    // first game build that shows CRM notifications and messages
 const SEND_TYPES = new Set(["email", "note", "msg", "push", "unlock"]);   // these reach players: held while live sending is off
 const EM_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -321,6 +321,57 @@ async function runAct(act: any, leads: any[], o: { test?: boolean; dry?: boolean
   return { ...base, sent, failed, errors: errors.slice(0, 10), send_id: s ? s.id : null };
 }
 
+// ---------- update notes (what is new / updated / fixed), read by the game through bc-inbox "updates" ----------
+const UPD_TYPES = new Set(["new", "updated", "fixed"]);
+function cleanItems(xs: any): any[] {
+  return (Array.isArray(xs) ? xs : []).slice(0, 30).map((x: any) => ({
+    type: UPD_TYPES.has(x && x.type) ? x.type : "new",
+    text: String((x && x.text) || "").trim().slice(0, 400),
+    tour: /^[a-z0-9_-]{1,30}$/.test(String((x && x.tour) || "")) ? String(x.tour) : null,
+    feat: /^[a-z0-9_-]{1,30}$/.test(String((x && x.feat) || "")) ? String(x.feat) : null,
+  })).filter((x: any) => x.text);
+}
+async function updateAction(b: any) {
+  if (b.action === "bc.updates") {
+    const { data, error } = await db.from("bc_updates").select("*").neq("status", "archived").order("id", { ascending: false }).limit(50);
+    if (error) throw error;
+    return j({ updates: data || [] });
+  }
+  const id = Number(b.id) || 0;
+  if (b.action === "bc.update_save") {
+    const u = b.update || {};
+    const row: any = { title: String(u.title || "").trim().slice(0, 120), ver: String(u.ver || "").trim().slice(0, 40) || null, intro: String(u.intro || "").trim().slice(0, 600) || null,
+      items: cleanItems(u.items), min_build: Math.max(0, Math.min(1e6, Number(u.min_build) || 0)), updated_at: new Date().toISOString() };
+    if (!row.title) return j({ error: "Give the note a title." }, 400);
+    if (!row.items.length) return j({ error: "Add at least one line." }, 400);
+    if (id) {
+      const { data: cur } = await db.from("bc_updates").select("status").eq("id", id).maybeSingle();
+      if (!cur) return j({ error: "Note not found." }, 404);
+      if (cur.status === "live" && b.confirm !== true) return j({ error: "This note is live. Confirm to change what players see.", need_confirm: true }, 409);
+      const { data, error } = await db.from("bc_updates").update(row).eq("id", id).select("*").single(); if (error) throw error; return j({ update: data });
+    }
+    const { data, error } = await db.from("bc_updates").insert({ ...row, status: "draft" }).select("*").single(); if (error) throw error; return j({ update: data });
+  }
+  if (!id) return j({ error: "Pick a note." }, 400);
+  if (b.action === "bc.update_status") {
+    const st = String(b.status || "");
+    if (!["draft", "test", "live", "archived"].includes(st)) return j({ error: "Unknown status." }, 400);
+    if (st === "live" && b.confirm !== true) return j({ error: "Publishing reaches every player on this build. Confirm first.", need_confirm: true }, 409);
+    const patch: any = { status: st, updated_at: new Date().toISOString() };
+    if (st === "live") patch.published_at = new Date().toISOString();
+    const { data, error } = await db.from("bc_updates").update(patch).eq("id", id).select("*").single(); if (error) throw error;
+    await db.from("bc_sends").insert({ channel: "update", title: data.title, body: null, source: "updates", test: st === "test", total: 0, sent: 0, failed: 0, skipped: 0, detail: { status: st, id } });
+    return j({ update: data });
+  }
+  if (b.action === "bc.update_del") {
+    const { data: cur } = await db.from("bc_updates").select("status").eq("id", id).maybeSingle();
+    if (!cur) return j({ ok: true });
+    if (cur.status === "live") return j({ error: "Take it off the game first (move it back to draft)." }, 400);
+    await db.from("bc_updates").delete().eq("id", id); return j({ ok: true });
+  }
+  return j({ error: "unknown action" }, 400);
+}
+
 async function leadAction(b: any) {
   const live = (await cfg("crm_live")) === true;
   if (b.action === "bc.leads") {
@@ -367,6 +418,7 @@ async function leadAction(b: any) {
     return j({ error: "unknown setting" }, 400);
   }
   if (b.action === "bc.live") { await db.from("bc_push_config").upsert({ k: "crm_live", v: b.on === true }); return j({ ok: true, live: b.on === true }); }
+  if (b.action.startsWith("bc.update")) return updateAction(b);
   if (b.action === "bc.sends") { const { data } = await db.from("bc_sends").select("*").order("at", { ascending: false }).limit(200); return j({ sends: data || [] }); }
   if (b.action === "bc.act") {
     const x = await buildLeads();

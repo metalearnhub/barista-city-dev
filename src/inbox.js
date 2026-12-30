@@ -6,7 +6,7 @@ var INBOX = { items: [], at: 0, popping: false };
 try { INBOX.items = JSON.parse(localStorage.getItem(BC_INBOXK) || '[]') || []; } catch (e) {}
 function inEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 function inboxSend(b) { return fetch(BC_INBOX, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(r => r.json()); }
-function inboxUnread() { if (typeof INBOX === 'undefined' || !INBOX) return 0; return INBOX.items.filter(i => i.kind === 'msg' && !i.read_at).length; }
+function inboxUnread() { if (typeof INBOX === 'undefined' || !INBOX) return 0; return INBOX.items.filter(i => i.kind === 'msg' && !i.read_at).length + (typeof upUnread === 'function' ? upUnread() : 0); }
 function inboxKeep() { try { localStorage.setItem(BC_INBOXK, JSON.stringify(INBOX.items.slice(0, 40))); } catch (e) {} }
 function inboxCheck(force) {
   const pid = bcPid(false); if (!pid || !window.fetch) return;
@@ -31,7 +31,7 @@ function inboxPop() {
   if (INBOX.popping || document.getElementById('inPop')) return;
   if (typeof G !== 'undefined' && G.running && !G.ended) return;
   const n = INBOX.items.filter(i => i.kind === 'note' && !i.read_at).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))[0];
-  if (!n) return;
+  if (!n) { if (typeof upPop === 'function') upPop(); return; }
   INBOX.popping = true;
   const el = document.createElement('div'); el.id = 'inPop'; el.className = 'inPop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
   el.innerHTML = `<div class="inCard"><span class="inK">A NOTE FROM DIJAE</span><b>${inEsc(n.title || 'Barista City')}</b><p>${inEsc(n.body || '').replace(/\n/g, '<br>')}</p><button class="inOk">Got it</button></div>`;
@@ -43,9 +43,11 @@ function inboxPop() {
 }
 function openInbox() {
   if (typeof INBOX === 'undefined' || !INBOX) return;
-  const list = INBOX.items.filter(i => i.kind === 'msg' || i.read_at);
-  openSheet(`<h2 class="inH">Messages</h2>${list.length ? `<div class="inList">${list.map(i => `<button class="inRow${i.read_at ? '' : ' new'}" data-in="${i.id}"><span class="inDot"></span><span class="inTx"><b>${inEsc(i.title || 'Barista City')}</b><small>${inEsc(new Date(i.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</small><span class="inBody">${inEsc(i.body || '').replace(/\n/g, '<br>')}</span></span></button>`).join('')}</div>` : '<p class="inEmpty">No messages yet. Notes from Dijae about new features and events show here.</p>'}`, false);
+  const list = INBOX.items.filter(i => i.kind === 'msg' || i.read_at), ups = typeof upList === 'function' ? upList() : [];
+  const upRows = ups.map(u => `<button class="inRow upRow${UPD.read[u.id] ? '' : ' new'}" data-upd="${u.id}"><span class="inDot"></span><span class="inTx"><span class="upRk">UPDATE NOTES${u.ver ? ' \u00b7 ' + inEsc(u.ver) : ''}</span><b>${inEsc(u.title)}</b><small>${inEsc(upDate(u))} \u00b7 ${upItems(u).length} change${upItems(u).length === 1 ? '' : 's'}${upItems(u).some(x => x.tour && tourOk(x.tour)) ? ' \u00b7 with tours' : ''}</small></span></button>`).join('');
+  openSheet(`<h2 class="inH">Messages</h2>${upRows ? `<div class="inList">${upRows}</div>` : ''}${list.length ? `<div class="inList">${list.map(i => `<button class="inRow${i.read_at ? '' : ' new'}" data-in="${i.id}"><span class="inDot"></span><span class="inTx"><b>${inEsc(i.title || 'Barista City')}</b><small>${inEsc(new Date(i.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</small><span class="inBody">${inEsc(i.body || '').replace(/\n/g, '<br>')}</span></span></button>`).join('')}</div>` : (upRows ? '' : '<p class="inEmpty">No messages yet. Notes from Dijae about new features and events show here.</p>')}`, false);
   try { navSet('more'); } catch (e) {}
+  document.querySelectorAll('[data-upd]').forEach(b => { b.onclick = () => openUpdate(+b.dataset.upd); });
   document.querySelectorAll('[data-in]').forEach(b => { b.onclick = () => { b.classList.add('open'); if (b.classList.contains('new')) { b.classList.remove('new'); inboxRead([+b.dataset.in]); } }; });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) inboxCheck(); });
