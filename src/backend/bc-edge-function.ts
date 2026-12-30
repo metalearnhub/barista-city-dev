@@ -1,5 +1,5 @@
 // Barista City Beta: consent log, one-time download links, CSAT, feedback, ratings, update emails, opt-in gameplay stats
-// and early-access features unlocked per device by an emailed invite (features / invite / claim); CRM inbox (inbox / inbox_read).
+// and early-access features unlocked per device by an emailed invite (features / invite / claim).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -162,19 +162,6 @@ Deno.serve(async (req) => {
       const { error } = await db.from("bc_feature_grants").upsert(grant, { onConflict: "feature,pid" });
       if (error) throw error;
       return json(req, { status: "ok", devices_left: left - 1, ...info });
-    }
-    if (b.action === "inbox" || b.action === "inbox_read") {        // notifications and messages Dijae sends from the CRM to this device (game build 98+)
-      const pid = clip(b.pid, 40) || "";
-      if (!PID.test(pid)) return json(req, { error: "bad id" }, 400);
-      if (b.action === "inbox_read") {
-        const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter((n: number) => Number.isInteger(n) && n > 0).slice(0, 100);
-        if (ids.length) await db.from("bc_inbox").update({ read_at: new Date().toISOString() }).eq("pid", pid).in("id", ids).is("read_at", null);
-        return json(req, { status: "ok" });
-      }
-      const { data } = await db.from("bc_inbox").select("id,kind,title,body,link,created_at,seen_at,read_at").eq("pid", pid).gt("created_at", ago(60 * 864e5)).order("created_at", { ascending: false }).limit(50);
-      const fresh = (data || []).filter((r: any) => !r.seen_at).map((r: any) => r.id);
-      if (fresh.length) await db.from("bc_inbox").update({ seen_at: new Date().toISOString() }).in("id", fresh);
-      return json(req, { status: "ok", items: data || [] });
     }
     if (b.action === "stats" || b.action === "stats_delete") {        // gameplay stats, only sent after the player agreed in the game
       const pid = clip(b.pid, 40) || "";
