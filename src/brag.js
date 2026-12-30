@@ -134,7 +134,7 @@ function bragVs(ch, b) {
 function openBrag(fmt) {
   const b = bragStats(), story = (fmt || S.settings.bragFmt || 'story') === 'story';
   const ch = S.challenge, vs = ch ? bragVs(ch, b) : null;
-  openSheet(`<h2>Brag about your bar</h2>
+  openSheet(`<h2>Brag about your bar</h2>${typeof bragTopTabs === 'function' ? bragTopTabs('card') : ''}
     <p class="note">Make your achievement card, post it, and dare your friends to beat it.</p>
     <div class="bragName"><label for="bragName">Name on your card</label><input id="bragName" maxlength="24" value="${bragEsc(S.settings.name || '')}" placeholder="Your barista name"></div>
     <div class="bcTabs"><button data-bf="story" class="${story ? 'on' : ''}">Story 9:16</button><button data-bf="square" class="${story ? '' : 'on'}">Square</button></div>
@@ -143,6 +143,7 @@ function openBrag(fmt) {
     <button class="big ghost bragGo" id="bragCopy">Copy challenge link</button><p class="note" id="bragTxt"></p>
     ${ch ? `<h3>Your challenge from ${bragEsc(ch.name)}</h3><p class="note">${vs.won >= vs.total ? 'You beat every stat. Brag about it!' : `You beat ${vs.won} of ${vs.total} stats so far.`}</p>${vs.html}<button class="ghost wide bragGo" id="bragDrop">Drop this challenge</button>` : ''}
     ${BRAG_ARTS.some(k => b.art[k]) ? '' : '<p class="note">Your old save kept your best pour score but not which art it was. Pour a heart, tulip and rosetta in Practice latte art to put your best ones on the card.</p>'}${(S.stats.est && Object.keys(S.stats.est).length) ? '<p class="note">A + means at least: those numbers come from what your older save kept, and they keep counting up from here.</p>' : ''}<h3>Badges</h3><div class="bragBadges">${bragBadges(b).map(t => `<span>${bragEsc(t)}</span>`).join('')}</div>`, false);
+  if (typeof bragBindTop === 'function') bragBindTop();
   const draw = () => { const c = bragCard(bragStats(), story); try { $('bragImg').src = c.toDataURL('image/png'); } catch (e) {} return c; };
   let cv = draw(); const lg = bragLogoImg(); if (lg && !lg.complete) lg.onload = () => { if ($('bragImg')) cv = draw(); };
   if (story) BRAG_GEAR.forEach(id => { const im = bragGearImg(id, () => { if ($('bragImg')) cv = draw(); }); });
