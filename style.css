@@ -777,3 +777,4 @@ body.gdOn #top{position:relative;z-index:58}
 #top .stat.gdSel{border-color:var(--gold)!important;background:rgba(242,182,50,.24)}
 @keyframes gdDrop{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
 @keyframes gdFade{from{opacity:0}}
+.upGp .inK,.upGp .upRk{color:#c9a4ff}.inCard.upGp{border-color:#b98cff;box-shadow:0 18px 50px rgba(0,0,0,.45),0 0 0 4px rgba(185,140,255,.18)}

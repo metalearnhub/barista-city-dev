@@ -45,12 +45,12 @@ const BC_TOURS = {
     { go: goCup('cup'), sel: '.gpLvls, .cpGate', t: 'Four cup levels', d: 'Three rounds a level: a set art, a free pour and a mirror pair. Win 2 of 3 to take the trophy.' },
     { go: goCup('cup'), sel: '[data-gtab="rivals"]', t: 'Rivals', d: 'See each rival\u2019s style and how you did against them.' },
     { go: goCup('cup'), sel: '[data-gtab="wall"]', t: 'Café wall', d: 'Your trophies, plaques and trophy pitchers hang here.' }] },
-  stars: { name: 'Star guests', feat: 'camps', steps: [
+  stars: { name: 'Star guests', feat: 'camps', on: () => typeof openStars === 'function', steps: [
     { go: goCup('stars'), sel: '[data-gtab="stars"]', t: 'Star guests', d: 'At 25 fame, famous guests start walking into your café. Their face shows in the line.' },
     { go: goCup('stars'), sel: '.stBook', t: 'Autograph book', d: 'Serve a star 4 stars or better to get their signature. Three 5-star visits earn their signed latte cup.' },
     { go: goCup('stars'), sel: '.stFeed', t: 'Café feed', d: 'Stars rate your café here, next to the cafés they visited before yours.' }] }
 };
-function tourOk(id) { const t = BC_TOURS[id]; return !!t && (!t.feat || featOn(t.feat)); }
+function tourOk(id) { const t = BC_TOURS[id]; return !!t && (!t.feat || featOn(t.feat)) && (!t.on || t.on()); }
 
 // ---- the tour overlay ----
 var TOUR = null;
@@ -136,13 +136,14 @@ function upBody(u) {
     return `<div class="upSec"><span class="upTag ${UP_TYPE[k][1]}">${UP_TYPE[k][0]}</span><ul>${ys.map(x => `<li><span>${inEsc(x.text)}</span>${k === 'new' && x.tour && tourOk(x.tour) ? `<button class="upShow" data-tour="${x.tour}"${run ? ' disabled' : ''}>Show me</button>` : ''}</li>`).join('')}</ul></div>`; }).join('');
   return `${u.intro ? `<p class="upIntro">${inEsc(u.intro)}</p>` : ''}${sec}${run ? '<p class="note">Tours open between shifts.</p>' : ''}`;
 }
-function upHead(u) { return `<span class="inK">WHAT\u2019S NEW${u.ver ? ' \u00b7 ' + inEsc(u.ver) : ''}${u.test ? ' \u00b7 TEST' : ''}</span><b>${inEsc(u.title)}</b>`; }
+function upKind(u) { return u.kind === 'gameplay' ? 'GAMEPLAY UPDATE' : 'WHAT\u2019S NEW'; }
+function upHead(u) { return `<span class="inK">${upKind(u)}${u.ver ? ' \u00b7 ' + inEsc(u.ver) : ''}${u.test ? ' \u00b7 TEST' : ''}</span><b>${inEsc(u.title)}</b>`; }
 function upBindShow(root, before) { root.querySelectorAll('[data-tour]').forEach(b => b.onclick = e => { e.stopPropagation(); try { SFX.play('pop'); } catch (er) {} if (before) before(); tourStart(b.dataset.tour); }); }
 // one note, opened from Messages
 function openUpdate(id) {
   const u = UPD.list.find(x => x.id === id); if (!u) return openInbox();
   upMarkRead(u.id);
-  openSheet(`<div class="upFull">${upHead(u)}<small class="note">${upDate(u)}</small>${upBody(u)}</div><button class="big ghost" id="upBack" style="margin-top:12px">Back to Messages</button>`, false);
+  openSheet(`<div class="upFull${u.kind === 'gameplay' ? ' upGp' : ''}">${upHead(u)}<small class="note">${upDate(u)}</small>${upBody(u)}</div><button class="big ghost" id="upBack" style="margin-top:12px">Back to Messages</button>`, false);
   try { navSet('more', false); } catch (e) {}
   upBindShow($('sheetBody'));
   $('upBack').onclick = () => { try { SFX.play('pop'); } catch (e) {} openInbox(); };
@@ -156,7 +157,7 @@ function upPop() {
   if (!u) return false;
   INBOX.popping = true;
   const el = document.createElement('div'); el.id = 'inPop'; el.className = 'inPop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
-  el.innerHTML = `<div class="inCard upCard">${upHead(u)}<div class="upScroll">${upBody(u)}</div><button class="inOk">Got it</button></div>`;
+  el.innerHTML = `<div class="inCard upCard${u.kind === 'gameplay' ? ' upGp' : ''}">${upHead(u)}<div class="upScroll">${upBody(u)}</div><button class="inOk">Got it</button></div>`;
   document.body.appendChild(el);
   try { SFX.play('ding'); } catch (e) {}
   const close = () => { upMarkRead(u.id); el.remove(); INBOX.popping = false; };
