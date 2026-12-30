@@ -160,27 +160,31 @@ function charSetup(mode) {
   const head = mode === 'new' ? '<p class="chK">WELCOME TO BARISTA CITY</p><h2 id="chTitle">Who\u2019s behind the bar?</h2><p class="chSub">Pick your barista. Your look gets better every time you reach a new barista level.</p>'
     : mode === 'ask' ? '<p class="chK">NEW IN BARISTA CITY</p><h2 id="chTitle">Meet your barista</h2><p class="chSub">Pick a female or male barista. You\u2019ll see them on your level card and your brag card, dressed for your level.</p>'
     : '<p class="chK">YOUR BARISTA</p><h2 id="chTitle">Change your barista</h2><p class="chSub">Switch between female and male, or change the name. Your level and progress stay the same.</p>';
-  chOverlay(`${head}
+  const o = chOverlay(`${head}
     <div class="chCards" role="radiogroup" aria-label="Your barista">${['f', 'm'].map(g => `<button class="chCard${CHR.g === g ? ' on' : ''}" data-chg="${g}" role="radio" aria-checked="${CHR.g === g}">${chPic(g, t)}<b>${CH_G[g].word}</b><small>${rk}</small></button>`).join('')}</div>
     <label class="chLbl" for="chName">Barista name <small>optional</small></label>
     <input id="chName" class="chIn" maxlength="24" autocomplete="off" value="${chEsc(nm)}" placeholder="${chEsc(rk)}">
     <p class="chHelp">Leave it empty and you go by your level: <b>${rk}</b>.</p>
-    <button class="big" id="chGo"${CHR.g ? '' : ' disabled'}>${mode === 'edit' ? 'Save my barista' : 'Create my barista'}</button>
+    <button type="button" class="big chGo${CHR.g ? '' : ' off'}" id="chGo" aria-disabled="${CHR.g ? 'false' : 'true'}">${mode === 'edit' ? 'Save my barista' : 'Create my barista'}</button>
     ${mode === 'ask' ? '<button class="ghost wide chLater" id="chLater">Not now</button>' : mode === 'edit' ? '<button class="ghost wide chLater" id="chLater">Cancel</button>' : ''}
     <p class="chFine" id="chPickTip">${CHR.g ? '' : 'Tap female or male to choose.'}</p>`);
-  document.querySelectorAll('[data-chg]').forEach(b => b.onclick = () => {
-    CHR.g = b.dataset.chg; document.querySelectorAll('[data-chg]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
-    $('chGo').disabled = false; $('chPickTip').textContent = ''; try { SFX.play('pop'); } catch (e) {}
-  });
-  $('chGo').onclick = () => {
-    if (!CHR.g) return;
-    const v = $('chName').value.trim().slice(0, 24), had = !!S.char;
+  // Look everything up inside this overlay: another screen (a friend's challenge sheet) can hold an element with the same id,
+  // and $() would then find that one. The button is never truly disabled, so a tap always lands, also in in-app browsers.
+  const q = sel => o.querySelector(sel), go = q('#chGo'), tip = q('#chPickTip'), cards = o.querySelectorAll('[data-chg]');
+  const pick = b => {
+    CHR.g = b.dataset.chg; cards.forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    go.classList.remove('off'); go.setAttribute('aria-disabled', 'false'); tip.textContent = ''; try { SFX.play('pop'); } catch (e) {}
+  };
+  cards.forEach(b => b.onclick = () => pick(b));
+  go.onclick = () => {
+    if (!CHR.g) { tip.textContent = 'Tap female or male first, then Create.'; const c = q('.chCards'); if (c) { c.classList.remove('chNudge'); void c.offsetWidth; c.classList.add('chNudge'); } return; }
+    const nameIn = q('#chName'), v = ((nameIn && nameIn.value) || '').trim().slice(0, 24), had = !!S.char;
     if (v !== (S.settings.name || '')) { S.settings.name = v; try { bcStatsSync(); } catch (e) {} }
     S.char = Object.assign({ items: {} }, S.char || {}, { g: CHR.g, at: S.char && S.char.at || new Date().toISOString().slice(0, 10), seen: t });
     save();
     charReveal(mode === 'edit' && had ? 'edit' : mode);
   };
-  if ($('chLater')) $('chLater').onclick = () => { if (mode === 'ask') { S.charAsk = 1; save(); } chClose(); };
+  if (q('#chLater')) q('#chLater').onclick = () => { if (mode === 'ask') { S.charAsk = 1; save(); } chClose(); };
 }
 // The glowing reveal: a silhouette in a spotlight, a ring of light, a flash, then the barista in full color with glitter.
 // kind: 'new' | 'ask' | 'edit' | 'up' (a new look after reaching a new barista level)

@@ -4232,27 +4232,31 @@ function charSetup(mode) {
   const head = mode === 'new' ? '<p class="chK">WELCOME TO BARISTA CITY</p><h2 id="chTitle">Who\u2019s behind the bar?</h2><p class="chSub">Pick your barista. Your look gets better every time you reach a new barista level.</p>'
     : mode === 'ask' ? '<p class="chK">NEW IN BARISTA CITY</p><h2 id="chTitle">Meet your barista</h2><p class="chSub">Pick a female or male barista. You\u2019ll see them on your level card and your brag card, dressed for your level.</p>'
     : '<p class="chK">YOUR BARISTA</p><h2 id="chTitle">Change your barista</h2><p class="chSub">Switch between female and male, or change the name. Your level and progress stay the same.</p>';
-  chOverlay(`${head}
+  const o = chOverlay(`${head}
     <div class="chCards" role="radiogroup" aria-label="Your barista">${['f', 'm'].map(g => `<button class="chCard${CHR.g === g ? ' on' : ''}" data-chg="${g}" role="radio" aria-checked="${CHR.g === g}">${chPic(g, t)}<b>${CH_G[g].word}</b><small>${rk}</small></button>`).join('')}</div>
     <label class="chLbl" for="chName">Barista name <small>optional</small></label>
     <input id="chName" class="chIn" maxlength="24" autocomplete="off" value="${chEsc(nm)}" placeholder="${chEsc(rk)}">
     <p class="chHelp">Leave it empty and you go by your level: <b>${rk}</b>.</p>
-    <button class="big" id="chGo"${CHR.g ? '' : ' disabled'}>${mode === 'edit' ? 'Save my barista' : 'Create my barista'}</button>
+    <button type="button" class="big chGo${CHR.g ? '' : ' off'}" id="chGo" aria-disabled="${CHR.g ? 'false' : 'true'}">${mode === 'edit' ? 'Save my barista' : 'Create my barista'}</button>
     ${mode === 'ask' ? '<button class="ghost wide chLater" id="chLater">Not now</button>' : mode === 'edit' ? '<button class="ghost wide chLater" id="chLater">Cancel</button>' : ''}
     <p class="chFine" id="chPickTip">${CHR.g ? '' : 'Tap female or male to choose.'}</p>`);
-  document.querySelectorAll('[data-chg]').forEach(b => b.onclick = () => {
-    CHR.g = b.dataset.chg; document.querySelectorAll('[data-chg]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
-    $('chGo').disabled = false; $('chPickTip').textContent = ''; try { SFX.play('pop'); } catch (e) {}
-  });
-  $('chGo').onclick = () => {
-    if (!CHR.g) return;
-    const v = $('chName').value.trim().slice(0, 24), had = !!S.char;
+  // Look everything up inside this overlay: another screen (a friend's challenge sheet) can hold an element with the same id,
+  // and $() would then find that one. The button is never truly disabled, so a tap always lands, also in in-app browsers.
+  const q = sel => o.querySelector(sel), go = q('#chGo'), tip = q('#chPickTip'), cards = o.querySelectorAll('[data-chg]');
+  const pick = b => {
+    CHR.g = b.dataset.chg; cards.forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    go.classList.remove('off'); go.setAttribute('aria-disabled', 'false'); tip.textContent = ''; try { SFX.play('pop'); } catch (e) {}
+  };
+  cards.forEach(b => b.onclick = () => pick(b));
+  go.onclick = () => {
+    if (!CHR.g) { tip.textContent = 'Tap female or male first, then Create.'; const c = q('.chCards'); if (c) { c.classList.remove('chNudge'); void c.offsetWidth; c.classList.add('chNudge'); } return; }
+    const nameIn = q('#chName'), v = ((nameIn && nameIn.value) || '').trim().slice(0, 24), had = !!S.char;
     if (v !== (S.settings.name || '')) { S.settings.name = v; try { bcStatsSync(); } catch (e) {} }
     S.char = Object.assign({ items: {} }, S.char || {}, { g: CHR.g, at: S.char && S.char.at || new Date().toISOString().slice(0, 10), seen: t });
     save();
     charReveal(mode === 'edit' && had ? 'edit' : mode);
   };
-  if ($('chLater')) $('chLater').onclick = () => { if (mode === 'ask') { S.charAsk = 1; save(); } chClose(); };
+  if (q('#chLater')) q('#chLater').onclick = () => { if (mode === 'ask') { S.charAsk = 1; save(); } chClose(); };
 }
 // The glowing reveal: a silhouette in a spotlight, a ring of light, a flash, then the barista in full color with glitter.
 // kind: 'new' | 'ask' | 'edit' | 'up' (a new look after reaching a new barista level)
@@ -5402,7 +5406,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.9.1';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.9.2';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -5420,6 +5424,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.9.2', 'December 30, 2026', ['Fixed: on the Your barista screen, Create my barista stayed dim and could not be tapped for some new players, mostly those who opened a friend\u2019s challenge link. It now works with or without a name, in every browser, including the Messenger and Facebook app browsers.']],
   ['Beta 1.9.1', 'December 30, 2026', ['Settings, rebuilt: each section is its own card again (Sound, Gameplay, Notifications, Privacy, Your progress, Danger zone), with bigger switches and sliders, a Game sound switch, and Replay the tutorial and Latte art controls in one place. Fixed a layout bug that squeezed every Settings section into a single row.']],
   ['Beta 1.9.0', 'December 30, 2026', ['Gameplay update: everything is now open to every player, no invite needed. Farm partners and bean calibration, the faster espresso machines, the six barista camps with 16 new latte arts, and the Golden Pitcher Cup are on for everyone.', 'New: star guests. Once your café is famous, star guests walk in with their own portrait, rate your café in the café feed, sign your autograph book at 4 stars or more, and give you a signed cup after three 5-star visits. Find them on the café screen under Star guests, in the Golden Pitcher Cup and in your shift summary.', 'The camps still open when you are ready for them: reach Barista or Pro, then either a two-group machine with 14 upgrades, or 300 perfect shots, 60 latte arts served and a 3,000-point shift.', 'Players who already had an invite keep all their progress. Old invite links now just open the game.']],
   ['Beta 1.8.1', 'December 30, 2026', ['Recipe book tabs: the drinks are now grouped into Espresso, Milk drinks, Sweet and Iced & cold, with an All tab, so you can find a drink fast. The book remembers the tab you were on.']],
@@ -5707,8 +5712,8 @@ function bragCheckChallenge() {
   const vs = bragVs(ch, bragStats());
   openSheet(`<h2>${bragEsc(ch.name)} challenged you</h2>
     <p>${bragEsc(ch.name)} is level ${ch.lvl} with ${ch.served} drinks served. Beat their stats, then brag about it.</p>${vs.html}
-    <button class="big" id="chGo">Accept the challenge</button>`, false);
-  $('chGo').onclick = () => { closeSheet(); toast(`Challenge on: beat ${ch.name}`, 'good'); };
+    <button class="big" id="bragAccept">Accept the challenge</button>`, false);
+  $('bragAccept').onclick = () => { closeSheet(); toast(`Challenge on: beat ${ch.name}`, 'good'); };
 }
 { const b = $('bragMenu'); if (b) b.onclick = () => { $('drawer').hidden = true; openBrag(); }; }
 setTimeout(bragCheckChallenge, 400);

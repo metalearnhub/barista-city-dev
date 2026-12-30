@@ -1,5 +1,5 @@
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.9.1';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.9.2';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -17,6 +17,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.9.2', 'December 30, 2026', ['Fixed: on the Your barista screen, Create my barista stayed dim and could not be tapped for some new players, mostly those who opened a friend\u2019s challenge link. It now works with or without a name, in every browser, including the Messenger and Facebook app browsers.']],
   ['Beta 1.9.1', 'December 30, 2026', ['Settings, rebuilt: each section is its own card again (Sound, Gameplay, Notifications, Privacy, Your progress, Danger zone), with bigger switches and sliders, a Game sound switch, and Replay the tutorial and Latte art controls in one place. Fixed a layout bug that squeezed every Settings section into a single row.']],
   ['Beta 1.9.0', 'December 30, 2026', ['Gameplay update: everything is now open to every player, no invite needed. Farm partners and bean calibration, the faster espresso machines, the six barista camps with 16 new latte arts, and the Golden Pitcher Cup are on for everyone.', 'New: star guests. Once your café is famous, star guests walk in with their own portrait, rate your café in the café feed, sign your autograph book at 4 stars or more, and give you a signed cup after three 5-star visits. Find them on the café screen under Star guests, in the Golden Pitcher Cup and in your shift summary.', 'The camps still open when you are ready for them: reach Barista or Pro, then either a two-group machine with 14 upgrades, or 300 perfect shots, 60 latte arts served and a 3,000-point shift.', 'Players who already had an invite keep all their progress. Old invite links now just open the game.']],
   ['Beta 1.8.1', 'December 30, 2026', ['Recipe book tabs: the drinks are now grouped into Espresso, Milk drinks, Sweet and Iced & cold, with an All tab, so you can find a drink fast. The book remembers the tab you were on.']],

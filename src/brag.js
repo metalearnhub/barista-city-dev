@@ -187,8 +187,8 @@ function bragCheckChallenge() {
   const vs = bragVs(ch, bragStats());
   openSheet(`<h2>${bragEsc(ch.name)} challenged you</h2>
     <p>${bragEsc(ch.name)} is level ${ch.lvl} with ${ch.served} drinks served. Beat their stats, then brag about it.</p>${vs.html}
-    <button class="big" id="chGo">Accept the challenge</button>`, false);
-  $('chGo').onclick = () => { closeSheet(); toast(`Challenge on: beat ${ch.name}`, 'good'); };
+    <button class="big" id="bragAccept">Accept the challenge</button>`, false);
+  $('bragAccept').onclick = () => { closeSheet(); toast(`Challenge on: beat ${ch.name}`, 'good'); };
 }
 { const b = $('bragMenu'); if (b) b.onclick = () => { $('drawer').hidden = true; openBrag(); }; }
 setTimeout(bragCheckChallenge, 400);

@@ -881,7 +881,8 @@ body.chOn{overflow:hidden}
 .chIn:focus{outline:none;border-color:var(--gold)}
 .chHelp{text-align:left;color:var(--muted);font-size:13px;margin:6px 2px 16px}.chHelp b{color:var(--cream2)}
 .chBox .big{width:100%;margin:0 0 10px}
-.chBox .big:disabled{opacity:.45}
+.chBox .big:disabled,.chBox .big.off{opacity:.45}
+.chCards.chNudge{animation:chNudge .4s ease}@keyframes chNudge{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .chLater{min-height:48px}
 .chFine{color:var(--muted);font-size:13px;min-height:1em;margin:4px 0 0}
 /* the reveal */
