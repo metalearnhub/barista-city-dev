@@ -101,10 +101,18 @@ const bcMask = e => { const [u, d] = String(e || '').split('@'); return u && d ?
 function bcEmailFile() { try { const o = JSON.parse(localStorage.getItem(BC_EMAILK) || 'null'); return o && o.m ? o : null; } catch (e) { return null; } }
 function bcEmailKeep(masked, early) { try { if (window.bcTrack) window.bcTrack('email'); } catch (e) {} try { const o = bcEmailFile() || {}; localStorage.setItem(BC_EMAILK, JSON.stringify({ m: masked || o.m, early: !!(early || o.early) })); } catch (e) {} }
 function bcDlToken() { try { return localStorage.getItem('barista-city-dltoken') || null; } catch (e) { return null; } }
+// Ties this device's game (pid) to the email left on the download page or in the game, so the CRM can show the same person.
+// The download page writes the masked email into this browser too, so "email on file" alone doesn't mean the server knows
+// which game it belongs to: until the server confirms the link (BC_ELINKK = this pid), ask once per open.
+const BC_ELINKK = 'barista-city-emaillink';
+function bcEmailLinked(pid) { try { return !!pid && localStorage.getItem(BC_ELINKK) === pid; } catch (e) { return false; } }
 function bcEmailCheck() {                                   // once per open, only while we don't know yet
-  if (bcEmailFile() || !window.fetch) return;
-  const tok = bcDlToken(), pid = bcPid(!!tok); if (!pid) return;
-  bcSend({ action: 'email_status', pid, token: tok }).then(j => { if (j && j.has) { bcEmailKeep(j.masked, j.early); if (j.early) { try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} } } }).catch(() => {});
+  if (!window.fetch) return;
+  const file = bcEmailFile(), tok = bcDlToken(), pid = bcPid(!!(tok || file)); if (!pid) return;
+  if (file && bcEmailLinked(pid)) return;
+  bcSend({ action: 'email_status', pid, token: tok, on_file: !!file }).then(j => {
+    if (j && j.has) { try { localStorage.setItem(BC_ELINKK, pid); } catch (e) {} bcEmailKeep(j.masked, j.early); if (j.early) { try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} } }
+  }).catch(() => {});
 }
 function featOn(id) { return BC_FEAT_OPEN ? !!BC_FEATS[id] : BC_FEAT_ALL || !!BC_FEAT[id]; }
 function featSet(list) {
@@ -251,8 +259,8 @@ function featSettingsBind() {
     if (!$('ftEmailOk').checked) { tx.textContent = 'Tick the box so we know you want the invites.'; return; }
     tx.textContent = 'Sending…';
     try {
-      if (!$('ftEmail')) { const j = await bcSend({ action: 'early', pid: bcPid(true), token: bcDlToken() }); if (!j || !j.has) { try { localStorage.removeItem(BC_EMAILK); } catch (e) {} tx.textContent = "We couldn't find your email. Open Settings again to type it."; return; } bcEmailKeep(j.masked, true); }
-      else { const j = await bcSend({ action: 'email', email: em, agree: true, early: true, pid: bcPid(true), token: bcDlToken(), source: 'early-access', consent_text: 'Yes, email me invites to try new Barista City features before everyone else.' }); bcEmailKeep((j && j.masked) || bcMask(em.toLowerCase()), true); }
+      if (!$('ftEmail')) { const j = await bcSend({ action: 'early', pid: bcPid(true), token: bcDlToken() }); if (!j || !j.has) { try { localStorage.removeItem(BC_EMAILK); } catch (e) {} tx.textContent = "We couldn't find your email. Open Settings again to type it."; return; } try { localStorage.setItem(BC_ELINKK, bcPid(true)); } catch (e) {} bcEmailKeep(j.masked, true); }
+      else { const j = await bcSend({ action: 'email', email: em, agree: true, early: true, pid: bcPid(true), token: bcDlToken(), source: 'early-access', consent_text: 'Yes, email me invites to try new Barista City features before everyone else.' }); try { localStorage.setItem(BC_ELINKK, bcPid(true)); } catch (e) {} bcEmailKeep((j && j.masked) || bcMask(em.toLowerCase()), true); }
       try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} const nz = document.getElementById('ftNudge'); if (nz) nz.remove(); tx.textContent = "You're on the early access list. The invite comes by email; open its link on this phone."; }
     catch (e) { tx.textContent = e.message; }
   };
@@ -5563,7 +5571,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.10.1';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.10.2';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -5581,6 +5589,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.10.2', 'December 30, 2026', ['Fixed: an email left on the download page now stays tied to your game on this phone, so update emails and in-game messages reach the right player. Nothing else changes: game stats stay exactly as you set them.']],
   ['Beta 1.10.1', 'December 30, 2026', ['Privacy: giving your email on the download page now also shares your game stats, so the developer can see how you play and tune the game. The page says so next to the email box, and the game tells you once that stats are on, with a Turn off button. Turn them off anytime in Settings, which deletes what was sent.', 'If you gave your email before this update, the game asks you once, between shifts, whether to share your stats. Nothing changes unless you tap Share my stats.']],
   ['Beta 1.10.0', 'December 30, 2026', ['Install on iPhone and iPad: the game now shows iPhone and iPad players how to add it to the Home Screen from Safari, with no App Store. Find it in Settings and on the caf\u00e9 home; it also offers once in a while when you aren\u2019t in a shift. Installed, it opens full screen, works offline and can send update notifications (iOS 16.4 or later).', 'In Messenger, Facebook or Instagram, the steps show you how to open the game in Safari first, and Copy the game link brings your caf\u00e9 with it.', 'Copy my caf\u00e9 carries your progress from Safari into the Home Screen app, which offers to bring it over the first time it opens.']],
   ['Beta 1.9.2', 'December 30, 2026', ['Fixed: on the Your barista screen, Create my barista stayed dim and could not be tapped for some new players, mostly those who opened a friend\u2019s challenge link. It now works with or without a name, in every browser, including the Messenger and Facebook app browsers.']],
@@ -5678,7 +5687,7 @@ function openAbout(tab) {
       const em = $('bcEmail').value.trim(), tx = $('bcEmailTxt');
       if (!$('bcEmailOk').checked) { tx.textContent = 'Tick the box so we know you want the emails.'; return; }
       $('bcSendEmail').disabled = true; tx.textContent = 'Saving…';
-      try { const j = await bcSend({ action: 'email', email: em, agree: true, pid: bcPid(true), token: bcDlToken(), source: 'game', consent_text: 'Yes, email me about new Barista City versions.' }); bcEmailKeep((j && j.masked) || bcMask(em.toLowerCase()), false); tx.textContent = "You're on the list. We'll email you when a new version is out."; }
+      try { const j = await bcSend({ action: 'email', email: em, agree: true, pid: bcPid(true), token: bcDlToken(), source: 'game', consent_text: 'Yes, email me about new Barista City versions.' }); try { localStorage.setItem(BC_ELINKK, bcPid(true)); } catch (e) {} bcEmailKeep((j && j.masked) || bcMask(em.toLowerCase()), false); tx.textContent = "You're on the list. We'll email you when a new version is out."; }
       catch (e) { tx.textContent = e.message; $('bcSendEmail').disabled = false; }
     };
   }
