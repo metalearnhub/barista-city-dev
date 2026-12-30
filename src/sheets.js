@@ -55,15 +55,31 @@ function openQuests() {
     <div><b>${st.bestShift}</b><span>best shift points</span></div><div><b>${Math.round(st.bestArt * 100)}%</b><span>best latte art</span></div><div><b>${st.walkouts}</b><span>walkouts</span></div></div>
     ${fav ? `<p>Most made: <b>${DRINK[fav[0]].name}</b> (${fav[1]}).</p>` : ''}`, false);
 }
-let recTab = 'drinks';
+let recTab = 'drinks', recCat = 'all';
+// Drink groups in the recipe book. A drink can set cat itself; otherwise its recipe decides.
+const REC_CATS = [['all', 'All'], ['espresso', 'Espresso'], ['milk', 'Milk drinks'], ['sweet', 'Sweet'], ['cold', 'Iced & cold']];
+function drinkCat(d) {
+  if (d.cat) return d.cat;
+  if (d.cold || d.ice || d.iceCream) return 'cold';
+  if (d.pumps) return 'sweet';
+  if (d.milk) return 'milk';
+  return 'espresso';
+}
+function recCatRow() {
+  return `<div class="tabs recCats">${REC_CATS.map(([k, t]) => { const n = k === 'all' ? DRINKS.length : DRINKS.filter(d => drinkCat(d) === k).length;
+    return n ? `<button data-rc="${k}" class="${recCat === k ? 'on' : ''}">${t} <span class="n">${n}</span></button>` : ''; }).join('')}</div>`;
+}
 function openRecipes() {
-  const body = recTab === 'drinks' ? `<div class="list">${DRINKS.map(d => { const s = specFor(d, S.lvl, false), lock = d.lvl > S.lvl, steps = buildSteps(s);
+  if (!REC_CATS.some(([k]) => k === recCat)) recCat = 'all';
+  const shown = DRINKS.filter(d => recCat === 'all' || drinkCat(d) === recCat);
+  const body = recTab === 'drinks' ? `${recCatRow()}<div class="list">${shown.map(d => { const s = specFor(d, S.lvl, false), lock = d.lvl > S.lvl, steps = buildSteps(s);
       return `<div class="recipe" style="${lock ? 'opacity:.55' : ''}">${cupSVG(d.cup, idealDrink(s))}<div><b>${d.name}</b><p>${d.info}</p>
       <div class="spec">${steps.map((k, i) => `${i + 1}. ${STEP[k].name}: ${stepDetail({ spec: s, steps, drink: newDrink() }, k)}`).join('<br>')}</div>
       ${lock ? `<span class="pill">Unlocks at level ${d.lvl}</span>` : `<button class="chip" data-prac="${d.id}">Practice this drink</button>`}</div></div>`; }).join('')}</div>`
     : recTab === 'tech' ? technique() : gearGuide();
   openSheet(`<h2>Recipe book</h2><div class="tabs"><button data-rt="drinks" class="${recTab === 'drinks' ? 'on' : ''}">Drinks</button><button data-rt="tech" class="${recTab === 'tech' ? 'on' : ''}">Technique</button><button data-rt="gear" class="${recTab === 'gear' ? 'on' : ''}">Equipment</button></div>${body}`, false);
   document.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { recTab = b.dataset.rt; openRecipes(); });
+  document.querySelectorAll('[data-rc]').forEach(b => b.onclick = () => { if (recCat !== b.dataset.rc) { recCat = b.dataset.rc; openRecipes(); } });
   document.querySelectorAll('[data-prac]').forEach(b => b.onclick = () => { if (G.running && !G.practice) { toast('Finish the shift first'); return; } startPractice(b.dataset.prac); });
 }
 function technique() {
