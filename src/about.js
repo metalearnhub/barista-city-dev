@@ -1,5 +1,5 @@
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.10.1';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.10.2';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -17,6 +17,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.10.2', 'December 30, 2026', ['Fixed: an email left on the download page now stays tied to your game on this phone, so update emails and in-game messages reach the right player. Nothing else changes: game stats stay exactly as you set them.']],
   ['Beta 1.10.1', 'December 30, 2026', ['Privacy: giving your email on the download page now also shares your game stats, so the developer can see how you play and tune the game. The page says so next to the email box, and the game tells you once that stats are on, with a Turn off button. Turn them off anytime in Settings, which deletes what was sent.', 'If you gave your email before this update, the game asks you once, between shifts, whether to share your stats. Nothing changes unless you tap Share my stats.']],
   ['Beta 1.10.0', 'December 30, 2026', ['Install on iPhone and iPad: the game now shows iPhone and iPad players how to add it to the Home Screen from Safari, with no App Store. Find it in Settings and on the caf\u00e9 home; it also offers once in a while when you aren\u2019t in a shift. Installed, it opens full screen, works offline and can send update notifications (iOS 16.4 or later).', 'In Messenger, Facebook or Instagram, the steps show you how to open the game in Safari first, and Copy the game link brings your caf\u00e9 with it.', 'Copy my caf\u00e9 carries your progress from Safari into the Home Screen app, which offers to bring it over the first time it opens.']],
   ['Beta 1.9.2', 'December 30, 2026', ['Fixed: on the Your barista screen, Create my barista stayed dim and could not be tapped for some new players, mostly those who opened a friend\u2019s challenge link. It now works with or without a name, in every browser, including the Messenger and Facebook app browsers.']],
