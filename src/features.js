@@ -8,6 +8,10 @@ const BC_FEATS = {
     pts: ['Partner with three Philippine coffee farms and read their letters', 'Keep a bean pantry, buy bags at your Farm stall and earn origin tips', 'Dial in each new bag in 3 test shots: grind, dose, yield and taste', 'Earn bean certificates and two new Journey stages', 'Faster espresso machines with steadier milk, and smart drip-tray screens on the Brevora Tre'] },
   camps: { name: 'Barista camps & 16 new latte arts', short: 'Barista camps',
     pts: ['Enroll in six barista camps, each with its own coach', 'Learn 16 new latte arts: swan, crown, 8-layer tulip, bear, unicorn, 3D foam art and more', 'Pass three-cup tests to graduate Bronze, Silver or Gold', 'Earn camp certificates, camp-only portraits and latte cups', 'Guests order your new arts and tip more for them', 'Compete in the Golden Pitcher Cup against six rival baristas for trophies, real plaques, trophy pitchers and fame', 'Star guests walk in once your café is famous: they rate you and sign your autograph book'] } };
+// Beta 1.9.0 (his ask Dec 30, "Everything for everyone"): every feature is out for every player, no invite needed.
+// Set BC_FEAT_OPEN to false to bring the invite gate back for a future feature.
+// (Tests set window.BC_FEAT_GATE = true before the game loads to check the old invite flow, which stays in the code for later.)
+const BC_FEAT_OPEN = !window.BC_FEAT_GATE;
 let BC_FEAT = {};
 try { BC_FEAT = JSON.parse(localStorage.getItem(BC_FEATK) || '{}') || {}; } catch (e) { BC_FEAT = {}; }
 // Dev only: ?feat=all turns every feature on for testing on this device, ?feat=off turns that back off.
@@ -33,7 +37,7 @@ function bcEmailCheck() {                                   // once per open, on
   const tok = bcDlToken(), pid = bcPid(!!tok); if (!pid) return;
   bcSend({ action: 'email_status', pid, token: tok }).then(j => { if (j && j.has) { bcEmailKeep(j.masked, j.early); if (j.early) { try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} } } }).catch(() => {});
 }
-function featOn(id) { return BC_FEAT_ALL || !!BC_FEAT[id]; }
+function featOn(id) { return BC_FEAT_OPEN ? !!BC_FEATS[id] : BC_FEAT_ALL || !!BC_FEAT[id]; }
 function featSet(list) {
   const nx = {}; (list || []).forEach(id => { if (BC_FEATS[id]) nx[id] = 1; });
   const gained = Object.keys(nx).filter(id => !BC_FEAT[id]), lost = Object.keys(BC_FEAT).filter(id => !nx[id]);
@@ -140,6 +144,13 @@ function featNudgeSheet(id) {
   $('ftNudgeClose').onclick = () => closeSheet();
 }
 function featStart() {
+  if (BC_FEAT_OPEN) {                                           // nothing to unlock: an old invite link just says so
+    const t0 = featPendingToken(); featDrop();
+    try { if (/unlocked=/.test(location.hash)) history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
+    if (t0) setTimeout(() => toast('Good news: farms, camps, the Golden Pitcher Cup and star guests are now on for every player. No invite needed.', 'good'), 1200);
+    setTimeout(bcEmailCheck, 3500);
+    return;
+  }
   const m = location.hash.match(/unlocked=([a-z0-9-]+)/);
   const t = featPendingToken();
   if (m && featOn(m[1])) setTimeout(() => featCelebrate(m[1]), 700);
@@ -152,6 +163,7 @@ function featStart() {
 }
 // Settings: what this device has unlocked, and the opt-in for invite emails.
 function featSettingsHtml() {
+  if (BC_FEAT_OPEN) return '';                                    // no invites any more: everything is on
   const on = Object.keys(BC_FEATS).filter(featOn), f = bcEmailFile();
   const head = `<h3>Early access</h3><p class="note">${on.length ? 'Unlocked on this device: ' + on.map(id => BC_FEATS[id].name).join(', ') + '. ' : ''}`;
   if (f && f.early) return head + `You're on the early access list. Invites go to ${f.m}.</p>`;

@@ -63,3 +63,4 @@ function pushOffer(after) {
 // Early access: hide what this device hasn't unlocked, open an invite link, check grants (features.js).
 document.querySelectorAll('[data-go="farms"]').forEach(b => { b.style.display = featOn('farms') ? '' : 'none'; });
 featStart();
+mvStart();                                                       // Dev closes: move players to Beta (move.js)

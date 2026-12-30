@@ -886,3 +886,7 @@ body.chOn{overflow:hidden}
 #gdBox.gdLv .meAv.chAv{width:132px;height:132px}
 #gdBox.gdLv .meCard.hasCh .meTx{width:100%}
 .chMeet{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:12px;border-radius:14px;border:2px dashed rgba(242,182,50,.6);background:rgba(242,182,50,.1);color:var(--cream);font:800 15px var(--font)}
+/* Dev closes: move to Beta (move.js) */
+.mvDev{position:fixed;inset:0;z-index:99999;background:rgba(14,8,5,.94);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+.mvCard{background:#2a1a10;color:#f4ead8;border:2px solid #f2b632;border-radius:22px;padding:22px 20px 18px;max-width:380px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:8px}
+.mvCard h2{margin:0;font:800 24px/1.15 var(--display)}.mvK{font-size:12px;font-weight:800;letter-spacing:1px;color:#f2b632}.mvCard .big{width:100%}.mvCard a{color:#7fe3d3}

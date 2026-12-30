@@ -166,7 +166,7 @@ function meBlock() {
 function openMore() {
   openSheet(`${meBlock()}
     <h3>Difficulty</h3>${modePicker()}
-    <h3>Game</h3><div class="nvRows">${navRow('barista', NAV_RI.barista, 'Your barista', S.char ? `${CH_G[S.char.g].word} · ${chEsc(chName())}` : 'Pick a female or male barista')}${navRow('settings', NAV_RI.settings, 'Settings & tutorial', 'Sound, reminders, early access, progress')}${navRow('controls', NAV_RI.controls, 'Latte art controls', 'Tune how the pour feels')}${window.bcCanInstall && window.bcCanInstall() ? navRow('install', NAV_RI.install, 'Install the app', 'Full screen, plays offline') : ''}</div>
+    <h3>Game</h3><div class="nvRows">${navRow('barista', NAV_RI.barista, 'Your barista', S.char ? `${CH_G[S.char.g].word} · ${chEsc(chName())}` : 'Pick a female or male barista')}${navRow('settings', NAV_RI.settings, 'Settings & tutorial', (BC_FEAT_OPEN ? 'Sound, reminders, stats, progress' : 'Sound, reminders, early access, progress'))}${navRow('controls', NAV_RI.controls, 'Latte art controls', 'Tune how the pour feels')}${window.bcCanInstall && window.bcCanInstall() ? navRow('install', NAV_RI.install, 'Install the app', 'Full screen, plays offline') : ''}</div>
     <h3>Barista City</h3><div class="nvRows">${navRow('inbox', NAV_RI.inbox, 'Messages', inboxUnread() ? inboxUnread() + ' new' : 'Update notes and notes from Dijae', inboxUnread() ? `<i class="nvTag">${inboxUnread()}</i>` : '')}${navRow('rate', NAV_RI.rate, 'Rate it', 'Under a minute, keeps it free')}${navRow('about', NAV_RI.about, 'About', BC_VERSION)}</div>`, false);
   bindModePicker(openMore); navSet('more');
 }

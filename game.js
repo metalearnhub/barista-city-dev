@@ -77,6 +77,10 @@ const BC_FEATS = {
     pts: ['Partner with three Philippine coffee farms and read their letters', 'Keep a bean pantry, buy bags at your Farm stall and earn origin tips', 'Dial in each new bag in 3 test shots: grind, dose, yield and taste', 'Earn bean certificates and two new Journey stages', 'Faster espresso machines with steadier milk, and smart drip-tray screens on the Brevora Tre'] },
   camps: { name: 'Barista camps & 16 new latte arts', short: 'Barista camps',
     pts: ['Enroll in six barista camps, each with its own coach', 'Learn 16 new latte arts: swan, crown, 8-layer tulip, bear, unicorn, 3D foam art and more', 'Pass three-cup tests to graduate Bronze, Silver or Gold', 'Earn camp certificates, camp-only portraits and latte cups', 'Guests order your new arts and tip more for them', 'Compete in the Golden Pitcher Cup against six rival baristas for trophies, real plaques, trophy pitchers and fame', 'Star guests walk in once your café is famous: they rate you and sign your autograph book'] } };
+// Beta 1.9.0 (his ask Dec 30, "Everything for everyone"): every feature is out for every player, no invite needed.
+// Set BC_FEAT_OPEN to false to bring the invite gate back for a future feature.
+// (Tests set window.BC_FEAT_GATE = true before the game loads to check the old invite flow, which stays in the code for later.)
+const BC_FEAT_OPEN = !window.BC_FEAT_GATE;
 let BC_FEAT = {};
 try { BC_FEAT = JSON.parse(localStorage.getItem(BC_FEATK) || '{}') || {}; } catch (e) { BC_FEAT = {}; }
 // Dev only: ?feat=all turns every feature on for testing on this device, ?feat=off turns that back off.
@@ -102,7 +106,7 @@ function bcEmailCheck() {                                   // once per open, on
   const tok = bcDlToken(), pid = bcPid(!!tok); if (!pid) return;
   bcSend({ action: 'email_status', pid, token: tok }).then(j => { if (j && j.has) { bcEmailKeep(j.masked, j.early); if (j.early) { try { localStorage.setItem(BC_ASKEDK, '1'); } catch (e) {} } } }).catch(() => {});
 }
-function featOn(id) { return BC_FEAT_ALL || !!BC_FEAT[id]; }
+function featOn(id) { return BC_FEAT_OPEN ? !!BC_FEATS[id] : BC_FEAT_ALL || !!BC_FEAT[id]; }
 function featSet(list) {
   const nx = {}; (list || []).forEach(id => { if (BC_FEATS[id]) nx[id] = 1; });
   const gained = Object.keys(nx).filter(id => !BC_FEAT[id]), lost = Object.keys(BC_FEAT).filter(id => !nx[id]);
@@ -209,6 +213,13 @@ function featNudgeSheet(id) {
   $('ftNudgeClose').onclick = () => closeSheet();
 }
 function featStart() {
+  if (BC_FEAT_OPEN) {                                           // nothing to unlock: an old invite link just says so
+    const t0 = featPendingToken(); featDrop();
+    try { if (/unlocked=/.test(location.hash)) history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
+    if (t0) setTimeout(() => toast('Good news: farms, camps, the Golden Pitcher Cup and star guests are now on for every player. No invite needed.', 'good'), 1200);
+    setTimeout(bcEmailCheck, 3500);
+    return;
+  }
   const m = location.hash.match(/unlocked=([a-z0-9-]+)/);
   const t = featPendingToken();
   if (m && featOn(m[1])) setTimeout(() => featCelebrate(m[1]), 700);
@@ -221,6 +232,7 @@ function featStart() {
 }
 // Settings: what this device has unlocked, and the opt-in for invite emails.
 function featSettingsHtml() {
+  if (BC_FEAT_OPEN) return '';                                    // no invites any more: everything is on
   const on = Object.keys(BC_FEATS).filter(featOn), f = bcEmailFile();
   const head = `<h3>Early access</h3><p class="note">${on.length ? 'Unlocked on this device: ' + on.map(id => BC_FEATS[id].name).join(', ') + '. ' : ''}`;
   if (f && f.early) return head + `You're on the early access list. Invites go to ${f.m}.</p>`;
@@ -4453,7 +4465,7 @@ function meBlock() {
 function openMore() {
   openSheet(`${meBlock()}
     <h3>Difficulty</h3>${modePicker()}
-    <h3>Game</h3><div class="nvRows">${navRow('barista', NAV_RI.barista, 'Your barista', S.char ? `${CH_G[S.char.g].word} · ${chEsc(chName())}` : 'Pick a female or male barista')}${navRow('settings', NAV_RI.settings, 'Settings & tutorial', 'Sound, reminders, early access, progress')}${navRow('controls', NAV_RI.controls, 'Latte art controls', 'Tune how the pour feels')}${window.bcCanInstall && window.bcCanInstall() ? navRow('install', NAV_RI.install, 'Install the app', 'Full screen, plays offline') : ''}</div>
+    <h3>Game</h3><div class="nvRows">${navRow('barista', NAV_RI.barista, 'Your barista', S.char ? `${CH_G[S.char.g].word} · ${chEsc(chName())}` : 'Pick a female or male barista')}${navRow('settings', NAV_RI.settings, 'Settings & tutorial', (BC_FEAT_OPEN ? 'Sound, reminders, stats, progress' : 'Sound, reminders, early access, progress'))}${navRow('controls', NAV_RI.controls, 'Latte art controls', 'Tune how the pour feels')}${window.bcCanInstall && window.bcCanInstall() ? navRow('install', NAV_RI.install, 'Install the app', 'Full screen, plays offline') : ''}</div>
     <h3>Barista City</h3><div class="nvRows">${navRow('inbox', NAV_RI.inbox, 'Messages', inboxUnread() ? inboxUnread() + ' new' : 'Update notes and notes from Dijae', inboxUnread() ? `<i class="nvTag">${inboxUnread()}</i>` : '')}${navRow('rate', NAV_RI.rate, 'Rate it', 'Under a minute, keeps it free')}${navRow('about', NAV_RI.about, 'About', BC_VERSION)}</div>`, false);
   bindModePicker(openMore); navSet('more');
 }
@@ -4543,7 +4555,7 @@ function openHome() {
     ${running ? '<button class="big hbGo" id="resumeBtn">Back to the bar</button>' : `<button class="big hbGo" id="openBtn">${S.tutDone ? 'Open the café' : 'Start the tutorial'}</button>`}
     <p class="note hbGoal">${goalDone ? 'You did it: Master barista with a 5-star café. Keep going for Coffee legend.' : `Goal: reach Master barista (level ${GOAL_LEVEL}) with a café rating of 4.5+ stars.`}</p>
     <h3 class="hbH">Your café</h3><div class="nvGrid">${H.tiles.map(navTile).join('')}</div>
-    ${H.places.length ? `<h3 class="hbH">Early access <span class="hbPill">invite</span></h3><div class="nvGrid">${H.places.map(navTile).join('')}</div>` : ''}
+    ${H.places.length ? `${BC_FEAT_OPEN ? '<h3 class="hbH">Farms, camps &amp; stars</h3>' : '<h3 class="hbH">Early access <span class="hbPill">invite</span></h3>'}<div class="nvGrid">${H.places.map(navTile).join('')}</div>` : ''}
     ${events ? `<div class="hbEvents">${events}</div>` : ''}
     ${S.tutDone ? `<h3 class="hbH">Barista journey</h3>${jnBoard()}` : ''}`, false);
   if ($('openBtn')) $('openBtn').onclick = startShift;
@@ -4670,7 +4682,7 @@ function openSettings() {
       <p class="note">${pushOk() ? 'One friendly notification about your next mission or reward when you haven\u2019t played for a day. Never at night, at most one per time away.' : pushIos() ? 'On iPhone, add the game to your Home Screen first, then you can turn reminders on.' : 'This browser can\u2019t show game reminders.'}</p></section>
     <section class="stCard">${hd('stats', 'Game stats')}${sw('shareStats', S.settings.shareStats === true, 'Share gameplay stats with the developer')}
       <p class="note">Sends your level, coins, drinks, scores, latte art, shift results, farm partners, beans, calibration and certificates, device and approximate location so the game can be tuned. Turning it off also deletes what was sent. <a href="#" id="shareWhat">What's sent</a></p></section>
-    <section class="stCard stFeat">${featSettingsHtml()}</section>
+    ${featSettingsHtml() ? `<section class="stCard stFeat">${featSettingsHtml()}</section>` : ''}
     <section class="stCard">${hd('save', 'Progress')}<p class="note">Move your progress to another copy of Barista City, like Dev and Beta, or another phone.</p>
       <div class="pair"><button class="big warm" id="expBtn">Export progress</button><button class="big warm" id="impBtn">Import progress</button></div>
       <div id="saveBox"></div>
@@ -5379,7 +5391,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.8.1';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.9.0';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -5397,6 +5409,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.9.0', 'December 30, 2026', ['Gameplay update: everything is now open to every player, no invite needed. Farm partners and bean calibration, the faster espresso machines, the six barista camps with 16 new latte arts, and the Golden Pitcher Cup are on for everyone.', 'New: star guests. Once your café is famous, star guests walk in with their own portrait, rate your café in the café feed, sign your autograph book at 4 stars or more, and give you a signed cup after three 5-star visits. Find them on the café screen under Star guests, in the Golden Pitcher Cup and in your shift summary.', 'The camps still open when you are ready for them: reach Barista or Pro, then either a two-group machine with 14 upgrades, or 300 perfect shots, 60 latte arts served and a 3,000-point shift.', 'Players who already had an invite keep all their progress. Old invite links now just open the game.']],
   ['Beta 1.8.1', 'December 30, 2026', ['Recipe book tabs: the drinks are now grouped into Espresso, Milk drinks, Sweet and Iced & cold, with an All tab, so you can find a drink fast. The book remembers the tab you were on.']],
   ['Beta 1.8.0', 'December 30, 2026', ['Gameplay update: Your barista. Pick a female or male barista, give them a name or go by your level, and watch them appear with a glowing welcome. Your barista dresses up as you level up, from Trainee to Coffee legend, and shows on your level card, the Me page and your brag card. Change them any time in Me > Your barista.']],
   ['Beta 1.7.7', 'December 30, 2026', ['Small fix: rows of tabs now wrap onto a second line on a phone, so every tab stays on screen instead of running off the edge.']],
@@ -6021,7 +6034,7 @@ function bcCheckUpdate() {
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
     if (!j || !(+j.v > BC_BUILD)) return; bcUpdateNow.to = +j.v;
     const key = 'bc-upd-' + j.v; let tried = false; try { tried = sessionStorage.getItem(key); sessionStorage.setItem(key, '1'); } catch (e) {}
-    if (!tried && !(G.running && !G.ended)) { bcUpdateNow(); return; }
+    if (!tried && (j.force || !(G.running && !G.ended))) { bcUpdateNow(); return; }   // force: the update reloads even mid-shift (the shift is saved and resumes)
     if (document.getElementById('bcUpd')) return;
     const b = document.createElement('button'); b.id = 'bcUpd'; b.className = 'bcUpd'; b.textContent = 'New version ready · tap to update';
     b.onclick = bcUpdateNow; document.body.appendChild(b);
@@ -6029,6 +6042,113 @@ function bcCheckUpdate() {
 }
 setTimeout(bcCheckUpdate, 1500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) bcCheckUpdate(); });
+setInterval(() => { if (!document.hidden) bcCheckUpdate(); }, 120000);   // an app left open also hears about a new version
+// ---------------- Dev closes: players move to Beta with their progress (Beta 1.9.0, his ask Dec 30) ----------------
+// "Now the development will be transferred to beta except my account." + "Keep progress".
+// Dev: every device except Dijae's own shows a screen that carries this device's progress to Beta and stops the Dev game.
+// Beta: opening game/#bcmove=CODE brings that progress in (asks first if this Beta copy already has progress of its own).
+// The code travels in the address after #, so it never reaches a server.
+const BC_BETA_URL = 'https://apps.dijaedadula.com/games/barista-city/';
+const BC_DEVKEEP_PIDS = ['p-e03c7c55e29e9a534c3348b5'];                  // Dijae's own Dev phone
+const BC_DEVKEEP_K = 'barista-city-devkeep';
+const BC_DEVKEEP_H = '11daa2f7669cbd9fb5178942f8aed9cfdd7e24fa6b84cb5971346001eb8cbc37';   // sha-256 of his ?stay= word (set below)
+const BC_MOVED_K = 'barista-city-moved';
+
+async function mvPack() {
+  const o = JSON.stringify({ k: 'barista-city-save', v: 1, env: BC_ENV, at: new Date().toISOString(), s: S });
+  const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  try {
+    if (window.CompressionStream) {
+      const st = new Blob([o]).stream().pipeThrough(new CompressionStream('gzip'));
+      return 'BC2.' + b64(new Uint8Array(await new Response(st).arrayBuffer()));
+    }
+  } catch (e) {}
+  return saveCode();
+}
+async function mvUnpack(txt) {
+  txt = String(txt || '').trim();
+  const m = txt.match(/^BC2\.([A-Za-z0-9_-]+)$/);
+  if (!m) return saveParse(txt);
+  try {
+    const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const st = new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const j = JSON.parse(await new Response(st).text());
+    return j && j.k === 'barista-city-save' && j.s && typeof j.s === 'object' ? j : null;
+  } catch (e) { return null; }
+}
+
+// ---- Dev side ----
+async function mvKeepDev() {
+  let keep = false;
+  try { keep = localStorage.getItem(BC_DEVKEEP_K) === '1'; } catch (e) {}
+  if (keep) return true;
+  const pid = bcPid(false); if (pid && BC_DEVKEEP_PIDS.includes(pid)) return true;
+  try {
+    const w = new URLSearchParams(location.search).get('stay');
+    if (w && crypto && crypto.subtle) {
+      const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(w))), b => b.toString(16).padStart(2, '0')).join('');
+      if (h === BC_DEVKEEP_H) { localStorage.setItem(BC_DEVKEEP_K, '1'); return true; }
+    }
+  } catch (e) {}
+  return false;
+}
+function mvDevScreen() {
+  if (document.getElementById('mvDev')) return;
+  try { if (G.running && !G.ended && typeof saveShift === 'function') saveShift(); } catch (e) {}
+  try { G.running = false; } catch (e) {}
+  const el = document.createElement('div'); el.id = 'mvDev'; el.className = 'mvDev'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  el.innerHTML = `<div class="mvCard"><span class="mvK">BARISTA CITY HAS MOVED</span><h2>Everything is on Beta now</h2>
+    <p>This test copy is closing. Farm partners, barista camps, the Golden Pitcher Cup and star guests are now on the Beta for every player.</p>
+    <p class="note">Your progress here: <b>${saveSummary(S)}</b>. Tap below and it comes with you.</p>
+    <button class="big" id="mvGo">Move my progress to Beta</button>
+    <button class="big warm" id="mvCopy" style="margin-top:8px">Copy my progress code instead</button>
+    <p class="note" id="mvMsg"></p></div>`;
+  document.body.appendChild(el);
+  $('mvGo').onclick = async () => {
+    $('mvGo').disabled = true; $('mvMsg').textContent = 'Packing your progress…';
+    const code = await mvPack();
+    try { localStorage.setItem(BC_MOVED_K, new Date().toISOString()); } catch (e) {}
+    try { if (window.bcTrack) window.bcTrack('move'); } catch (e) {}
+    location.href = BC_BETA_URL + '#bcmove=' + code;
+  };
+  $('mvCopy').onclick = async () => {
+    const code = saveCode();
+    try { await navigator.clipboard.writeText(code); $('mvMsg').innerHTML = `Copied. Open <a href="${BC_BETA_URL}">the Beta</a>, then Me &gt; Settings &gt; Import progress and paste it.`; }
+    catch (e) { $('mvMsg').innerHTML = `<textarea rows="4" readonly style="width:100%;box-sizing:border-box;font:11px monospace">${code}</textarea>Press and hold to copy it, then open the Beta: Me &gt; Settings &gt; Import progress.`; }
+  };
+}
+async function mvDevStart() {
+  if (BC_ENV !== 'dev') return;
+  if (await mvKeepDev()) return;
+  mvDevScreen();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) mvDevScreen(); });
+}
+
+// ---- Beta side ----
+function mvHasOwn() { return !!(S && ((S.stats && S.stats.served > 0) || S.lvl > 1 || S.tutDone)); }
+function mvApply(j) {
+  try { localStorage.setItem(SAVE_KEY + '-before-move', JSON.stringify(S)); } catch (e) {}
+  window.__bcHold = true;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(j.s)); localStorage.removeItem(SHIFT_KEY); localStorage.setItem('barista-city-dlok', '1'); sessionStorage.setItem('bc-moved-in', '1'); } catch (e) {}
+  location.reload();
+}
+async function mvBetaStart() {
+  try { if (sessionStorage.getItem('bc-moved-in')) { sessionStorage.removeItem('bc-moved-in'); setTimeout(() => toast('Welcome to the Beta! Your progress came with you.', 'good'), 900); } } catch (e) {}
+  const m = location.hash.match(/bcmove=([A-Za-z0-9_.-]+)/); if (!m) return;
+  try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) {}
+  const j = await mvUnpack(m[1]);
+  if (!j) { toast("That progress link didn't come through whole. Open the old copy and tap Move again.", 'warn'); return; }
+  if (!mvHasOwn()) { mvApply(j); return; }
+  openSheet(`<div class="ftCard"><span class="ftK">BRING YOUR PROGRESS</span><h2>Use your progress from the old copy?</h2>
+    <p class="note">Old copy: <b>${saveSummary(j.s)}</b><br>This Beta: <b>${saveSummary(S)}</b></p>
+    <p class="note">Pick one. The other is kept as a backup on this phone.</p>
+    <button class="big" id="mvUse">Use my old progress</button><button class="big warm" id="mvKeep" style="margin-top:8px">Keep this Beta progress</button></div>`, true);
+  $('mvUse').onclick = () => mvApply(j);
+  $('mvKeep').onclick = () => { try { localStorage.setItem(SAVE_KEY + '-from-dev', JSON.stringify(j.s)); } catch (e) {} closeSheet(); toast('Kept your Beta progress.'); };
+}
+function mvStart() { if (BC_ENV === 'dev') mvDevStart(); else mvBetaStart(); }
+Object.assign(window.__bc, { mvPack, mvUnpack, mvHasOwn, mvKeepDev });
 // ---------------- Gameplay stats (opt-in): sent to the developer so he can see how players do ----------------
 // Nothing is sent until the player says yes on the notice (S.settings.shareStats === true). Queued offline-safe.
 const BC_TQ = 'barista-city-statsq-v1', BC_PIDK = 'barista-city-pid';
@@ -6209,6 +6329,7 @@ function pushOffer(after) {
 // Early access: hide what this device hasn't unlocked, open an invite link, check grants (features.js).
 document.querySelectorAll('[data-go="farms"]').forEach(b => { b.style.display = featOn('farms') ? '' : 'none'; });
 featStart();
+mvStart();                                                       // Dev closes: move players to Beta (move.js)
 // ---------------- Inbox: pop-ups and messages the developer sends from his CRM (edge function bc-inbox) ----------------
 // A pop-up shows once, when no shift is running. A message stays under Me > Messages until read. Only devices that already
 // have a player id (stats, email or early access) can get anything; nothing is sent from here but "read" marks.

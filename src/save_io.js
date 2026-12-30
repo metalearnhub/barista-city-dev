@@ -51,7 +51,7 @@ function bcCheckUpdate() {
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
     if (!j || !(+j.v > BC_BUILD)) return; bcUpdateNow.to = +j.v;
     const key = 'bc-upd-' + j.v; let tried = false; try { tried = sessionStorage.getItem(key); sessionStorage.setItem(key, '1'); } catch (e) {}
-    if (!tried && !(G.running && !G.ended)) { bcUpdateNow(); return; }
+    if (!tried && (j.force || !(G.running && !G.ended))) { bcUpdateNow(); return; }   // force: the update reloads even mid-shift (the shift is saved and resumes)
     if (document.getElementById('bcUpd')) return;
     const b = document.createElement('button'); b.id = 'bcUpd'; b.className = 'bcUpd'; b.textContent = 'New version ready · tap to update';
     b.onclick = bcUpdateNow; document.body.appendChild(b);
@@ -59,3 +59,4 @@ function bcCheckUpdate() {
 }
 setTimeout(bcCheckUpdate, 1500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) bcCheckUpdate(); });
+setInterval(() => { if (!document.hidden) bcCheckUpdate(); }, 120000);   // an app left open also hears about a new version
