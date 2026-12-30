@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
       const build = Math.max(0, Math.min(1e6, Number(b.build) || 0));
       let test = false;
       if (PID.test(pid)) { const { data: c } = await db.from("bc_push_config").select("v").eq("k", "crm_test").maybeSingle(); test = !!(c && c.v && Array.isArray(c.v.pids) && c.v.pids.includes(pid)); }
-      const { data, error } = await db.from("bc_updates").select("id,title,ver,intro,items,min_build,status,published_at,created_at").in("status", test ? ["live", "test"] : ["live"]).lte("min_build", build).order("id", { ascending: false }).limit(20);
+      const { data, error } = await db.from("bc_updates").select("id,kind,title,ver,intro,items,min_build,status,published_at,created_at").in("status", test ? ["live", "test"] : ["live"]).lte("min_build", build).order("id", { ascending: false }).limit(20);
       if (error) throw error;
       return json(req, { status: "ok", updates: (data || []).map((u: any) => ({ ...u, at: u.published_at || u.created_at, test: u.status === "test" })) });
     } catch (e) { console.error(e); return json(req, { error: "Something went wrong." }, 500); }

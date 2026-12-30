@@ -5112,7 +5112,7 @@ function artCalTilt(st) {
 Object.assign(window.__bc, { artDraw, artPaint, artLive, artPull, artPhase, artHold, openArt, openArtPractice, artStep: dt => artStep(dt), artFinish, artClose, artScore, artTemplate, artDemo, artIcon, artKnock, artSensor, openArtCalibration });
 Object.defineProperty(window.__bc, 'art', { get: () => art });
 // ---------------- About: public version, features, changelog, install, CSAT survey, update emails ----------------
-const BC_PUB_VER = 'Beta 1.7.1';   // the public (Beta) version name; bump when promoting
+const BC_PUB_VER = 'Beta 1.7.2';   // the public (Beta) version name; bump when promoting
 const BC_VERSION = (window.BC_ENV === 'dev') ? 'Dev build' : BC_PUB_VER;
 const BC_VER_FULL = () => BC_VERSION + (typeof BC_BUILD !== 'undefined' && BC_BUILD ? ' · build ' + BC_BUILD : '');
 const BC_API = 'https://qbubwemdvwflxvxwesrl.supabase.co/functions/v1/bc';
@@ -5130,6 +5130,7 @@ const BC_FEATURES = [
   ['Works offline as an app', 'Install it once and play without internet.'],
 ];
 const BC_CHANGES = [
+  ['Beta 1.7.2', 'December 30, 2026', ['Update notes: Me > Messages now shows what is new, what got better and what was fixed in each update, and a new note pops up once between shifts. Big changes to how the game plays are marked Gameplay update.', 'Show me: tap it on a new feature and the game takes you there and points at the real buttons, step by step, with Back, Next and Close.', 'Messages from Dijae now arrive in the game, with an unread number on the Me tab.']],
   ['Beta 1.7.1', 'December 30, 2026', ['Tapping your coins, café rating or fame now opens its guide as a pop-up over the screen you are on, even in the middle of a shift. Tap the same number again, the X or the dark area to close it. The page under it stays as it was, and the shift clock waits while the guide is open.']],
   ['Beta 1.7', 'December 29, 2026', ['A new game menu: a tab bar at the bottom with Café, Journey, Upgrades and Me, and a café screen with big tiles for Daily quests, Recipe book, Practice latte art and Brag. Red badges show when a mission is ready to claim or you can buy an upgrade.', 'Tap your coins, café rating or fame at the top to see where you stand and how to earn more.', 'Me holds your profile, difficulty, Settings, Latte art controls, Rate it and About. Settings are easier to read, with clear switches and sliders.', 'Every button now makes a sound, and the tabs have a soft sound of their own.', 'On the Journey map, tap the stage you are on to open the café from there.', 'Early access, for players with the camps invite: the Golden Pitcher Cup, and every camp art now pours like the heart, tulip and rosetta, tipping the phone while you fill.']],
   ['Beta 1.6.2', 'December 29, 2026', ['The hint bar now shows the foam and temperature each milk drink needs, for example 220 ml, silky foam 18–28%, 55–65 °C. On Barista it also names the foam to pick at the steam wand.']],
@@ -5167,7 +5168,7 @@ function openAbout(tab) {
       <li>Tap <b>Add to Home screen</b>, then <b>Install</b>.</li><li>Open <b>Barista City</b> from your home screen. It plays full screen and works offline.</li></ol>
     <p class="note">Share it with a friend: <a href="${BC_GET}" target="_blank" rel="noopener">${BC_GET.replace(/^https?:\/\//, '')}</a></p>
     <h3>Changelog</h3>${BC_CHANGES.map(([v, d, l]) => `<div class="bcLog"><b>${v}</b> <span class="note">${d}</span><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}
-    <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; turning it off deletes them. If you turn on reminders, a push address for your device, your time zone and a short note of your next mission are kept so the game can send one reminder after a day away; turning reminders off deletes them. If you accept an early access invite, the invite's email, a random ID for this device, the device type and the time are kept so the new feature turns on for that device; ask to remove them any time. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
+    <h3>Privacy</h3><p class="note">The game saves your progress on your device. If you turn on Share gameplay stats (in Settings), your play stats, device and approximate location are sent to the developer to tune the game; turning it off deletes them. If you turn on reminders, a push address for your device, your time zone and a short note of your next mission are kept so the game can send one reminder after a day away; turning reminders off deletes them. If you accept an early access invite, the invite's email, a random ID for this device, the device type and the time are kept so the new feature turns on for that device; ask to remove them any time. The game also checks for update notes and messages from the developer; if this device has a random player ID (from stats, reminders, early access or your email), that ID is sent so messages meant for you can show, and read marks are kept. What you send in the survey or the update form goes to the developer. <a href="${BC_GET}#privacy" target="_blank" rel="noopener">Read the privacy note</a>. Questions or deletion requests: hello@dijaedadula.com</p>
     <p class="note bcVer">Version ${BC_VER_FULL()}</p>`;
   if (t === 'rate') body = `
     <p>How is Barista City so far? It takes under a minute.</p>
@@ -5690,7 +5691,7 @@ function inboxPop() {
 function openInbox() {
   if (typeof INBOX === 'undefined' || !INBOX) return;
   const list = INBOX.items.filter(i => i.kind === 'msg' || i.read_at), ups = typeof upList === 'function' ? upList() : [];
-  const upRows = ups.map(u => `<button class="inRow upRow${UPD.read[u.id] ? '' : ' new'}" data-upd="${u.id}"><span class="inDot"></span><span class="inTx"><span class="upRk">UPDATE NOTES${u.ver ? ' \u00b7 ' + inEsc(u.ver) : ''}</span><b>${inEsc(u.title)}</b><small>${inEsc(upDate(u))} \u00b7 ${upItems(u).length} change${upItems(u).length === 1 ? '' : 's'}${upItems(u).some(x => x.tour && tourOk(x.tour)) ? ' \u00b7 with tours' : ''}</small></span></button>`).join('');
+  const upRows = ups.map(u => `<button class="inRow upRow${UPD.read[u.id] ? '' : ' new'}" data-upd="${u.id}"><span class="inDot"></span><span class="inTx"><span class="upRk">${u.kind === 'gameplay' ? 'GAMEPLAY UPDATE' : 'UPDATE NOTES'}${u.ver ? ' \u00b7 ' + inEsc(u.ver) : ''}</span><b>${inEsc(u.title)}</b><small>${inEsc(upDate(u))} \u00b7 ${upItems(u).length} change${upItems(u).length === 1 ? '' : 's'}${upItems(u).some(x => x.tour && tourOk(x.tour)) ? ' \u00b7 with tours' : ''}</small></span></button>`).join('');
   openSheet(`<h2 class="inH">Messages</h2>${upRows ? `<div class="inList">${upRows}</div>` : ''}${list.length ? `<div class="inList">${list.map(i => `<button class="inRow${i.read_at ? '' : ' new'}" data-in="${i.id}"><span class="inDot"></span><span class="inTx"><b>${inEsc(i.title || 'Barista City')}</b><small>${inEsc(new Date(i.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</small><span class="inBody">${inEsc(i.body || '').replace(/\n/g, '<br>')}</span></span></button>`).join('')}</div>` : (upRows ? '' : '<p class="inEmpty">No messages yet. Notes from Dijae about new features and events show here.</p>')}`, false);
   try { navSet('more'); } catch (e) {}
   document.querySelectorAll('[data-upd]').forEach(b => { b.onclick = () => openUpdate(+b.dataset.upd); });
@@ -5745,12 +5746,12 @@ const BC_TOURS = {
     { go: goCup('cup'), sel: '.gpLvls, .cpGate', t: 'Four cup levels', d: 'Three rounds a level: a set art, a free pour and a mirror pair. Win 2 of 3 to take the trophy.' },
     { go: goCup('cup'), sel: '[data-gtab="rivals"]', t: 'Rivals', d: 'See each rival\u2019s style and how you did against them.' },
     { go: goCup('cup'), sel: '[data-gtab="wall"]', t: 'Café wall', d: 'Your trophies, plaques and trophy pitchers hang here.' }] },
-  stars: { name: 'Star guests', feat: 'camps', steps: [
+  stars: { name: 'Star guests', feat: 'camps', on: () => typeof openStars === 'function', steps: [
     { go: goCup('stars'), sel: '[data-gtab="stars"]', t: 'Star guests', d: 'At 25 fame, famous guests start walking into your café. Their face shows in the line.' },
     { go: goCup('stars'), sel: '.stBook', t: 'Autograph book', d: 'Serve a star 4 stars or better to get their signature. Three 5-star visits earn their signed latte cup.' },
     { go: goCup('stars'), sel: '.stFeed', t: 'Café feed', d: 'Stars rate your café here, next to the cafés they visited before yours.' }] }
 };
-function tourOk(id) { const t = BC_TOURS[id]; return !!t && (!t.feat || featOn(t.feat)); }
+function tourOk(id) { const t = BC_TOURS[id]; return !!t && (!t.feat || featOn(t.feat)) && (!t.on || t.on()); }
 
 // ---- the tour overlay ----
 var TOUR = null;
@@ -5836,13 +5837,14 @@ function upBody(u) {
     return `<div class="upSec"><span class="upTag ${UP_TYPE[k][1]}">${UP_TYPE[k][0]}</span><ul>${ys.map(x => `<li><span>${inEsc(x.text)}</span>${k === 'new' && x.tour && tourOk(x.tour) ? `<button class="upShow" data-tour="${x.tour}"${run ? ' disabled' : ''}>Show me</button>` : ''}</li>`).join('')}</ul></div>`; }).join('');
   return `${u.intro ? `<p class="upIntro">${inEsc(u.intro)}</p>` : ''}${sec}${run ? '<p class="note">Tours open between shifts.</p>' : ''}`;
 }
-function upHead(u) { return `<span class="inK">WHAT\u2019S NEW${u.ver ? ' \u00b7 ' + inEsc(u.ver) : ''}${u.test ? ' \u00b7 TEST' : ''}</span><b>${inEsc(u.title)}</b>`; }
+function upKind(u) { return u.kind === 'gameplay' ? 'GAMEPLAY UPDATE' : 'WHAT\u2019S NEW'; }
+function upHead(u) { return `<span class="inK">${upKind(u)}${u.ver ? ' \u00b7 ' + inEsc(u.ver) : ''}${u.test ? ' \u00b7 TEST' : ''}</span><b>${inEsc(u.title)}</b>`; }
 function upBindShow(root, before) { root.querySelectorAll('[data-tour]').forEach(b => b.onclick = e => { e.stopPropagation(); try { SFX.play('pop'); } catch (er) {} if (before) before(); tourStart(b.dataset.tour); }); }
 // one note, opened from Messages
 function openUpdate(id) {
   const u = UPD.list.find(x => x.id === id); if (!u) return openInbox();
   upMarkRead(u.id);
-  openSheet(`<div class="upFull">${upHead(u)}<small class="note">${upDate(u)}</small>${upBody(u)}</div><button class="big ghost" id="upBack" style="margin-top:12px">Back to Messages</button>`, false);
+  openSheet(`<div class="upFull${u.kind === 'gameplay' ? ' upGp' : ''}">${upHead(u)}<small class="note">${upDate(u)}</small>${upBody(u)}</div><button class="big ghost" id="upBack" style="margin-top:12px">Back to Messages</button>`, false);
   try { navSet('more', false); } catch (e) {}
   upBindShow($('sheetBody'));
   $('upBack').onclick = () => { try { SFX.play('pop'); } catch (e) {} openInbox(); };
@@ -5856,7 +5858,7 @@ function upPop() {
   if (!u) return false;
   INBOX.popping = true;
   const el = document.createElement('div'); el.id = 'inPop'; el.className = 'inPop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
-  el.innerHTML = `<div class="inCard upCard">${upHead(u)}<div class="upScroll">${upBody(u)}</div><button class="inOk">Got it</button></div>`;
+  el.innerHTML = `<div class="inCard upCard${u.kind === 'gameplay' ? ' upGp' : ''}">${upHead(u)}<div class="upScroll">${upBody(u)}</div><button class="inOk">Got it</button></div>`;
   document.body.appendChild(el);
   try { SFX.play('ding'); } catch (e) {}
   const close = () => { upMarkRead(u.id); el.remove(); INBOX.popping = false; };

@@ -340,7 +340,7 @@ async function updateAction(b: any) {
   const id = Number(b.id) || 0;
   if (b.action === "bc.update_save") {
     const u = b.update || {};
-    const row: any = { title: String(u.title || "").trim().slice(0, 120), ver: String(u.ver || "").trim().slice(0, 40) || null, intro: String(u.intro || "").trim().slice(0, 600) || null,
+    const row: any = { kind: u.kind === "gameplay" ? "gameplay" : "update", title: String(u.title || "").trim().slice(0, 120), ver: String(u.ver || "").trim().slice(0, 40) || null, intro: String(u.intro || "").trim().slice(0, 600) || null,
       items: cleanItems(u.items), min_build: Math.max(0, Math.min(1e6, Number(u.min_build) || 0)), updated_at: new Date().toISOString() };
     if (!row.title) return j({ error: "Give the note a title." }, 400);
     if (!row.items.length) return j({ error: "Add at least one line." }, 400);
