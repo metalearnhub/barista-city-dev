@@ -4070,14 +4070,14 @@ function navGoals() { return { home: () => openHome(), journey: () => openJourne
   recipes: () => openRecipes(), quests: () => openQuests(), settings: () => openSettings(), brag: () => openBrag(),
   practice: () => openArtPractice(), inbox: () => openInbox(), controls: () => openArtCalibration(null), about: () => openAbout(), rate: () => openAbout('rate'),
   install: () => { if (window.bcInstall) window.bcInstall(); },
-  coins: () => navStat('coins'), rating: () => navStat('rating'), fame: () => navStat('fame') }; }
-// A top-bar number opens its guide as a pop-up over whatever is on screen; the page underneath never changes.
+  level: () => navStat('level'), coins: () => navStat('coins'), rating: () => navStat('rating'), fame: () => navStat('fame') }; }
+// A top-bar number (or the level badge) opens its guide as a pop-up over whatever is on screen; the page underneath never changes.
 // Tapping the same number again, the X or the dark area closes it. During a shift the clock and the guests wait while it is open.
 var GD = { k: null };
-const GD_PILL = { coins: 'coinStat', rating: 'repStat', fame: 'fameStat' };
+const GD_PILL = { level: 'lvlBadge', coins: 'coinStat', rating: 'repStat', fame: 'fameStat' };
 function navStat(k) {
   if (GD.k === k) { gdClose(); return; }
-  const html = k === 'coins' ? gdCoins() : k === 'rating' ? gdRating() : gdFame();
+  const html = k === 'level' ? meBlock() : k === 'coins' ? gdCoins() : k === 'rating' ? gdRating() : gdFame();
   if (!html) { gdClose(); return; }
   let p = $('gdPop');
   if (!p) {
@@ -4086,7 +4086,7 @@ function navStat(k) {
     document.body.appendChild(p);
     p.addEventListener('click', e => { if (e.target === p || (e.target.closest && e.target.closest('#gdClose'))) gdClose(); });
   }
-  $('gdBody').innerHTML = html; p.hidden = false; $('gdBox').scrollTop = 0;
+  $('gdBody').innerHTML = html; $('gdBox').classList.toggle('gdLv', k === 'level'); p.hidden = false; $('gdBox').scrollTop = 0;
   GD.k = k; document.body.classList.add('gdOn');
   for (const [kk, id] of Object.entries(GD_PILL)) { const b = $(id); if (b) { b.classList.toggle('gdSel', kk === k); b.setAttribute('aria-expanded', kk === k ? 'true' : 'false'); } }
   if (G.running && !G.ended) G.gdOpen = true;
@@ -4198,12 +4198,16 @@ const NAV_RI = {
   install: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>',
   inbox: '<svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg>'
 };
-function openMore() {
+// The level card and the six stat tiles at the top of the Me page. The level badge's pop-up uses the same HTML, so the two always match.
+function meBlock() {
   const st = S.stats, need = xpNeed(S.lvl), fame = typeof gpOn === 'function' && gpOn() && S.gpc ? S.gpc.fame || 0 : null;
-  openSheet(`<div class="meCard"><span class="meAv"><b>${S.lvl}</b><small>LEVEL</small></span><span class="meTx"><span class="k">YOUR BARISTA</span><b>${rankName(S.lvl)}</b>
+  return `<div class="meCard"><span class="meAv"><b>${S.lvl}</b><small>LEVEL</small></span><span class="meTx"><span class="k">YOUR BARISTA</span><b>${rankName(S.lvl)}</b>
       <span class="meXp"><i style="width:${Math.min(100, S.xp / need * 100)}%"></i></span><small>${S.xp} / ${need} XP to level ${S.lvl + 1}</small></span></div>
     <div class="meStats"><div><b>${S.coins}</b><span>coins</span></div><div><b>${S.rep.toFixed(1)}</b><span>café rating</span></div>${fame != null ? `<div><b>${fame}</b><span>fame</span></div>` : `<div><b>${st.served}</b><span>drinks served</span></div>`}
-      <div><b>${st.five}</b><span>five-star drinks</span></div><div><b>${st.bestShift}</b><span>best shift</span></div><div><b>${Math.round((st.bestArt || 0) * 100)}%</b><span>best latte art</span></div></div>
+      <div><b>${st.five}</b><span>five-star drinks</span></div><div><b>${st.bestShift}</b><span>best shift</span></div><div><b>${Math.round((st.bestArt || 0) * 100)}%</b><span>best latte art</span></div></div>`;
+}
+function openMore() {
+  openSheet(`${meBlock()}
     <h3>Difficulty</h3>${modePicker()}
     <h3>Game</h3><div class="nvRows">${navRow('settings', NAV_RI.settings, 'Settings & tutorial', 'Sound, reminders, early access, progress')}${navRow('controls', NAV_RI.controls, 'Latte art controls', 'Tune how the pour feels')}${window.bcCanInstall && window.bcCanInstall() ? navRow('install', NAV_RI.install, 'Install the app', 'Full screen, plays offline') : ''}</div>
     <h3>Barista City</h3><div class="nvRows">${navRow('inbox', NAV_RI.inbox, 'Messages', inboxUnread() ? inboxUnread() + ' new' : 'Update notes and notes from Dijae', inboxUnread() ? `<i class="nvTag">${inboxUnread()}</i>` : '')}${navRow('rate', NAV_RI.rate, 'Rate it', 'Under a minute, keeps it free')}${navRow('about', NAV_RI.about, 'About', BC_VERSION)}</div>`, false);
