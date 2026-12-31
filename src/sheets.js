@@ -76,7 +76,8 @@ function recCatRow() {
 function openRecipes() {
   if (!REC_CATS.some(([k]) => k === recCat)) recCat = 'all';
   const shown = DRINKS.filter(d => recCat === 'all' || drinkCat(d) === recCat);
-  const body = recTab === 'drinks' ? `${recCatRow()}<div class="list">${shown.map(d => { const s = specFor(d, S.lvl, false), lock = d.lvl > S.lvl, steps = buildSteps(s);
+  const hpSw = `<label class="pracHelp${hpOn() ? '' : ' off'}"><input type="checkbox" id="pracHelp"${hpPracOn() ? ' checked' : ''}${hpOn() ? '' : ' disabled'}><span><b>Practice with helpers</b><small>${hpOn() ? 'Your helpers do their part at their level. Practice gives them no training and you no coins.' : 'Hire a helper in the shop (Café tab) to practice with them.'}</small></span></label>`;   // build 142 (helpers.js)
+  const body = recTab === 'drinks' ? `${recCatRow()}${hpSw}<div class="list">${shown.map(d => { const s = specFor(d, S.lvl, false), lock = d.lvl > S.lvl, steps = buildSteps(s);
       return `<div class="recipe" style="${lock ? 'opacity:.55' : ''}">${cupSVG(d.cup, idealDrink(s))}<div><b>${d.name}</b><p>${d.info}</p>
       <div class="spec">${steps.map((k, i) => `${i + 1}. ${STEP[k].name}: ${stepDetail({ spec: s, steps, drink: newDrink() }, k)}`).join('<br>')}</div>
       ${lock ? `<span class="pill">Unlocks at level ${d.lvl}</span>` : `<button class="chip" data-prac="${d.id}">Practice this drink</button>`}</div></div>`; }).join('')}</div>`
@@ -84,6 +85,7 @@ function openRecipes() {
   openSheet(`<h2>Recipe book</h2><div class="tabs"><button data-rt="drinks" class="${recTab === 'drinks' ? 'on' : ''}">Drinks</button><button data-rt="tech" class="${recTab === 'tech' ? 'on' : ''}">Technique</button><button data-rt="gear" class="${recTab === 'gear' ? 'on' : ''}">Equipment</button></div>${body}`, false);
   document.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { recTab = b.dataset.rt; openRecipes(); });
   document.querySelectorAll('[data-rc]').forEach(b => b.onclick = () => { if (recCat !== b.dataset.rc) { recCat = b.dataset.rc; openRecipes(); } });
+  { const ph = $('pracHelp'); if (ph) ph.onchange = () => { S.settings.pracHelp = ph.checked; save(); }; }
   document.querySelectorAll('[data-prac]').forEach(b => b.onclick = () => { if (G.running && !G.practice) { toast('Finish the shift first'); return; } startPractice(b.dataset.prac); });
 }
 function technique() {

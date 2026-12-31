@@ -479,7 +479,7 @@ function startShift() {
 }
 function startPractice(id) {
   SFX.init(); startAudio(); closeSheet(); resetWorld();
-  Object.assign(G, { running: true, practice: true, tutorial: false, replay: null, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], lounge: [], lz: {}, focusId: null, ended: false, res: null, floats: [] });
+  Object.assign(G, { running: true, practice: true, tutorial: false, replay: null, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], lounge: [], lz: {}, focusId: null, ended: false, res: null, floats: [], hp: null, pracHelp: hpPracOn() });   // With helpers switch (helpers.js)
   renderAll();
   spawnGuest(specFor(DRINK[id], S.lvl, false), { name: 'Practice' });
 }
@@ -545,6 +545,7 @@ function tick(dt) {
       for (const g of G.guests) { if (g.state !== 'waiting' || g.frozenUntil > G.t) continue; g.patience -= dt; if (g.patience <= 0) walkout(g); }
       if (G.t >= G.dur && !G.guests.some(g => g.state !== 'leaving') && !lzWaiting() && !G.ended) endShift();
     }
+    else if (G.practice && G.pracHelp) { try { hpTick(); } catch (e) { console.error(e); } }   // recipe practice with helpers (helpers.js)
   }
   G.guests = G.guests.filter(g => !(g.state === 'leaving' && (!G.running || G.t - g.leftAt > 1)));
   if (W.tamping) {}

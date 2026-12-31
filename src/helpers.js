@@ -13,7 +13,8 @@
 // and (Junior and up) hand waiting-area items to guests who are running low.
 // Calmer pacing from Barista rank (level 6): fewer guests, more patient ones, great drinks (latte art above all) keep the
 // whole line happy, quality earns fame, and a quick bar earns a "bar clear" bonus. Levels 1 to 5 are unchanged.
-// Hidden in the tutorial, practice and practice replays.
+// Hidden in the tutorial and practice replays; in recipe practice only with the With helpers switch (Dev build 142, his ask),
+// and practice changes no helper training, coins or stats.
 // =====================================================================
 const HP_NAMES = ['Toto', 'Ning', 'Jojo'];                        // invented trainee names
 const HP_LV = [null, { n: 'Trainee', xp: 0 }, { n: 'Junior', xp: 60 }, { n: 'Senior', xp: 180 }];
@@ -23,7 +24,8 @@ const HP_XP = { full: 10, prep: 6, good: 4 };
 const HP_PASS = 2;                                                // at most 2 helper cups wait on your counter; helpers wait after that
 const hpWaiting = () => W.cups.filter(c => c.hp != null && c.loc && c.loc.k === 'slot').length;                     // training XP: per order, +good when you serve it at 4 stars or more
 const hpOn = () => tier('helpers') > 0;
-const hpLive = () => hpOn() && G.running && !G.tutorial && !G.practice && !G.replay;
+const hpLive = () => hpOn() && G.running && !G.tutorial && !G.replay && (!G.practice || !!G.pracHelp);   // recipe practice: only with the With helpers switch (build 142)
+const hpPracOn = () => !!(S.settings && S.settings.pracHelp) && hpOn();
 const hpS = () => { if (!S.hp || !Array.isArray(S.hp.xp)) S.hp = Object.assign({ xp: [0, 0, 0], auto: true }, S.hp || {}, { xp: (S.hp && Array.isArray(S.hp.xp)) ? S.hp.xp : [0, 0, 0] }); if (S.hp.auto == null) S.hp.auto = true; return S.hp; };
 const hpLvl = i => { const x = hpS().xp[i] || 0; return x >= HP_LV[3].xp ? 3 : x >= HP_LV[2].xp ? 2 : 1; };
 const hpCount = () => Math.min(3, tier('helpers'));
@@ -98,11 +100,12 @@ function hpFinishDrink(i, h) {
   SFX.play(CUPS[d.cup].glass ? 'glass' : 'cup');
   const [x, y] = cupPos(c); addFloat(x, y - 56, j.scope === 'full' ? `${HP_NAMES[i]}: ready to serve` : `${HP_NAMES[i]}: ready for you`, '#ffe08a', 11);
   const G2 = hpG(); if (j.scope === 'full') G2.made++; else G2.prep++;
-  S.stats.hpDrinks = (S.stats.hpDrinks || 0) + 1;
+  if (!G.practice) S.stats.hpDrinks = (S.stats.hpDrinks || 0) + 1;
   hpTrain(i, HP_XP[j.scope]);
   liveScene(); liveGuests();
 }
 function hpTrain(i, n) {
+  if (G.practice) return;                                          // practice changes no helper training
   const was = hpLvl(i); hpS().xp[i] = (hpS().xp[i] || 0) + n; const now = hpLvl(i);
   if (now > was) {
     SFX.play('sparkle');

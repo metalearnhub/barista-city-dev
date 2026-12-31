@@ -1006,3 +1006,8 @@ body.hubOn #top.tight button.stat::after{display:none}
 .hpXp{position:absolute;left:0;bottom:0;height:3px;background:#2aa392;border-radius:0 2px 0 0}
 #hpGhost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;padding:6px 10px;border-radius:10px;background:#fff8ec;border:2px solid #f2b632;color:#3a2116;font:800 13px var(--font);box-shadow:0 4px 10px rgba(0,0,0,.3)}
 @media (orientation:landscape) and (max-height:640px){#hpRow{position:absolute;left:0;bottom:0;width:40%;z-index:5;flex-wrap:wrap}}
+/* recipe practice: With helpers switch (Dev build 142) */
+.pracHelp{display:flex;align-items:center;gap:10px;margin:6px 0 10px;padding:10px 12px;border-radius:12px;background:#fff8ec;border:2px solid #e0c9a6;color:#3a2116;cursor:pointer}
+.pracHelp input{width:22px;height:22px;flex:none;accent-color:#2aa392}
+.pracHelp span{display:flex;flex-direction:column;line-height:1.2}.pracHelp b{font-size:15px}.pracHelp small{font-size:12.5px;color:#6b4a33}
+.pracHelp.off{opacity:.6;cursor:default}

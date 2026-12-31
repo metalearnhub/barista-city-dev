@@ -2327,7 +2327,7 @@ function startShift() {
 }
 function startPractice(id) {
   SFX.init(); startAudio(); closeSheet(); resetWorld();
-  Object.assign(G, { running: true, practice: true, tutorial: false, replay: null, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], lounge: [], lz: {}, focusId: null, ended: false, res: null, floats: [] });
+  Object.assign(G, { running: true, practice: true, tutorial: false, replay: null, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], lounge: [], lz: {}, focusId: null, ended: false, res: null, floats: [], hp: null, pracHelp: hpPracOn() });   // With helpers switch (helpers.js)
   renderAll();
   spawnGuest(specFor(DRINK[id], S.lvl, false), { name: 'Practice' });
 }
@@ -2393,6 +2393,7 @@ function tick(dt) {
       for (const g of G.guests) { if (g.state !== 'waiting' || g.frozenUntil > G.t) continue; g.patience -= dt; if (g.patience <= 0) walkout(g); }
       if (G.t >= G.dur && !G.guests.some(g => g.state !== 'leaving') && !lzWaiting() && !G.ended) endShift();
     }
+    else if (G.practice && G.pracHelp) { try { hpTick(); } catch (e) { console.error(e); } }   // recipe practice with helpers (helpers.js)
   }
   G.guests = G.guests.filter(g => !(g.state === 'leaving' && (!G.running || G.t - g.leftAt > 1)));
   if (W.tamping) {}
@@ -3350,7 +3351,8 @@ function tbEnd() { tbDrag = null; tbGhost(null); window.removeEventListener('poi
 // and (Junior and up) hand waiting-area items to guests who are running low.
 // Calmer pacing from Barista rank (level 6): fewer guests, more patient ones, great drinks (latte art above all) keep the
 // whole line happy, quality earns fame, and a quick bar earns a "bar clear" bonus. Levels 1 to 5 are unchanged.
-// Hidden in the tutorial, practice and practice replays.
+// Hidden in the tutorial and practice replays; in recipe practice only with the With helpers switch (Dev build 142, his ask),
+// and practice changes no helper training, coins or stats.
 // =====================================================================
 const HP_NAMES = ['Toto', 'Ning', 'Jojo'];                        // invented trainee names
 const HP_LV = [null, { n: 'Trainee', xp: 0 }, { n: 'Junior', xp: 60 }, { n: 'Senior', xp: 180 }];
@@ -3360,7 +3362,8 @@ const HP_XP = { full: 10, prep: 6, good: 4 };
 const HP_PASS = 2;                                                // at most 2 helper cups wait on your counter; helpers wait after that
 const hpWaiting = () => W.cups.filter(c => c.hp != null && c.loc && c.loc.k === 'slot').length;                     // training XP: per order, +good when you serve it at 4 stars or more
 const hpOn = () => tier('helpers') > 0;
-const hpLive = () => hpOn() && G.running && !G.tutorial && !G.practice && !G.replay;
+const hpLive = () => hpOn() && G.running && !G.tutorial && !G.replay && (!G.practice || !!G.pracHelp);   // recipe practice: only with the With helpers switch (build 142)
+const hpPracOn = () => !!(S.settings && S.settings.pracHelp) && hpOn();
 const hpS = () => { if (!S.hp || !Array.isArray(S.hp.xp)) S.hp = Object.assign({ xp: [0, 0, 0], auto: true }, S.hp || {}, { xp: (S.hp && Array.isArray(S.hp.xp)) ? S.hp.xp : [0, 0, 0] }); if (S.hp.auto == null) S.hp.auto = true; return S.hp; };
 const hpLvl = i => { const x = hpS().xp[i] || 0; return x >= HP_LV[3].xp ? 3 : x >= HP_LV[2].xp ? 2 : 1; };
 const hpCount = () => Math.min(3, tier('helpers'));
@@ -3435,11 +3438,12 @@ function hpFinishDrink(i, h) {
   SFX.play(CUPS[d.cup].glass ? 'glass' : 'cup');
   const [x, y] = cupPos(c); addFloat(x, y - 56, j.scope === 'full' ? `${HP_NAMES[i]}: ready to serve` : `${HP_NAMES[i]}: ready for you`, '#ffe08a', 11);
   const G2 = hpG(); if (j.scope === 'full') G2.made++; else G2.prep++;
-  S.stats.hpDrinks = (S.stats.hpDrinks || 0) + 1;
+  if (!G.practice) S.stats.hpDrinks = (S.stats.hpDrinks || 0) + 1;
   hpTrain(i, HP_XP[j.scope]);
   liveScene(); liveGuests();
 }
 function hpTrain(i, n) {
+  if (G.practice) return;                                          // practice changes no helper training
   const was = hpLvl(i); hpS().xp[i] = (hpS().xp[i] || 0) + n; const now = hpLvl(i);
   if (now > was) {
     SFX.play('sparkle');
@@ -6493,7 +6497,8 @@ function recCatRow() {
 function openRecipes() {
   if (!REC_CATS.some(([k]) => k === recCat)) recCat = 'all';
   const shown = DRINKS.filter(d => recCat === 'all' || drinkCat(d) === recCat);
-  const body = recTab === 'drinks' ? `${recCatRow()}<div class="list">${shown.map(d => { const s = specFor(d, S.lvl, false), lock = d.lvl > S.lvl, steps = buildSteps(s);
+  const hpSw = `<label class="pracHelp${hpOn() ? '' : ' off'}"><input type="checkbox" id="pracHelp"${hpPracOn() ? ' checked' : ''}${hpOn() ? '' : ' disabled'}><span><b>Practice with helpers</b><small>${hpOn() ? 'Your helpers do their part at their level. Practice gives them no training and you no coins.' : 'Hire a helper in the shop (Café tab) to practice with them.'}</small></span></label>`;   // build 142 (helpers.js)
+  const body = recTab === 'drinks' ? `${recCatRow()}${hpSw}<div class="list">${shown.map(d => { const s = specFor(d, S.lvl, false), lock = d.lvl > S.lvl, steps = buildSteps(s);
       return `<div class="recipe" style="${lock ? 'opacity:.55' : ''}">${cupSVG(d.cup, idealDrink(s))}<div><b>${d.name}</b><p>${d.info}</p>
       <div class="spec">${steps.map((k, i) => `${i + 1}. ${STEP[k].name}: ${stepDetail({ spec: s, steps, drink: newDrink() }, k)}`).join('<br>')}</div>
       ${lock ? `<span class="pill">Unlocks at level ${d.lvl}</span>` : `<button class="chip" data-prac="${d.id}">Practice this drink</button>`}</div></div>`; }).join('')}</div>`
@@ -6501,6 +6506,7 @@ function openRecipes() {
   openSheet(`<h2>Recipe book</h2><div class="tabs"><button data-rt="drinks" class="${recTab === 'drinks' ? 'on' : ''}">Drinks</button><button data-rt="tech" class="${recTab === 'tech' ? 'on' : ''}">Technique</button><button data-rt="gear" class="${recTab === 'gear' ? 'on' : ''}">Equipment</button></div>${body}`, false);
   document.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { recTab = b.dataset.rt; openRecipes(); });
   document.querySelectorAll('[data-rc]').forEach(b => b.onclick = () => { if (recCat !== b.dataset.rc) { recCat = b.dataset.rc; openRecipes(); } });
+  { const ph = $('pracHelp'); if (ph) ph.onchange = () => { S.settings.pracHelp = ph.checked; save(); }; }
   document.querySelectorAll('[data-prac]').forEach(b => b.onclick = () => { if (G.running && !G.practice) { toast('Finish the shift first'); return; } startPractice(b.dataset.prac); });
 }
 function technique() {
@@ -6654,7 +6660,7 @@ requestAnimationFrame(frame);
 window.__bc = { tapAt, setDrawer: k => { drawer = k; liveScene(); }, get picked() { return picked; }, get S() { return S; }, G, W, evaluate, specFor, spawnGuest, startShift, startTutorial, startPractice, tick, addXp, nextHint, dropOn, tapIt, dropTargets, nearestTarget, keyPos, serveCup, planFor, endShift, openMachine, machineAct, doHint, milkSteps, milkHint };
 Object.assign(window.__bc, { COLD_LV, coldOn, coldHas, station, setStation, stationFix, keyStation, cupVisible, coldMix, readyOn, startBlend, startStir, startFroth, planFor, coldSteps, idealDrink, buildSteps, cupSummary, missingParts, renderMachine, machineAct, doHint });   // the cold bar (cold.js)
 Object.assign(window.__bc, { drinkCat, openRecipes, REC_CATS });   // recipe book groups (sheets.js)
-Object.assign(window.__bc, { HP_NAMES, HP_LV, hpOn, hpLive, hpLvl, hpS, hpG, hpH, hpCan, hpAssign, hpBuild, hpScope, hpTick, hpSync, hpRowClick, hpTicketStart, hpSummary, hpNeeds, hpTag, TAGS, tagPick, tagWrong, calmOn, calmK, calmSpawnBase, calmPatience, calmServe, waitingOrders, freeSlot, DRINK, cupFor, lzList, rpStart });   // helpers and calmer pacing (helpers.js)
+Object.assign(window.__bc, { HP_NAMES, HP_LV, hpOn, hpLive, hpLvl, hpS, hpG, hpH, hpCan, hpAssign, hpBuild, hpScope, hpTick, hpSync, hpRowClick, hpTicketStart, hpSummary, hpPracOn, hpNeeds, hpTag, TAGS, tagPick, tagWrong, calmOn, calmK, calmSpawnBase, calmPatience, calmServe, waitingOrders, freeSlot, DRINK, cupFor, lzList, rpStart });   // helpers and calmer pacing (helpers.js)
 Object.assign(window.__bc, { TH, tbTables, tbLive, tbTop, tbSeat, tbClear, tbSettle, tbPull, tbDrinkW, tbDown, tbTableAt, patioOpen, tablesTick, tbRollHere, tbSummary, WEATHER });   // tables (tables.js)
 Object.assign(window.__bc, { LZ, lzOn, lzLive, lzSeats, lzItems, loungeAdd, loungeTick, lzUse, lzWaiting, lzTargetAt, lzItemAt, lzDown, lzPt, stripH, lzSendHome, GA_LOOK, gaPic, removeGuest, startPractice, guestXs });   // the waiting area (lounge.js)
 
