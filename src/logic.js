@@ -90,7 +90,7 @@ function tapIt(it) {
 let recipeUntil = 0;
 function showRecipe(g) {
   recipeUntil = G.t + 5;
-  $('hintText').innerHTML = `<b>${g.name}: ${g.spec.name}</b> · ${mode() === 'pro' ? (g.spec.mods.join(' · ') || 'Classic recipe') : specLine(g.spec)}`;
+  $('hintText').innerHTML = `<b>${g.name}: ${g.spec.name}</b>${g.here && tbLive() ? ` · for here${g.pref === 'out' ? ', outside' : ''}` : ''} · ${mode() === 'pro' ? (g.spec.mods.join(' · ') || 'Classic recipe') : specLine(g.spec)}`;
   $('hint').className = 'recipe';
 }
 
@@ -232,6 +232,7 @@ function spawnGuest(spec, opts = {}) {
   const g = { id: G.nextId++, name: opts.name || pick(NAMES), type: opts.type || type, spec, patience: maxP * (opts.pf || 1), maxP, slot, state: 'walking', bornAt: G.t, rush: isRush(), drink: newDrink(),
     look: opts.look || { skin: pick(SKINS), hair: pick(HAIRS), style: Math.floor(Math.random() * 6), shirt: pick(SHIRTS), acc: Math.floor(Math.random() * 6), hat: pick(SHIRTS) } };
   if (G.practice || G.tutorial) g.type = 'regular';
+  try { tbRollHere(g); } catch (e) {}                             // for here or to go (tables.js)
   G.guests.push(g); if (!opts.quiet) SFX.play('door');
   return g;
 }
@@ -295,6 +296,7 @@ function serveCup(c, g) {
   const words = ['', 'Not quite', 'Could be better', 'Good drink', 'Great drink!', 'Perfect cup!'];
   const worst = ev.items.filter(i => i.s < 0.85).sort((a, b) => a.s - b.s)[0];
   if (!G.practice && !G.tutorial) toast(`${g.name}: ${words[ev.stars]}${worst ? ' · ' + worst.label + ': ' + worst.note : ''}`, ev.stars <= 2 ? 'warn' : ev.stars >= 4 ? 'good' : '');
+  if (!G.practice && !G.tutorial && !G.replay) { try { tbSeat(g, ev); } catch (e) {} }   // a for-here guest takes the drink to a table (tables.js)
   removeGuest(g, 'served');
   if (G.tutorial) { tutorialDone(ev); return; }
   if (G.practice) { setTimeout(() => showResult(g, ev), 600); return; }
@@ -468,6 +470,7 @@ function startShift() {
   renderAll(); toast('Café is open!', 'good');
   try { farmShiftStart(); } catch (e) {}
   try { starShiftStart(); } catch (e) {}
+  try { tbShiftStart(); } catch (e) {}
 }
 function startPractice(id) {
   SFX.init(); startAudio(); closeSheet(); resetWorld();
@@ -478,6 +481,7 @@ function startPractice(id) {
 function endPractice() { G.practice = false; G.running = false; G.guests = []; resetWorld(); renderAll(); }
 function endShift() {
   if (G.replay) { rpEnd(); return; }
+  try { tbSettle(); } catch (e) {}                                // guests still at the tables pay and go (tables.js)
   G.running = false; G.ended = true; resetWorld();
   const R = G.res, avg = R.stars.length ? R.stars.reduce((a, b) => a + b, 0) / R.stars.length : 0;
   const clean = R.walkouts === 0 && R.served > 0 && !R.early;
@@ -500,6 +504,7 @@ function endShift() {
     ${typeof jnSummary === 'function' ? jnSummary() : ''}
     ${typeof farmSummary === 'function' ? farmSummary() : ''}
     ${typeof starSummary === 'function' ? starSummary() : ''}
+    ${typeof tbSummary === 'function' ? tbSummary() : ''}
     <div class="pair"><button class="big" id="againBtn">Next shift</button><button class="big warm" id="shopBtn2">Upgrades</button></div>
     <button class="big ghost bragGo" id="bragBtn2">Brag about it</button>
     <button class="big ghost" id="homeBtn2" style="margin-top:8px">Go outside</button>`, true);
@@ -528,9 +533,9 @@ function tick(dt) {
       if (G.spawnIn <= 0 && G.t < G.dur) {
         if (here < capacity() && !lzWaiting()) spawnGuest(); else if (!G.replay) loungeAdd();   // a full counter: the waiting area (lounge.js)
         const base = G.replay ? clamp(26 - G.replay.lv * 0.8 - 2, 10, 28) : clamp(26 - S.lvl * 0.8 - (S.rep - 3) * 2, 10, 28);
-        G.spawnIn = base * (mode() === 'easy' ? 1.25 : 1) * (isRush() ? 0.6 : 1) / (tier('sign') ? 1.2 : 1) * (G.busy ? 0.8 : 1) * rnd(0.8, 1.2);
+        G.spawnIn = base * (mode() === 'easy' ? 1.25 : 1) * (isRush() ? 0.6 : 1) / (tier('sign') ? 1.2 : 1) / (G.replay ? 1 : tbPull()) * (G.busy ? 0.8 : 1) * rnd(0.8, 1.2);
       }
-      if (!G.replay) loungeTick(dt);
+      if (!G.replay) { loungeTick(dt); tablesTick(dt); }
       for (const g of G.guests) { if (g.state !== 'waiting' || g.frozenUntil > G.t) continue; g.patience -= dt; if (g.patience <= 0) walkout(g); }
       if (G.t >= G.dur && !G.guests.some(g => g.state !== 'leaving') && !lzWaiting() && !G.ended) endShift();
     }

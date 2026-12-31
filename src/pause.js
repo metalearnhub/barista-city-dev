@@ -1,5 +1,6 @@
 Object.assign(window.__bc, { COLD_LV, coldOn, coldHas, station, setStation, stationFix, keyStation, cupVisible, coldMix, readyOn, startBlend, startStir, startFroth, planFor, coldSteps, idealDrink, buildSteps, cupSummary, missingParts, renderMachine, machineAct, doHint });   // the cold bar (cold.js)
 Object.assign(window.__bc, { drinkCat, openRecipes, REC_CATS });   // recipe book groups (sheets.js)
+Object.assign(window.__bc, { TH, tbTables, tbLive, tbTop, tbSeat, tbClear, tbSettle, tbPull, tbDrinkW, tbDown, tbTableAt, patioOpen, tablesTick, tbRollHere, tbSummary, WEATHER });   // tables (tables.js)
 Object.assign(window.__bc, { LZ, lzOn, lzLive, lzSeats, lzItems, loungeAdd, loungeTick, lzUse, lzWaiting, lzTargetAt, lzItemAt, lzDown, lzPt, stripH, lzSendHome, GA_LOOK, gaPic, removeGuest, startPractice, guestXs });   // the waiting area (lounge.js)
 
 // ---------------- Pause, and keep the shift when the app is closed ----------------

@@ -287,7 +287,31 @@ const GA = (() => {
       `<text x="166" y="94" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="34" fill="none" stroke="#ff6fb5" stroke-width="2.4">OPEN</text><text x="120" y="138" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="14" fill="#ffd56b">BARISTA CITY</text>`);
   }
 
-  return { machine, grinder, dist, tamper, portafilter, scale, pitcher, thermo, counter, decor, lounge, tipjar, pastry, sign, spray, wdt, screen };
+  // inside tables and the patio (Dev build 138)
+  function chairs(cx, y, col) { return [-1, 1].map(k => `<g transform="translate(${cx + k * 26},${y})"><rect x="-8" y="-4" width="16" height="6" rx="2" fill="${col}"/><rect x="${k > 0 ? 5 : -8}" y="-30" width="3" height="28" rx="1.5" fill="${col}"/><rect x="-7" y="2" width="2.4" height="16" fill="${col}"/><rect x="4.6" y="2" width="2.4" height="16" fill="${col}"/></g>`).join(''); }
+  function table(cx, y, top, leg, w = 30) { return `<rect x="${cx - 2}" y="${y}" width="4" height="${F - y}" fill="${leg}"/><ellipse cx="${cx}" cy="${F}" rx="12" ry="3" fill="${leg}"/><ellipse cx="${cx}" cy="${y}" rx="${w}" ry="7" fill="${top}"/>`; }
+  function tables(t) {
+    if (t === 0) return ghost('No tables yet');
+    let s = `<rect x="6" y="6" width="228" height="160" rx="6" fill="#efe3cf"/><rect x="6" y="140" width="228" height="26" fill="url(#gaWalnut)"/>`;
+    if (t >= 3) s += `<rect x="20" y="18" width="200" height="60" rx="4" fill="#bfe3f2" stroke="url(#gaWalnut)" stroke-width="6"/><path d="M120 18v60M20 48h200" stroke="url(#gaWalnut)" stroke-width="3"/>`;
+    else s += `<rect x="150" y="22" width="56" height="44" rx="2" fill="url(#gaGold)"/><rect x="155" y="27" width="46" height="34" fill="#f6dcb4"/><path d="M155 61q12-16 22-8t24-10v18z" fill="#c9653f"/>`;
+    const xs = t === 1 ? [120] : t === 2 ? [72, 168] : [52, 120, 188];
+    for (const x of xs) s += shadow(x, 34) + chairs(x, 132, '#6e3c26') + table(x, 116, 'url(#gaWalnut)', '#3a2116', t === 3 ? 22 : 30) + cup(x - 8, 114, 0.8) + cup(x + 9, 114, 0.8);
+    return svg(s);
+  }
+  function patio(t) {
+    if (t === 0) return ghost('No patio yet');
+    let s = `<rect x="6" y="6" width="228" height="160" rx="6" fill="#bfe3f2"/><circle cx="200" cy="34" r="14" fill="#ffd34d"/><rect x="6" y="132" width="228" height="34" fill="#c9c2b6"/>` + [30, 70, 110, 150, 190].map(x => `<path d="M${x} 132v34" stroke="#a69f93" stroke-width="1.5"/>`).join('');
+    if (t >= 3) s += `<path d="M6 20h228v18H6z" fill="#2aa392"/>` + [0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M${6 + i * 33} 38q16 12 33 0" fill="#1f7a6b"/>`).join('') + `<path d="M14 46q106 22 212 0" fill="none" stroke="#5a5a60" stroke-width="1"/>` + [30, 64, 98, 132, 166, 200].map((x, i) => `<circle cx="${x}" cy="${50 + Math.sin(i / 5 * Math.PI) * 9}" r="3.4" fill="#ffe08a"/>`).join('') + `<rect x="10" y="38" width="5" height="128" fill="#5a5a60"/><rect x="225" y="38" width="5" height="128" fill="#5a5a60"/>`;
+    const xs = t === 1 ? [120] : t === 2 ? [72, 168] : [52, 120, 188];
+    for (const x of xs) {
+      if (t === 2) s += `<line x1="${x}" y1="58" x2="${x}" y2="116" stroke="#6e6e74" stroke-width="3"/><path d="M${x - 40} 64q40 -34 80 0z" fill="#e2564a"/><path d="M${x - 40} 64q10 -6 20 0q10 -6 20 0q10 -6 20 0q10 -6 20 0" fill="#fff" opacity=".4"/>`;
+      s += shadow(x, 32) + chairs(x, 132, '#3f7d6e') + table(x, 116, '#e9e4da', '#5a5a60', t === 3 ? 22 : 28) + cup(x - 8, 114, 0.8) + cup(x + 9, 114, 0.8);
+    }
+    return svg(s);
+  }
+
+  return { machine, grinder, dist, tamper, portafilter, scale, pitcher, thermo, counter, decor, lounge, tables, patio, tipjar, pastry, sign, spray, wdt, screen };
 })();
 
 // brand model and short boost tags for each tier (also used by the Upgrade collection page)
@@ -306,6 +330,8 @@ const GA_LOOK = {
   counter: [['Marble bar · 3', ['3 guests']], ['Marble bar · 4', ['+1 guest']], ['Marble bar · 5', ['+2 guests']], ['Marble bar · 6', ['+3 guests']]],
   decor: [['Bare walls', ['No bonus']], ['Hanging plants', ['Guests wait +10%']], ['Art wall', ['Guests wait +20%']], ['Velvet lounge', ['Guests wait +30%']]],
   lounge: [['Empty corner', ['Full counter: guests walk past']], ['Reading nook', ['2 seats', 'Magazines: +30% patience']], ['Game corner', ['3 seats', 'Board game: 20 s no waiting']], ['Selfie lounge', ['4 seats', 'Selfie wall: +15%, +1 fame']]],
+  tables: [['No tables', ['Everything to go']], ['One café table', ['2 seats', 'Table tips']], ['Two café tables', ['4 seats', 'More guests come in']], ['Window dining room', ['6 seats', 'Up to 40% more guests']]],
+  patio: [['No patio', ['No outside seats']], ['Bistro table', ['2 seats outside', 'Seen from the street', 'Closed in rain']], ['Umbrella patio', ['4 seats outside', 'Open in rain']], ['Covered terrace', ['6 seats outside', 'Any weather', 'Tips +50%']]],
   tipjar: [['No tip jar', ['No tips']], ['Grazie jar', ['+20% tips']]],
   pastry: [['No pastries', ['No bonus']], ['Forno case', ['+2 coins a guest']]],
   sign: [['Chalk board', ['No bonus']], ['Neon sign', ['+20% guests']]]

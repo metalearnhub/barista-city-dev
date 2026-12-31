@@ -205,6 +205,19 @@ const GEAR = [
     { name: 'Longer bench and a board game', cost: 450, text: '3 seats, plus a board game: drag it onto a waiting guest and they stop losing patience for 20 seconds.' },
     { name: 'Sofa bench, games and a selfie wall', cost: 900, text: '4 seats, plus a selfie wall: drag it onto a waiting guest for +15% patience and +1 fame from their post.' }
   ]},
+  // Inside and outside tables (Dev build 138, Gameplay update): for-here guests seat themselves and leave table tips (src/tables.js)
+  { id: 'tables', group: 'Café', name: 'Tables inside', tiers: [
+    { name: 'No tables', cost: 0, text: 'Every guest takes the drink to go.' },
+    { name: 'One café table', cost: 240, text: '2 seats. Some guests order for here: after you serve them, they carry the drink to a table themselves and leave a table tip when they go. Tap the empty cup (or drag it to the tub) so the next guest can sit.' },
+    { name: 'Two café tables', cost: 520, text: '4 seats inside. Every guest sitting down makes the café look busy, so new guests come in a little faster.' },
+    { name: 'Three tables by the window', cost: 1000, text: '6 seats inside. A full dining room brings guests in up to 40% faster.' }
+  ]},
+  { id: 'patio', group: 'Café', name: 'Patio outside', tiers: [
+    { name: 'No patio', cost: 0, text: 'No seats outside.' },
+    { name: 'One bistro table outside', cost: 300, text: '2 seats outside. People walking by see guests on the patio, so more walk in than for a table inside. Each shift has weather: sunny days fill the patio and bring iced orders, rain closes it.' },
+    { name: 'Two tables with umbrellas', cost: 650, text: '4 seats outside, and the umbrellas keep the patio open in the rain.' },
+    { name: 'Covered terrace, three tables', cost: 1200, text: '6 seats outside, open in any weather. Guests on the terrace tip 50% more.' }
+  ]},
   { id: 'tipjar', group: 'Café', name: 'Tip jar', tiers: [
     { name: 'No tip jar', cost: 0, text: '' },
     { name: 'Glass tip jar', cost: 60, text: '+20% tips.' }

@@ -1,6 +1,6 @@
 function genSpec(lv) {
   const pool = unlockedDrinks(lv);
-  const weights = pool.map(d => 1 + (d.lvl >= lv - 1 ? 0.8 : 0));
+  const weights = pool.map(d => (1 + (d.lvl >= lv - 1 ? 0.8 : 0)) * tbDrinkW(d));   // weather on the patio (tables.js)
   let r = Math.random() * weights.reduce((a, b) => a + b, 0), d = pool[0];
   for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { d = pool[i]; break; } }
   return specFor(d, lv, true);

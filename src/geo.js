@@ -199,14 +199,14 @@ function liveGuests() {
         <text x="0" y="3" text-anchor="middle" font-size="${bw < 70 ? 10 : 11}" font-weight="800" fill="#3a2116"${shortName(g.spec).length * (bw < 70 ? 5.7 : 6.3) > bw - 8 ? ` textLength="${bw - 8}" lengthAdjust="spacingAndGlyphs"` : ''}>${shortName(g.spec)}</text>
         <rect x="${-bw / 2 + 5}" y="9" width="${bw - 10}" height="3" rx="1.5" fill="#e6dccb"/><rect x="${-bw / 2 + 5}" y="9" width="${((bw - 10) * f).toFixed(1)}" height="3" rx="1.5" fill="${col}"/>
         ${g.spec.mods.length ? `<circle cx="${bw / 2 - 2}" cy="-9" r="6" fill="#f2b632"/><text x="${bw / 2 - 2}" y="-5.5" text-anchor="middle" font-size="9" font-weight="800" fill="#3a2116">+</text>` : ''}</g>`;
-    if (g.state === 'waiting') s += lzBadge(g, bw);
+    if (g.state === 'waiting') s += lzBadge(g, bw) + tbMark(g, bw);
     s += '</g>';
   }
   G.gfloats = (G.gfloats || []).filter(o => G.t - o.t0 < 1.4);
   for (const o of G.gfloats) { const t = G.t - o.t0; s += `<text x="${guestXs()[o.slot]}" y="${Math.min(GH - 6, o.y * 0.6) - t * 14}" text-anchor="middle" font-family="Baloo 2, sans-serif" font-weight="800" font-size="${o.size}" fill="${o.color}" stroke="#3a2116" stroke-width="3" paint-order="stroke" opacity="${clamp(1.4 - t, 0, 1)}">${o.text}</text>`; }
-  const top = lzTop(), H = GH + top;
-  if (el._h !== H) { el.setAttribute('viewBox', `0 0 400 ${H}`); el.classList.toggle('lzOn', !!top); el._h = H; }
-  el.innerHTML = top ? lzSVG() + `<g transform="translate(0,${top})">${s}</g>` : s;
+  const tt = tbTop(), lt = lzTop(), top = tt + lt, H = GH + top;   // tables row (tables.js), waiting area (lounge.js), counter
+  if (el._h !== H) { el.setAttribute('viewBox', `0 0 400 ${H}`); el.classList.toggle('lzOn', !!top); el.classList.toggle('tbOn', !!tt && !!lt); el._h = H; }
+  el.innerHTML = top ? (tt ? tbSVG() : '') + (lt ? `<g transform="translate(0,${tt})">${lzSVG()}</g>` : '') + `<g transform="translate(0,${top})">${s}</g>` : s;
 }
 function addGFloat(slot, y, text, color = '#f2b632', size = 16) { (G.gfloats = G.gfloats || []).push({ slot, y, text, color, size, t0: G.t }); }
 function guestAtClient(cx, cy) {
@@ -463,6 +463,7 @@ function onCancel() { drag = null; pan = null; const l = $('dragL'); if (l) l.in
 function onGuestTap(e) {
   SFX.init(); startAudio();
   if (!G.running) return;
+  if (tbDown(e)) return;   // the tables row (tables.js)
   if (lzDown(e)) return;   // the waiting area (lounge.js)
   const g = guestAtClient(e.clientX, e.clientY); if (!g) return;
   if (picked && picked.it.startsWith('cup:')) { const c = cupById(picked.it.split(':')[1]); picked = null; serveCup(c, g); liveScene(); return; }

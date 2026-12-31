@@ -15,7 +15,7 @@ const LZ_W = 62;                                                  // width of on
 const lzOn = () => tier('lounge') > 0;
 const lzLive = () => lzOn() && !G.tutorial && !G.practice && !G.replay;   // practice, tutorial and replays keep the plain strip
 const lzTop = () => lzLive() ? LH : 0;
-const stripH = () => GH + lzTop();
+const stripH = () => GH + lzTop() + tbTop();          // tables row (tables.js) on top, then this row, then the counter
 const lzSeats = () => [0, 2, 3, 4][tier('lounge')];
 const lzItems = () => Object.keys(LZ).filter(k => LZ[k].lv <= tier('lounge'));
 const lzItemX = i => 400 - (lzItems().length - i) * LZ_W;        // left edge of item tile i
@@ -148,15 +148,13 @@ function lzBadge(g, bw) {
 
 // ---------------- Touch: drag an item onto a guest, or tap it and then tap the guest ----------------
 // the point under the finger in strip units (handles the letterbox when the strip is height-limited)
-function lzPt(cx, cy) {
-  const el = $('gstrip'); if (!el) return null;
-  const r = el.getBoundingClientRect(); if (cy < r.top || cy > r.bottom + 6 || cx < r.left || cx > r.right) return null;
-  const H = stripH(), sx = r.width / 400, sy = r.height ? r.height / H : sx, sc = Math.min(sx, sy) || 1;
-  return { x: (cx - r.left - (r.width - 400 * sc) / 2) / sc, y: (cy - r.top - (r.height - H * sc) / 2) / sc };
+function lzPt(cx, cy) {                                       // y counts from the top of the waiting-area row (below the tables row)
+  const p = stripPt(cx, cy); if (!p) return null;
+  return { x: p.x, y: p.y - tbTop() };
 }
 // who an item would go to at this point: { g } at the counter or { l } in the waiting area
 function lzTargetAt(cx, cy) {
-  const p = lzPt(cx, cy); if (!p) return null;
+  const p = lzPt(cx, cy); if (!p || p.y < 0) return null;
   if (p.y < lzTop()) {
     let best = null, bd = lzSeatW() / 2 + 8;
     for (const l of lzList()) if (l.state === 'sitting') { const d = Math.abs(lzSeatX(l.seat) - p.x); if (d < bd) { bd = d; best = l; } }
@@ -166,7 +164,7 @@ function lzTargetAt(cx, cy) {
 }
 function lzItemAt(cx, cy) {
   if (!lzLive()) return null;
-  const p = lzPt(cx, cy); if (!p || p.y >= LH) return null;
+  const p = lzPt(cx, cy); if (!p || p.y < 0 || p.y >= LH) return null;
   const its = lzItems(); for (let i = 0; i < its.length; i++) if (p.x >= lzItemX(i) && p.x < lzItemX(i) + LZ_W) return its[i];
   return null;
 }
