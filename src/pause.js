@@ -53,7 +53,7 @@ function showPaused(auto, confirmEnd) {
   let el = $('pauseBox');
   if (!el) { el = document.createElement('div'); el.id = 'pauseBox'; document.body.appendChild(el); }
   const shift = G.running && !G.practice && !G.tutorial;
-  const left = G.practice || G.tutorial ? '' : G.t >= G.dur ? 'Closing time: serve the last guests.' : `${Math.max(0, Math.ceil((G.dur - G.t) / G.dur * 240))} café minutes left in this shift.`;
+  const left = G.practice || G.tutorial ? '' : G.t >= G.dur ? 'Closing time: serve the last guests.' : `${Math.max(0, Math.ceil((G.dur - G.t) / G.dur * 240))} café minutes left in this ${G.replay ? 'replay' : 'shift'}.`;
   const waiting = G.guests.filter(x => x.state === 'waiting').length;
   if (confirmEnd && shift && G.replay) {
     el.innerHTML = `<div class="pcard"><h2>Stop this replay?</h2><p>Your points so far still count toward your best score for this stage.</p>

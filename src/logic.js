@@ -533,7 +533,7 @@ function tick(dt) {
 function liveClock() {
   if (G.running && !G.practice && !G.tutorial) {
     const mins = Math.min(1, G.t / G.dur) * 240, h = 7 + Math.floor(mins / 60), m = Math.floor(mins % 60);
-    $('clock').textContent = G.t >= G.dur ? 'Closing' : `${h}:${String(m).padStart(2, '0')}`; $('rushTag').hidden = !isRush();
+    $('clock').textContent = (G.replay ? 'Replay ' : '') + (G.t >= G.dur ? 'Closing' : `${h}:${String(m).padStart(2, '0')}`); $('rushTag').hidden = !isRush();
   } else { $('clock').textContent = G.tutorial ? 'Tutorial' : G.practice ? 'Practice' : 'Closed'; $('rushTag').hidden = true; }
 }
 

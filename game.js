@@ -2261,7 +2261,7 @@ function tick(dt) {
 function liveClock() {
   if (G.running && !G.practice && !G.tutorial) {
     const mins = Math.min(1, G.t / G.dur) * 240, h = 7 + Math.floor(mins / 60), m = Math.floor(mins % 60);
-    $('clock').textContent = G.t >= G.dur ? 'Closing' : `${h}:${String(m).padStart(2, '0')}`; $('rushTag').hidden = !isRush();
+    $('clock').textContent = (G.replay ? 'Replay ' : '') + (G.t >= G.dur ? 'Closing' : `${h}:${String(m).padStart(2, '0')}`); $('rushTag').hidden = !isRush();
   } else { $('clock').textContent = G.tutorial ? 'Tutorial' : G.practice ? 'Practice' : 'Closed'; $('rushTag').hidden = true; }
 }
 
@@ -4418,7 +4418,7 @@ function rpEnd() {
   const coinLines = [starCoins ? `+${starCoins} coins for new practice stars` : '', tips ? `+${tips} practice tips` : (R.served > 0 ? `No practice tips: you've had today's ${RP_PAID_DAY} paid replays. Points, stars and gems still count.` : '')].filter(Boolean);
   openSheet(`<span class="k">PRACTICE REPLAY · STAGE ${n}</span><h2>${s.name}</h2>
     <div class="rpStars" aria-label="${got} of 3 practice stars">${stars}</div>
-    <div class="rpScore"><b>${score.toLocaleString()}</b><span>${isBest ? (prevBest ? 'New best score!' : 'Your first score here') : `points · your best is ${prevBest.toLocaleString()}`}</span></div>
+    <div class="rpScore"><b>${score.toLocaleString()}</b><span>${!R.served ? 'No guests served, so no score this time' : isBest ? (prevBest ? 'New best score!' : 'Your first score here') : `points · your best is ${prevBest.toLocaleString()}`}</span></div>
     <div class="res"><div><b>${R.served}</b><span>guests served</span></div><div><b>${R.walkouts}</b><span>walked out</span></div><div><b>${avg ? avg.toFixed(1) : '–'}</b><span>average stars</span></div></div>
     <h3>Practice goals</h3><div class="jnList">${defs.map((gd, i) => rpGoalRow(gd, met[i])).join('')}</div>
     ${gemRow ? `<div class="jnList" style="margin-top:8px">${gemRow}</div>` : ''}
@@ -4443,8 +4443,8 @@ function rpPauseRows() {
 function rpStageBlock(n) {
   const st = S.rp.stars[n] || 0, best = S.rp.best[n] || 0, mask = S.rp.goals[n] || 0, gm = rpGem(n), found = !!S.rp.gems[n], played = S.rp.played[n] || 0;
   return `<div class="rpBlock"><div class="rpHd"><span><span class="k">PRACTICE REPLAY</span><b>${[1, 2, 3].map(k => `<span class="rpStar sm${k <= st ? ' on' : ''}">★</span>`).join('')}</b></span><small>${best ? `Best ${best.toLocaleString()} pts` : 'Not played yet'}</small></div>
-    <p class="note">Play this stage again with its menu and guests. Earn points and practice stars. Your level, rating and missions stay as they are.</p>
-    <div class="jnList">${rpGoals(n).map(gd => `<div class="jnRow ${mask & (1 << gd.i) ? 'claimed' : ''}"><span class="jnCk">${mask & (1 << gd.i) ? JN_ICON.check() : ''}</span><span class="jnTx"><b>${gd.t}</b><small><span class="pill">+${RP_GOAL_PTS} pts</span>${!(st > gd.i) ? ` <span class="pill">+${RP_STAR_COINS[gd.i + 1]} once</span>` : ''}</small></span></div>`).join('')}
+    <p class="note">Play this stage again with its menu and guests. Each goal you meet is a practice star. Your first 1, 2 and 3 stars here pay ${RP_STAR_COINS[1]}, ${RP_STAR_COINS[2]} and ${RP_STAR_COINS[3]} coins. Your level, rating and missions stay as they are.</p>
+    <div class="jnList">${rpGoals(n).map(gd => `<div class="jnRow ${mask & (1 << gd.i) ? 'claimed' : ''}"><span class="jnCk">${mask & (1 << gd.i) ? JN_ICON.check() : ''}</span><span class="jnTx"><b>${gd.t}</b><small><span class="pill">+${RP_GOAL_PTS} pts</span></small></span></div>`).join('')}
       <button class="jnRow rpGemRow${found ? ' done' : ''}" id="rpGemRow"><span class="rpGemIc">${rpGemSvg(n, 34)}</span><span class="jnTx"><b>${found ? gm.name : 'Hidden gem'}</b><small>${found ? 'Found · in your gem case' : played ? `Clue: ${gm.clue}` : 'Replay this stage to get a clue'}</small></span></button></div>
     <button class="big rpGo" id="rpGoBtn">${navRunning() ? 'Finish the shift first' : 'Replay as practice'}</button></div>`;
 }
@@ -5355,7 +5355,7 @@ function showPaused(auto, confirmEnd) {
   let el = $('pauseBox');
   if (!el) { el = document.createElement('div'); el.id = 'pauseBox'; document.body.appendChild(el); }
   const shift = G.running && !G.practice && !G.tutorial;
-  const left = G.practice || G.tutorial ? '' : G.t >= G.dur ? 'Closing time: serve the last guests.' : `${Math.max(0, Math.ceil((G.dur - G.t) / G.dur * 240))} café minutes left in this shift.`;
+  const left = G.practice || G.tutorial ? '' : G.t >= G.dur ? 'Closing time: serve the last guests.' : `${Math.max(0, Math.ceil((G.dur - G.t) / G.dur * 240))} café minutes left in this ${G.replay ? 'replay' : 'shift'}.`;
   const waiting = G.guests.filter(x => x.state === 'waiting').length;
   if (confirmEnd && shift && G.replay) {
     el.innerHTML = `<div class="pcard"><h2>Stop this replay?</h2><p>Your points so far still count toward your best score for this stage.</p>
