@@ -311,7 +311,19 @@ const GA = (() => {
     return svg(s);
   }
 
-  return { machine, grinder, dist, tamper, portafilter, scale, pitcher, thermo, counter, decor, lounge, tables, patio, tipjar, pastry, sign, spray, wdt, screen };
+  // trainee helpers (Dev build 140): aprons with name tags on a hook rail (no characters drawn)
+  function helpers(t) {
+    if (t === 0) return ghost('No helpers yet');
+    const cols = ['#2aa392', '#e2564a', '#f2b632'], names = ['TOTO', 'NING', 'JOJO'], xs = t === 1 ? [120] : t === 2 ? [80, 160] : [56, 120, 184];
+    let s = `<rect x="6" y="6" width="228" height="160" rx="6" fill="#efe3cf"/><rect x="18" y="30" width="204" height="10" rx="4" fill="url(#gaWalnut)"/>`;
+    xs.forEach((x, i) => { const c = cols[i];
+      s += `<circle cx="${x}" cy="35" r="4" fill="url(#gaChrome)"/><path d="M${x - 16} 52q16 -22 32 0" fill="none" stroke="${c}" stroke-width="4"/><path d="M${x - 24} 54h48l6 84q0 8 -8 8h-44q-8 0 -8 -8z" fill="${c}"/>` +
+        `<path d="M${x - 24} 62q-16 6 -20 26M${x + 24} 62q16 6 20 26" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><rect x="${x - 15}" y="104" width="30" height="20" rx="4" fill="rgba(255,255,255,.3)"/>` +
+        `<rect x="${x - 21}" y="70" width="42" height="16" rx="4" fill="#fbf6ec"/><text x="${x}" y="82" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="11" fill="#3a2116">${names[i]}</text>`; });
+    return svg(s);
+  }
+
+  return { machine, grinder, dist, tamper, portafilter, scale, pitcher, thermo, counter, decor, lounge, tables, patio, helpers, tipjar, pastry, sign, spray, wdt, screen };
 })();
 
 // brand model and short boost tags for each tier (also used by the Upgrade collection page)
@@ -332,6 +344,7 @@ const GA_LOOK = {
   lounge: [['Empty corner', ['Full counter: guests walk past']], ['Reading nook', ['2 seats', 'Magazines: +30% patience']], ['Game corner', ['3 seats', 'Board game: 20 s no waiting']], ['Selfie lounge', ['4 seats', 'Selfie wall: +15%, +1 fame']]],
   tables: [['Bare floor', ['Everything to go']], ['Corner table', ['2 seats', 'Table tips']], ['Café pair', ['4 seats', 'More guests come in']], ['Window dining room', ['6 seats', 'Up to 40% more guests']]],
   patio: [['Plain sidewalk', ['No outside seats']], ['Bistro table', ['2 seats outside', 'Seen from the street', 'Closed in rain']], ['Umbrella patio', ['4 seats outside', 'Open in rain']], ['Covered terrace', ['6 seats outside', 'Any weather', 'Tips +50%']]],
+  helpers: [['Just you', ['Every drink and chore']], ['Toto, trainee', ['1 helper', 'Cups, syrup, simple drinks', 'Clears tables']], ['Toto and Ning', ['2 helpers', 'Two orders at once']], ['Toto, Ning and Jojo', ['3 helpers', 'A calm bar']]],
   tipjar: [['No tip jar', ['No tips']], ['Grazie jar', ['+20% tips']]],
   pastry: [['No pastries', ['No bonus']], ['Forno case', ['+2 coins a guest']]],
   sign: [['Chalk board', ['No bonus']], ['Neon sign', ['+20% guests']]]

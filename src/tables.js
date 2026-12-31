@@ -69,7 +69,8 @@ function tbSeat(g, ev) {
     return false;
   }
   const x = spots[0], area = x.t.area;
-  x.s.d = { id: g.id, name: g.name, look: g.look, t0: G.t, stay: area === 'out' ? rnd(28, 40) : rnd(36, 50), stars: ev.stars, price: g.spec.price,
+  x.s.d = { id: g.id, name: g.name, look: g.look, t0: G.t, stay: (area === 'out' ? rnd(28, 40) : rnd(36, 50)) * (calmOn() && ev.stars === 5 ? 1.25 : 1), stars: ev.stars,
+    encore: calmOn() && ev.stars >= 4 && (ev.artScore || 0) >= 0.8 && Math.random() < 0.3, look2: g.look, type: g.type, price: g.spec.price,
     cold: !!g.spec.cold, area, state: 'sitting' };
   G.res.diners = (G.res.diners || 0) + 1; S.stats.diners = (S.stats.diners || 0) + 1;
   if (!S.tbTip) { S.tbTip = 1; toast(`${g.name} is staying for here and took a table ${area === 'out' ? 'outside' : 'inside'}. They leave a table tip when they go.`, 'good'); }
@@ -90,6 +91,9 @@ function tbLeave(t, i, quiet) {
     S.coins += tip; S.stats.tableTips = (S.stats.tableTips || 0) + tip;
     if (!quiet) { (G.tbFloats = G.tbFloats || []).push({ x: tbSeatX(t, i), text: `+${tip} table tip`, t0: G.t }); SFX.play('coin'); }
   }
+  if (!quiet && d.encore && G.running && G.t < G.dur - 20 && G.guests.filter(x => x.state !== 'leaving').length < capacity()) {   // loved the latte art: a second order (Dev build 140)
+    const g2 = spawnGuest(null, { name: d.name, look: d.look2, type: d.type, quiet: true }); if (g2) { g2.encore = true; toast(`${d.name} loved that cup and came back for another.`, 'good'); }
+  }
   if (!quiet && !S.tbTip2) { S.tbTip2 = 1; toast(`${d.name} left an empty cup. Tap the table, or drag the cup to the tub, so the next guest can sit there.`); }
   return tip;
 }
@@ -104,6 +108,7 @@ function tablesTick() {
 // guests sitting down make the café look busy: new guests come in faster (the patio is seen from the street)
 function tbPull() {
   if (!tbLive()) return 1;
+  if (G.guests.filter(g => g.state !== 'leaving').length >= capacity()) return 1;   // a full counter does not pull more guests in (Dev build 140: calmer café)
   const D = tbDiners(), n = D.filter(d => d.area === 'in').length, o = D.length - n;
   return 1 + Math.min(0.4, n * 0.04 + o * 0.07);
 }

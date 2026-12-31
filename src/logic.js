@@ -11,7 +11,7 @@ const autoMachines = () => mode() === 'easy' || G.tutorial;
 function newCup(type, key) {
   const d = newDrink(); d.cup = type;
   const c = { id: 'c' + W.nid++, drink: d, loc: null, job: null, forId: null };
-  const open = G.guests.filter(g => g.state === 'waiting' && !cupFor(g));
+  const open = G.guests.filter(g => g.state === 'waiting' && !cupFor(g) && !g.hpJob);   // not an order a helper is making (helpers.js)
   const o = open.find(g => g.id === G.focusId && g.spec.cup === type) || open.find(g => g.spec.cup === type) || null;
   if (o) c.forId = o.id;
   W.cups.push(c); placeCup(c, key);
@@ -228,11 +228,12 @@ function spawnGuest(spec, opts = {}) {
   const used = G.guests.filter(g => g.state !== 'leaving').map(g => g.slot); let slot = 0; while (used.includes(slot)) slot++;
   if (opts.type) type = opts.type;
   const steps = buildSteps(spec).length;
-  const maxP = (70 + steps * 16 + (spec.art ? 10 : 0)) * GUEST_TYPES[type].patience * (1 + 0.1 * tier('decor')) * (mode() === 'easy' ? 1.5 : 1);
+  const maxP = (70 + steps * 16 + (spec.art ? 10 : 0)) * GUEST_TYPES[type].patience * (1 + 0.1 * tier('decor')) * (mode() === 'easy' ? 1.5 : 1) * calmPatience();   // calmer from level 6 (helpers.js)
   const g = { id: G.nextId++, name: opts.name || pick(NAMES), type: opts.type || type, spec, patience: maxP * (opts.pf || 1), maxP, slot, state: 'walking', bornAt: G.t, rush: isRush(), drink: newDrink(),
     look: opts.look || { skin: pick(SKINS), hair: pick(HAIRS), style: Math.floor(Math.random() * 6), shirt: pick(SHIRTS), acc: Math.floor(Math.random() * 6), hat: pick(SHIRTS) } };
   if (G.practice || G.tutorial) g.type = 'regular';
   try { tbRollHere(g); } catch (e) {}                             // for here or to go (tables.js)
+  try { g.tag = tagPick(); } catch (e) {}                         // colour and shape for the name on their cup (helpers.js)
   G.guests.push(g); if (!opts.quiet) SFX.play('door');
   return g;
 }
@@ -253,15 +254,16 @@ function walkout(g) {
 }
 function serveCup(c, g) {
   if (!g || g.state !== 'waiting') return;
+  if (tagWrong(c, g)) return;                                     // another guest's name is on this cup (helpers.js)
   W.cups = W.cups.filter(x => x !== c); if (W.sel === c) W.sel = null;
   SFX.play('bell');
-  const ev = evaluate(g, c.drink), sp = clamp(g.patience / g.maxP, 0, 1), T = GUEST_TYPES[g.type], mul = MODES[mode()].pay;
+  const ev = evaluate(g, c.drink); ev.artScore = c.drink.art ? c.drink.art.score : 0; const sp = clamp(g.patience / g.maxP, 0, 1), T = GUEST_TYPES[g.type], mul = MODES[mode()].pay;
   const combo = !G.practice && !G.tutorial && G.t - (G.lastServe || -99) < 12 ? (G.combo || 1) + 1 : 1; G.combo = combo; G.lastServe = G.t;
   let coins = 0, tip = 0, xp = 0;
   if (G.replay) rpServe(g, ev, c, sp, combo, mul);                // practice replay: points only, no progress (replay.js)
   else if (!G.practice && !G.tutorial) {
     coins = Math.round(g.spec.price * (0.6 + ev.q * 0.8) * mul);
-    tip = Math.round(g.spec.price * ev.q * ev.q * sp * T.tip * (tier('tipjar') ? 1.2 : 1) * mul);
+    tip = Math.round(g.spec.price * ev.q * ev.q * (calmOn() ? 0.4 + 0.6 * sp : sp) * T.tip * (tier('tipjar') ? 1.2 : 1) * mul);
     if (!g.spec.art && c.drink.art && c.drink.art.poured) { const at = Math.round((1 + 5 * c.drink.art.score) * mul); tip += at; addGFloat(g.slot, 40, `+${at} art tip`, '#fbf4e6', 13); }
     if (tier('pastry') && ev.stars >= 4) { coins += 2; addGFloat(g.slot, 30, '+2 pastry', '#e0b060', 13); }
     if (typeof farmOnServe === 'function') { try { tip += farmOnServe(g, ev, mul); } catch (e) {} }
@@ -270,7 +272,9 @@ function serveCup(c, g) {
     try { tip += starServed(g, ev, c, tip); } catch (e) {}           // star guests rate and sign (stars.js)                 // camp arts: bigger art tips (camps.js)   // partner bean: origin tip, trust, certificates
     const points = Math.round((ev.q * 100 + sp * 40 + (c.drink.art ? c.drink.art.score * 30 : 0)) * mul);
     xp = [0, -8, 1, 6, 10, 14][ev.stars] + (c.drink.art && c.drink.art.score > 0.8 ? 3 : 0);
-    if (combo >= 2) { const b = (combo - 1) * 4; coins += b; G.res.combos = Math.max(G.res.combos || 0, combo); addGFloat(g.slot, 62, `Combo ×${combo}`, '#b9a6ff', 16); SFX.play('combo'); }
+    if (combo >= 2) { const b = (Math.min(combo, calmOn() ? 5 : 99) - 1) * 4; coins += b; G.res.combos = Math.max(G.res.combos || 0, combo); addGFloat(g.slot, 62, `Combo ×${combo}`, '#b9a6ff', 16); SFX.play('combo'); }
+    try { coins += calmServe(g, ev, c, sp, mul); } catch (e) {}   // the line, masterpiece fame, bar clear (helpers.js)
+    try { hpServed(c, g, ev); } catch (e) {}
     const R = G.res; R.served++; R.stars.push(ev.stars); R.coins += coins + tip; R.tips += tip; R.points += points; R.xp += xp; if (g.rush) R.rush++;
     S.coins += coins + tip; S.rep = clamp(S.rep * 0.9 + ev.stars * 0.1, 0, 5);
     S.stats.served++; if (ev.stars === 5) S.stats.five++;
@@ -320,7 +324,7 @@ function openFoamChoice(go) {
 }
 
 // ---------------- Hints: what to drag where ----------------
-function waitingOrders() { return G.guests.filter(g => g.state === 'waiting').sort((a, b) => (a.id === G.focusId ? -1 : 0) - (b.id === G.focusId ? -1 : 0) || a.bornAt - b.bornAt); }
+function waitingOrders() { return G.guests.filter(g => g.state === 'waiting' && !g.hpJob).sort((a, b) => (a.id === G.focusId ? -1 : 0) - (b.id === G.focusId ? -1 : 0) || a.bornAt - b.bornAt); }
 // The milk spec for the hint bar: amount, foam and temperature this order needs
 function milkHint(s) { const F = FOAMS[s.foam]; return `${s.milk} ml, ${F.name.toLowerCase()} ${F.range.join('–')}%, ${s.temp.join('–')} °C`; }
 function milkSteps(g, c, why = '') {
@@ -471,6 +475,7 @@ function startShift() {
   try { farmShiftStart(); } catch (e) {}
   try { starShiftStart(); } catch (e) {}
   try { tbShiftStart(); } catch (e) {}
+  try { hpShiftStart(); } catch (e) {}
 }
 function startPractice(id) {
   SFX.init(); startAudio(); closeSheet(); resetWorld();
@@ -505,6 +510,7 @@ function endShift() {
     ${typeof farmSummary === 'function' ? farmSummary() : ''}
     ${typeof starSummary === 'function' ? starSummary() : ''}
     ${typeof tbSummary === 'function' ? tbSummary() : ''}
+    ${typeof hpSummary === 'function' ? hpSummary() : ''}
     <div class="pair"><button class="big" id="againBtn">Next shift</button><button class="big warm" id="shopBtn2">Upgrades</button></div>
     <button class="big ghost bragGo" id="bragBtn2">Brag about it</button>
     <button class="big ghost" id="homeBtn2" style="margin-top:8px">Go outside</button>`, true);
@@ -532,10 +538,10 @@ function tick(dt) {
       const here = G.guests.filter(g => g.state !== 'leaving').length;
       if (G.spawnIn <= 0 && G.t < G.dur) {
         if (here < capacity() && !lzWaiting()) spawnGuest(); else if (!G.replay) loungeAdd();   // a full counter: the waiting area (lounge.js)
-        const base = G.replay ? clamp(26 - G.replay.lv * 0.8 - 2, 10, 28) : clamp(26 - S.lvl * 0.8 - (S.rep - 3) * 2, 10, 28);
+        const base = G.replay ? clamp(26 - G.replay.lv * 0.8 - 2, 10, 28) : calmSpawnBase();   // calmer from level 6 (helpers.js)
         G.spawnIn = base * (mode() === 'easy' ? 1.25 : 1) * (isRush() ? 0.6 : 1) / (tier('sign') ? 1.2 : 1) / (G.replay ? 1 : tbPull()) * (G.busy ? 0.8 : 1) * rnd(0.8, 1.2);
       }
-      if (!G.replay) { loungeTick(dt); tablesTick(dt); }
+      if (!G.replay) { loungeTick(dt); tablesTick(dt); try { hpTick(); } catch (e) { console.error(e); } }
       for (const g of G.guests) { if (g.state !== 'waiting' || g.frozenUntil > G.t) continue; g.patience -= dt; if (g.patience <= 0) walkout(g); }
       if (G.t >= G.dur && !G.guests.some(g => g.state !== 'leaving') && !lzWaiting() && !G.ended) endShift();
     }
@@ -544,7 +550,7 @@ function tick(dt) {
   if (W.tamping) {}
   tickJobs(dt); tickCam(dt);
   if (++frameN % 2 === 0) { liveScene(); liveGuests(); }
-  if (frameN % 6 === 0) { applyHint(); liveClock(); if (machOpen) renderMachine(); }
+  if (frameN % 6 === 0) { applyHint(); liveClock(); try { hpSync(); } catch (e) {} if (machOpen) renderMachine(); }
   if (frameN % 30 === 0) SFX.scene(G.running ? 'cafe' : 'street');
 }
 function liveClock() {

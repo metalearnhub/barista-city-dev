@@ -199,7 +199,7 @@ function liveGuests() {
         <text x="0" y="3" text-anchor="middle" font-size="${bw < 70 ? 10 : 11}" font-weight="800" fill="#3a2116"${shortName(g.spec).length * (bw < 70 ? 5.7 : 6.3) > bw - 8 ? ` textLength="${bw - 8}" lengthAdjust="spacingAndGlyphs"` : ''}>${shortName(g.spec)}</text>
         <rect x="${-bw / 2 + 5}" y="9" width="${bw - 10}" height="3" rx="1.5" fill="#e6dccb"/><rect x="${-bw / 2 + 5}" y="9" width="${((bw - 10) * f).toFixed(1)}" height="3" rx="1.5" fill="${col}"/>
         ${g.spec.mods.length ? `<circle cx="${bw / 2 - 2}" cy="-9" r="6" fill="#f2b632"/><text x="${bw / 2 - 2}" y="-5.5" text-anchor="middle" font-size="9" font-weight="800" fill="#3a2116">+</text>` : ''}</g>`;
-    if (g.state === 'waiting') s += lzBadge(g, bw) + tbMark(g, bw);
+    if (g.state === 'waiting') s += tagBadge(g, bw) + lzBadge(g, bw) + tbMark(g, bw) + hpMark(g, bw);
     s += '</g>';
   }
   G.gfloats = (G.gfloats || []).filter(o => G.t - o.t0 < 1.4);
@@ -304,13 +304,15 @@ function liveScene() {
     const [x, y] = cupPos(c), w = cupW(c), o = orderOf(c);
     const hw = c.loc.k === 'slot' ? Math.max(w, 46) + 8 : w + 8, ht = c.loc.k === 'slot' ? 16 : 8;
     s += `<g data-it="cup:${c.id}"><rect x="${x - hw / 2}" y="${y - w - ht}" width="${hw}" height="${w + ht + 14}" fill="transparent"/>${c === W.sel || (picked && picked.it === 'cup:' + c.id) ? `<ellipse class="pickring" cx="${x}" cy="${y}" rx="${w / 2 + 8}" ry="8"/>` : ''}${drawCup(c.drink, x, y, w)}`;
-    if (o && c.loc.k === 'slot') s += `<rect x="${x - 34}" y="${y + 6}" width="68" height="17" rx="8" fill="${o.look.shirt}"/><text x="${x}" y="${y + 18.5}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fff">${o.name}</text>`;
+    if (o && o.tag == null && c.loc.k === 'slot') s += `<rect x="${x - 34}" y="${y + 6}" width="68" height="17" rx="8" fill="${o.look.shirt}"/><text x="${x}" y="${y + 18.5}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fff">${o.name}</text>`;
     if (o && c.loc.k === 'slot' && missingParts(o.spec, c.drink).length === 0 && pumpsOk(o.spec, c.drink) && topsOk(o.spec, c.drink)) s += `<g class="spark"><path d="M${x + 26} ${y - 60} l3 -7 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3z" fill="#fff"/></g>`;
+    s += hpTag(c, o, x, y, w);   // helper cups: what is left for you (helpers.js)
     if (c.job) s += ring(x + w / 2 + 6, y - w, clamp(c.job.t / c.job.dur, 0, 1), '#2aa392', 7);
     if (c.job && c.job.k === 'stir') s += stirArt(x, y, w, c.job);
     if (c.job && c.job.k === 'water') s += `<path class="stream" d="M${waterX()} 152 V${y - 26}" stroke="#9cc6d8" stroke-width="3" stroke-dasharray="6 3"/>`;
     const num = W.cups.indexOf(c) + 1;
-    s += `<circle cx="${x - w / 2 - 2}" cy="${y - w - 4}" r="10" fill="#3a2116" stroke="#fff" stroke-width="2"/><text x="${x - w / 2 - 2}" y="${y - w + 0.5}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${num}</text>`;
+    if (o && o.tag != null) s += tagCup(c, o, x, y, w);              // the guest's name, colour and shape on the cup (helpers.js)
+    else s += `<circle cx="${x - w / 2 - 2}" cy="${y - w - 4}" r="10" fill="#3a2116" stroke="#fff" stroke-width="2"/><text x="${x - w / 2 - 2}" y="${y - w + 0.5}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${num}</text>`;
     const cl = cremaLeft(c);
     if (cl != null) { const ry = y - w + (c.job ? 22 : 0); s += `<g class="${cl < 8 ? 'badgePulse' : ''}">${ring(x + w / 2 + 6, ry, clamp(cl / 28, 0, 1), cl < 8 ? '#e2564a' : '#c98a4b', 8)}<text x="${x + w / 2 + 6}" y="${ry + 3.5}" text-anchor="middle" font-size="9" font-weight="800" fill="#3a2116">${Math.ceil(cl)}</text></g>`; }
     s += '</g>';
@@ -466,6 +468,7 @@ function onGuestTap(e) {
   if (tbDown(e)) return;   // the tables row (tables.js)
   if (lzDown(e)) return;   // the waiting area (lounge.js)
   const g = guestAtClient(e.clientX, e.clientY); if (!g) return;
+  try { hpTicketStart(e, g); } catch (er) {}   // drag the order card onto a helper (helpers.js)
   if (picked && picked.it.startsWith('cup:')) { const c = cupById(picked.it.split(':')[1]); picked = null; serveCup(c, g); liveScene(); return; }
   if (W.sel && W.cups.includes(W.sel) && orderOf(W.sel) === g && missingParts(g.spec, W.sel.drink).length === 0) { serveCup(W.sel, g); return; }
   G.focusId = g.id; SFX.play('tap'); showRecipe(g);

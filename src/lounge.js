@@ -34,7 +34,7 @@ function loungeAdd() {
   const types = Object.entries(GUEST_TYPES).filter(([k, t]) => !t.lvl || t.lvl <= S.lvl);
   let r = Math.random() * types.reduce((a, [, t]) => a + t.w, 0), type = 'regular';
   for (const [k, t] of types) { r -= t.w; if (r <= 0) { type = k; break; } }
-  const maxP = 60 * GUEST_TYPES[type].patience * (1 + 0.1 * tier('decor')) * (mode() === 'easy' ? 1.5 : 1);
+  const maxP = 60 * GUEST_TYPES[type].patience * (1 + 0.1 * tier('decor')) * (mode() === 'easy' ? 1.5 : 1) * calmPatience();
   const l = { id: G.nextId++, name: pick(NAMES), type, seat, patience: maxP, maxP, state: 'walking', bornAt: G.t,
     look: { skin: pick(SKINS), hair: pick(HAIRS), style: Math.floor(Math.random() * 6), shirt: pick(SHIRTS), acc: Math.floor(Math.random() * 6), hat: pick(SHIRTS) } };
   lzList().push(l); SFX.play('door');

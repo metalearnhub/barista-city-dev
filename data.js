@@ -218,6 +218,13 @@ const GEAR = [
     { name: 'Two tables with umbrellas', cost: 650, text: '4 seats outside, and the umbrellas keep the patio open in the rain.' },
     { name: 'Three tables under an awning', cost: 1200, text: '6 seats outside, open in any weather. Guests on the terrace tip 50% more.' }
   ]},
+  // Trainee helpers (Dev build 140, Gameplay update): you hand them orders; they set up cups and make simple drinks, never milk or art (src/helpers.js)
+  { id: 'helpers', group: 'Café', name: 'Trainee helpers', tiers: [
+    { name: 'No helpers', cost: 0, text: 'You do every drink and every chore yourself.' },
+    { name: 'One trainee', cost: 380, text: 'Toto joins your bar. Drag an order card onto Toto to hand it over: espresso, americano and long black come back made, other orders come back as the right cup with the syrup, ice and cold milk in. Toto never steams milk or pours art, and you always serve, so the stars and tips are yours. Free helpers clear table cups, knock out used pucks and pour out old milk. Helpers level up as you train them: Junior pulls shots and suggests orders, Senior makes the simple drinks by itself. Tap a busy helper to take the order back, and at most two helper cups wait on your counter at a time.' },
+    { name: 'Two trainees', cost: 850, text: 'Ning joins Toto: two orders at once, and more chores done while you pour.' },
+    { name: 'Three trainees', cost: 1500, text: 'Jojo makes three. A full team keeps the bar calm while you focus on great milk and latte art.' }
+  ]},
   { id: 'tipjar', group: 'Café', name: 'Tip jar', tiers: [
     { name: 'No tip jar', cost: 0, text: '' },
     { name: 'Glass tip jar', cost: 60, text: '+20% tips.' }
