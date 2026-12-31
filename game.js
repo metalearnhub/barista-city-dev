@@ -2259,9 +2259,10 @@ function tick(dt) {
   if (frameN % 30 === 0) SFX.scene(G.running ? 'cafe' : 'street');
 }
 function liveClock() {
+  { const cs = $('clockStat'); if (cs) { cs.classList.toggle('rp', !!(G.replay && G.running)); cs.setAttribute('aria-label', G.replay && G.running ? 'Practice replay clock' : 'Café clock'); } }
   if (G.running && !G.practice && !G.tutorial) {
     const mins = Math.min(1, G.t / G.dur) * 240, h = 7 + Math.floor(mins / 60), m = Math.floor(mins % 60);
-    $('clock').textContent = (G.replay ? 'Replay ' : '') + (G.t >= G.dur ? 'Closing' : `${h}:${String(m).padStart(2, '0')}`); $('rushTag').hidden = !isRush();
+    $('clock').textContent = G.t >= G.dur ? 'Closing' : `${h}:${String(m).padStart(2, '0')}`; $('rushTag').hidden = !isRush();
   } else { $('clock').textContent = G.tutorial ? 'Tutorial' : G.practice ? 'Practice' : 'Closed'; $('rushTag').hidden = true; }
 }
 
@@ -2531,7 +2532,7 @@ function jnFx(html) {
 function jnFxClose() { const el = $('jnFx'); if (el) el.hidden = true; }
 function jnCountUp(from, to) {
   const el = $('coins'); if (!el) return; const t0 = performance.now(), d = 700, my = jnCountUp.n = (jnCountUp.n || 0) + 1;
-  const step = t => { if (my !== jnCountUp.n) return; const k = Math.min(1, Math.max(0, (t - t0) / d)); el.textContent = Math.round(from + (to - from) * k); if (k < 1) requestAnimationFrame(step); else updateTop(); };
+  const step = t => { if (my !== jnCountUp.n) return; const k = Math.min(1, Math.max(0, (t - t0) / d)); el.textContent = fmtK(from + (to - from) * k); if (k < 1) requestAnimationFrame(step); else updateTop(); };
   requestAnimationFrame(step);
   const cs = $('coinStat'); if (cs) { cs.classList.remove('jnPulse'); void cs.offsetWidth; cs.classList.add('jnPulse'); }
 }
@@ -4816,7 +4817,7 @@ function navPaint() {
   const ur = typeof inboxUnread === 'function' ? inboxUnread() : 0; navBadge('more', ur ? String(ur) : '');
   if (typeof inboxPop === 'function' && !G.running) setTimeout(inboxPop, 700);
   const hub = document.body.classList.contains('hubOn');
-  const fs = $('fameStat'); if (fs) { const on = hub && typeof gpOn === 'function' && gpOn() && S.gpc; fs.hidden = !on; if (on) $('fame').textContent = S.gpc.fame || 0; }
+  const fs = $('fameStat'); if (fs) { const on = hub && typeof gpOn === 'function' && gpOn() && S.gpc; fs.hidden = !on; if (on) $('fame').textContent = fmtK(S.gpc.fame || 0); topFit(); }
   const cs = $('clockStat'); if (cs) cs.classList.toggle('nvAway', hub && !G.running);
   const x = $('sheetClose'); if (x) x.classList.toggle('nvHide', hub && NAV.root);
 }
@@ -5272,9 +5273,21 @@ function openSettings() {
 // ---------------- Top bar & boot ----------------
 function updateTop() {
   $('lvlNum').textContent = S.lvl; $('lvlFill').style.width = (S.xp / xpNeed(S.lvl) * 100) + '%';
-  $('coins').textContent = S.coins; $('rep').textContent = S.rep.toFixed(1);
+  $('coins').textContent = fmtK(S.coins); $('rep').textContent = S.rep.toFixed(1);
   $('soundBtn').classList.toggle('off', S.settings.muted);
+  topFit();
 }
+// 12,500 coins show as 12.5k so the top bar pills keep their size
+function fmtK(n) { n = Math.round(n || 0); return n >= 100000 ? Math.round(n / 1000) + 'k' : n >= 10000 ? (Math.floor(n / 100) / 10).toFixed(1).replace(/\.0$/, '') + 'k' : String(n); }
+// When the pills don't fit the phone's width (long numbers, the fame pill, a big font setting), step them down: tight, then tighter.
+function topFit() {
+  const t = $('top'); if (!t || !t.clientWidth) return;
+  const over = () => t.scrollWidth > t.clientWidth + 1;
+  t.classList.remove('tight', 'tighter');
+  if (over()) { t.classList.add('tight'); if (over()) t.classList.add('tighter'); }
+}
+window.addEventListener('resize', () => topFit());
+setInterval(topFit, 700);
 function renderAll() { updateTop(); renderScene(); applyHint(); liveClock(); }
 let audioStarted = false;
 function startAudio() {
@@ -5407,7 +5420,7 @@ function updatePauseBtn() { const b = $('pauseBtn'); if (b) b.hidden = !G.runnin
 })();
 if (restoreShift()) { closeSheet(); renderAll(); showPaused(true); }
 Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift, showPaused, endShiftEarly, jnCheck, jnClaim, jnOpenChest, jnCatchup, jnInit, openJourney, openStage, jnBoard, JN, jnCur, jnClaimable });
-Object.assign(window.__bc, { rpStart, rpEnd, rpServe, rpSpec, rpGoals, rpLv, rpGem, rpGemCount, rpStageBlock, openGems, RP_GEMS, RP_GOALS });   // practice replays (replay.js)
+Object.assign(window.__bc, { updateTop, fmtK, topFit, rpStart, rpEnd, rpServe, rpSpec, rpGoals, rpLv, rpGem, rpGemCount, rpStageBlock, openGems, RP_GEMS, RP_GOALS });   // practice replays (replay.js)
 Object.assign(window.__bc, { MACH, mach, smartScreens, pmGroupScreen });
 Object.assign(window.__bc, { insIos, insApp, insWhere, insNeeded, openInstall, insMaybe, insOfferDue, insArrive, insSettingsHtml });
 Object.assign(window.__bc, { PREP, prepBed, chanChance, autoMist, autoScreen, prepSpot, openGearLook, GEAR, GA, GA_LOOK });   // prep tools (build 126)

@@ -531,9 +531,10 @@ function tick(dt) {
   if (frameN % 30 === 0) SFX.scene(G.running ? 'cafe' : 'street');
 }
 function liveClock() {
+  { const cs = $('clockStat'); if (cs) { cs.classList.toggle('rp', !!(G.replay && G.running)); cs.setAttribute('aria-label', G.replay && G.running ? 'Practice replay clock' : 'Café clock'); } }
   if (G.running && !G.practice && !G.tutorial) {
     const mins = Math.min(1, G.t / G.dur) * 240, h = 7 + Math.floor(mins / 60), m = Math.floor(mins % 60);
-    $('clock').textContent = (G.replay ? 'Replay ' : '') + (G.t >= G.dur ? 'Closing' : `${h}:${String(m).padStart(2, '0')}`); $('rushTag').hidden = !isRush();
+    $('clock').textContent = G.t >= G.dur ? 'Closing' : `${h}:${String(m).padStart(2, '0')}`; $('rushTag').hidden = !isRush();
   } else { $('clock').textContent = G.tutorial ? 'Tutorial' : G.practice ? 'Practice' : 'Closed'; $('rushTag').hidden = true; }
 }
 

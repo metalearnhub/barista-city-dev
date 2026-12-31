@@ -178,7 +178,7 @@ function jnFx(html) {
 function jnFxClose() { const el = $('jnFx'); if (el) el.hidden = true; }
 function jnCountUp(from, to) {
   const el = $('coins'); if (!el) return; const t0 = performance.now(), d = 700, my = jnCountUp.n = (jnCountUp.n || 0) + 1;
-  const step = t => { if (my !== jnCountUp.n) return; const k = Math.min(1, Math.max(0, (t - t0) / d)); el.textContent = Math.round(from + (to - from) * k); if (k < 1) requestAnimationFrame(step); else updateTop(); };
+  const step = t => { if (my !== jnCountUp.n) return; const k = Math.min(1, Math.max(0, (t - t0) / d)); el.textContent = fmtK(from + (to - from) * k); if (k < 1) requestAnimationFrame(step); else updateTop(); };
   requestAnimationFrame(step);
   const cs = $('coinStat'); if (cs) { cs.classList.remove('jnPulse'); void cs.offsetWidth; cs.classList.add('jnPulse'); }
 }

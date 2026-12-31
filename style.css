@@ -959,3 +959,20 @@ button.jnRow.rpGemRow{width:100%;border:0;color:inherit;font:inherit;cursor:poin
 .rpCell b{font-size:14px;line-height:1.2}.rpCell small{font-size:12px;color:var(--muted);line-height:1.3}
 .rpCell.on{background:rgba(185,166,255,.14);box-shadow:inset 0 0 0 1.5px rgba(185,166,255,.55)}
 .rpCell[disabled]{opacity:.45;cursor:default}
+/* top bar fit (build 131): pills never overlap; tight/tighter step down when the phone is narrow */
+#lvlBadge{min-width:36px;flex:1 1 auto}#lvlBar{min-width:0}
+#top>*{flex-shrink:0}#top>#lvlBadge{flex-shrink:1}
+#top .stat b{white-space:nowrap}
+#clockStat.rp{background:rgba(42,163,146,.28)!important;border-color:rgba(127,224,207,.75)!important;color:#dff7f2}
+#clockStat.rp::before{content:'';width:7px;height:7px;border-radius:50%;background:#7fe0cf;flex:none}
+#top.tight{gap:4px;padding-left:6px;padding-right:6px}
+#top.tight #lvlBar{display:none}
+#top.tight .stat{padding-right:6px}
+#top.tight .stat svg{width:21px;height:21px}
+#top.tight .stat b{font-size:14px}
+body.hubOn #top.tight button.stat::after{display:none}
+#top.tighter .stat{padding:2px 5px 2px 2px;gap:2px}
+#top.tighter .stat svg{width:18px;height:18px;padding:1px}
+#top.tighter .stat b{font-size:13px}
+#top.tighter #clockStat{padding-left:6px!important}
+#top.tighter .icon-btn{width:36px;min-width:36px}

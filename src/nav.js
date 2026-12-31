@@ -120,7 +120,7 @@ function navPaint() {
   const ur = typeof inboxUnread === 'function' ? inboxUnread() : 0; navBadge('more', ur ? String(ur) : '');
   if (typeof inboxPop === 'function' && !G.running) setTimeout(inboxPop, 700);
   const hub = document.body.classList.contains('hubOn');
-  const fs = $('fameStat'); if (fs) { const on = hub && typeof gpOn === 'function' && gpOn() && S.gpc; fs.hidden = !on; if (on) $('fame').textContent = S.gpc.fame || 0; }
+  const fs = $('fameStat'); if (fs) { const on = hub && typeof gpOn === 'function' && gpOn() && S.gpc; fs.hidden = !on; if (on) $('fame').textContent = fmtK(S.gpc.fame || 0); topFit(); }
   const cs = $('clockStat'); if (cs) cs.classList.toggle('nvAway', hub && !G.running);
   const x = $('sheetClose'); if (x) x.classList.toggle('nvHide', hub && NAV.root);
 }

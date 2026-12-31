@@ -105,7 +105,7 @@ function updatePauseBtn() { const b = $('pauseBtn'); if (b) b.hidden = !G.runnin
 })();
 if (restoreShift()) { closeSheet(); renderAll(); showPaused(true); }
 Object.assign(window.__bc, { pauseGame, resumeGame, saveShift, restoreShift, showPaused, endShiftEarly, jnCheck, jnClaim, jnOpenChest, jnCatchup, jnInit, openJourney, openStage, jnBoard, JN, jnCur, jnClaimable });
-Object.assign(window.__bc, { rpStart, rpEnd, rpServe, rpSpec, rpGoals, rpLv, rpGem, rpGemCount, rpStageBlock, openGems, RP_GEMS, RP_GOALS });   // practice replays (replay.js)
+Object.assign(window.__bc, { updateTop, fmtK, topFit, rpStart, rpEnd, rpServe, rpSpec, rpGoals, rpLv, rpGem, rpGemCount, rpStageBlock, openGems, RP_GEMS, RP_GOALS });   // practice replays (replay.js)
 Object.assign(window.__bc, { MACH, mach, smartScreens, pmGroupScreen });
 Object.assign(window.__bc, { insIos, insApp, insWhere, insNeeded, openInstall, insMaybe, insOfferDue, insArrive, insSettingsHtml });
 Object.assign(window.__bc, { PREP, prepBed, chanChance, autoMist, autoScreen, prepSpot, openGearLook, GEAR, GA, GA_LOOK });   // prep tools (build 126)
