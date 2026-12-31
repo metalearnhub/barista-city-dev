@@ -976,3 +976,5 @@ body.hubOn #top.tight button.stat::after{display:none}
 #top.tighter .stat b{font-size:13px}
 #top.tighter #clockStat{padding-left:6px!important}
 #top.tighter .icon-btn{width:36px;min-width:36px}
+#top.tighter{gap:3px;padding-left:4px;padding-right:4px}
+#top.tightest #lvlBadge{display:none}

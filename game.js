@@ -5279,12 +5279,12 @@ function updateTop() {
 }
 // 12,500 coins show as 12.5k so the top bar pills keep their size
 function fmtK(n) { n = Math.round(n || 0); return n >= 100000 ? Math.round(n / 1000) + 'k' : n >= 10000 ? (Math.floor(n / 100) / 10).toFixed(1).replace(/\.0$/, '') + 'k' : String(n); }
-// When the pills don't fit the phone's width (long numbers, the fame pill, a big font setting), step them down: tight, then tighter.
+// When the pills don't fit the phone's width (long numbers, the fame pill, a big font setting), step them down: tight, tighter, then tightest (the level ring hides; level stays on the home sign and Me).
 function topFit() {
   const t = $('top'); if (!t || !t.clientWidth) return;
   const over = () => t.scrollWidth > t.clientWidth + 1;
-  t.classList.remove('tight', 'tighter');
-  if (over()) { t.classList.add('tight'); if (over()) t.classList.add('tighter'); }
+  t.classList.remove('tight', 'tighter', 'tightest');
+  for (const k of ['tight', 'tighter', 'tightest']) { if (!over()) break; t.classList.add(k); }
 }
 window.addEventListener('resize', () => topFit());
 setInterval(topFit, 700);
