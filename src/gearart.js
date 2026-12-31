@@ -330,8 +330,8 @@ const GA_LOOK = {
   counter: [['Marble bar · 3', ['3 guests']], ['Marble bar · 4', ['+1 guest']], ['Marble bar · 5', ['+2 guests']], ['Marble bar · 6', ['+3 guests']]],
   decor: [['Bare walls', ['No bonus']], ['Hanging plants', ['Guests wait +10%']], ['Art wall', ['Guests wait +20%']], ['Velvet lounge', ['Guests wait +30%']]],
   lounge: [['Empty corner', ['Full counter: guests walk past']], ['Reading nook', ['2 seats', 'Magazines: +30% patience']], ['Game corner', ['3 seats', 'Board game: 20 s no waiting']], ['Selfie lounge', ['4 seats', 'Selfie wall: +15%, +1 fame']]],
-  tables: [['No tables', ['Everything to go']], ['One café table', ['2 seats', 'Table tips']], ['Two café tables', ['4 seats', 'More guests come in']], ['Window dining room', ['6 seats', 'Up to 40% more guests']]],
-  patio: [['No patio', ['No outside seats']], ['Bistro table', ['2 seats outside', 'Seen from the street', 'Closed in rain']], ['Umbrella patio', ['4 seats outside', 'Open in rain']], ['Covered terrace', ['6 seats outside', 'Any weather', 'Tips +50%']]],
+  tables: [['Bare floor', ['Everything to go']], ['Corner table', ['2 seats', 'Table tips']], ['Café pair', ['4 seats', 'More guests come in']], ['Window dining room', ['6 seats', 'Up to 40% more guests']]],
+  patio: [['Plain sidewalk', ['No outside seats']], ['Bistro table', ['2 seats outside', 'Seen from the street', 'Closed in rain']], ['Umbrella patio', ['4 seats outside', 'Open in rain']], ['Covered terrace', ['6 seats outside', 'Any weather', 'Tips +50%']]],
   tipjar: [['No tip jar', ['No tips']], ['Grazie jar', ['+20% tips']]],
   pastry: [['No pastries', ['No bonus']], ['Forno case', ['+2 coins a guest']]],
   sign: [['Chalk board', ['No bonus']], ['Neon sign', ['+20% guests']]]

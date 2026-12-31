@@ -163,7 +163,7 @@ function tbSVG() {
     for (let x = px + 8; x < 400; x += 16) s += `<path d="M${x} ${TH - 9}v9" stroke="#9e978b" stroke-width=".8"/>`;
     if (w === 'rain') for (let i = 0; i < 14; i++) { const rx = px + ((i * 37 + t * 60) % (400 - px)), ry = ((i * 23 + t * 140) % TH); s += `<line x1="${rx.toFixed(1)}" y1="${ry.toFixed(1)}" x2="${(rx - 2).toFixed(1)}" y2="${(ry + 5).toFixed(1)}" stroke="#dbe8ff" stroke-width="1" opacity=".8"/>`; }
     if (tbIn()) s += `<rect x="${px - tbDivW() / 2}" width="${tbDivW()}" height="${TH}" fill="#6e3c26"/><rect x="${px - 1.5}" y="2" width="3" height="${TH - 4}" fill="#9fd2e6" opacity=".7"/>`;
-    s += `<g transform="translate(${400 - 12},10)">${tbWeatherIcon(w)}</g>`;
+    s += `<g transform="translate(${400 - 10},9) scale(.8)">${tbWeatherIcon(w)}</g>`;
   }
   // bus tub
   const anyDirty = tbDirty(), held = tbDrag && tbDrag.moved;
@@ -195,7 +195,7 @@ function tbSVG() {
       if (st.dirty) s += `<g transform="translate(${cxp},${TH - 18})">${tbCup(true, 0.75)}</g>`;
       else if (st.d && st.d.state === 'sitting') s += `<g transform="translate(${cxp},${TH - 18})">${st.d.cold ? `<path d="M-3 -7h6l-.8 7h-4.4z" fill="#d9eef5" stroke="#8aa" stroke-width=".5"/><rect x="-2.6" y="-4" width="5.2" height="3.6" fill="#a2683f"/>` : tbCup(false, 0.75)}</g>`;
     });
-    if (closed) s += `<text x="${cx}" y="${TH / 2}" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" stroke="#3a2116" stroke-width="2" paint-order="stroke">Closed</text>`;
+    if (closed) s += `<text x="${cx}" y="${TH - 20}" text-anchor="middle" font-size="7" font-weight="800" fill="#fff" stroke="#3a2116" stroke-width="2" paint-order="stroke">Closed</text>`;
     s += '</g>';
   }
   // cups flying to the tub, tips floating up
@@ -208,7 +208,7 @@ function tbSVG() {
 // the little mark on a "for here" order card: a cup on a saucer, teal for inside, yellow for the patio
 function tbMark(g, bw) {
   if (!g.here || !tbLive()) return '';
-  return `<g transform="translate(${-bw / 2 + 2},-9)"><circle r="6" fill="${g.pref === 'out' ? '#f2b632' : '#2aa392'}"/><path d="M-3 -2.2h5l-.6 3.4h-3.8z" fill="#fff"/><path d="M2 -1.4a1.4 1.4 0 0 1 0 2.2" fill="none" stroke="#fff" stroke-width=".9"/><path d="M-4 2.2h7" stroke="#fff" stroke-width="1" stroke-linecap="round"/></g>`;
+  return `<g transform="translate(${-bw / 2 + 2},5)"><circle r="6" fill="${g.pref === 'out' ? '#f2b632' : '#2aa392'}"/><path d="M-3 -2.2h5l-.6 3.4h-3.8z" fill="#fff"/><path d="M2 -1.4a1.4 1.4 0 0 1 0 2.2" fill="none" stroke="#fff" stroke-width=".9"/><path d="M-4 2.2h7" stroke="#fff" stroke-width="1" stroke-linecap="round"/></g>`;
 }
 
 // ---------------- Touch: tap a table with empty cups, or drag the cups to the tub ----------------

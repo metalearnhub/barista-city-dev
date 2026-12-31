@@ -216,7 +216,7 @@ const GEAR = [
     { name: 'No patio', cost: 0, text: 'No seats outside.' },
     { name: 'One bistro table outside', cost: 300, text: '2 seats outside. People walking by see guests on the patio, so more walk in than for a table inside. Each shift has weather: sunny days fill the patio and bring iced orders, rain closes it.' },
     { name: 'Two tables with umbrellas', cost: 650, text: '4 seats outside, and the umbrellas keep the patio open in the rain.' },
-    { name: 'Covered terrace, three tables', cost: 1200, text: '6 seats outside, open in any weather. Guests on the terrace tip 50% more.' }
+    { name: 'Three tables under an awning', cost: 1200, text: '6 seats outside, open in any weather. Guests on the terrace tip 50% more.' }
   ]},
   { id: 'tipjar', group: 'Café', name: 'Tip jar', tiers: [
     { name: 'No tip jar', cost: 0, text: '' },
