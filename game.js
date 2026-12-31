@@ -3672,7 +3672,7 @@ function tagShape(i, x, y, r, fill, stroke) {
 function tagBadge(g, bw) {
   if (g.tag == null || g.state !== 'waiting') return '';
   const T = TAGS[g.tag], w = Math.min(bw - 4, 64), nm = g.name.length > 7 ? g.name.slice(0, 6) + '.' : g.name;
-  return `<g transform="translate(0,${GH - 13})" pointer-events="none"><rect x="${-w / 2}" y="-7" width="${w}" height="14" rx="7" fill="${T.col}" stroke="#fff" stroke-width="1.2"/>${tagShape(g.tag, -w / 2 + 8, 0, 4.2, '#fff')}${tagShape(g.tag, -w / 2 + 8, 0, 2.6)}<text x="${5}" y="3.6" text-anchor="middle" font-size="9.5" font-weight="800" fill="${T.ink}">${nm}</text></g>`;
+  return `<g transform="translate(0,${GH - 9})" pointer-events="none"><rect x="${-w / 2}" y="-6.5" width="${w}" height="13" rx="6.5" fill="${T.col}" stroke="#fff" stroke-width="1.2"/>${tagShape(g.tag, -w / 2 + 8, 0, 4.2, '#fff')}${tagShape(g.tag, -w / 2 + 8, 0, 2.6)}<text x="${5}" y="3.6" text-anchor="middle" font-size="9.5" font-weight="800" fill="${T.ink}">${nm}</text></g>`;
 }
 // the name written on a cup: a badge with the shape (in place of the cup number) and the name under the cup
 function tagCup(c, o, x, y, w) {
