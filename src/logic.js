@@ -215,11 +215,11 @@ function topsOk(s, d) { return s.toppings.every(k => d.toppings.includes(k)); }
 
 // ---------------- Guests ----------------
 function spawnGuest(spec, opts = {}) {
-  const lv = S.lvl;
+  const lv = G.replay ? G.replay.lv : S.lvl;                     // a practice replay uses its stage's menu and guests (replay.js)
   const types = Object.entries(GUEST_TYPES).filter(([k, t]) => !t.lvl || t.lvl <= lv);
   let r = Math.random() * types.reduce((a, [, t]) => a + t.w, 0), type = 'regular';
   for (const [k, t] of types) { r -= t.w; if (r <= 0) { type = k; break; } }
-  spec = spec || genSpec(lv);
+  spec = spec || (G.replay ? rpSpec() : genSpec(lv));
   const used = G.guests.filter(g => g.state !== 'leaving').map(g => g.slot); let slot = 0; while (used.includes(slot)) slot++;
   const steps = buildSteps(spec).length;
   const maxP = (70 + steps * 16 + (spec.art ? 10 : 0)) * GUEST_TYPES[type].patience * (1 + 0.1 * tier('decor')) * (mode() === 'easy' ? 1.5 : 1);
@@ -237,6 +237,7 @@ function removeGuest(g, how) {
 function isRush() { const f = G.t / G.dur; return G.running && !G.practice && !G.tutorial && f > 0.35 && f < 0.65; }
 function walkout(g) {
   if (G.practice || G.tutorial) return;
+  if (G.replay) { rpWalkout(g); return; }
   G.res.walkouts++; S.stats.walkouts++; S.rep = clamp(S.rep * 0.9 + 0.4, 0, 5);
   g.mood = 0; SFX.play('walkout'); toast(`${g.name} got tired of waiting and left`, 'warn');
   G.res.xp -= 12; addXp(-12); G.combo = 0;
@@ -250,7 +251,8 @@ function serveCup(c, g) {
   const ev = evaluate(g, c.drink), sp = clamp(g.patience / g.maxP, 0, 1), T = GUEST_TYPES[g.type], mul = MODES[mode()].pay;
   const combo = !G.practice && !G.tutorial && G.t - (G.lastServe || -99) < 12 ? (G.combo || 1) + 1 : 1; G.combo = combo; G.lastServe = G.t;
   let coins = 0, tip = 0, xp = 0;
-  if (!G.practice && !G.tutorial) {
+  if (G.replay) rpServe(g, ev, c, sp, combo, mul);                // practice replay: points only, no progress (replay.js)
+  else if (!G.practice && !G.tutorial) {
     coins = Math.round(g.spec.price * (0.6 + ev.q * 0.8) * mul);
     tip = Math.round(g.spec.price * ev.q * ev.q * sp * T.tip * (tier('tipjar') ? 1.2 : 1) * mul);
     if (!g.spec.art && c.drink.art && c.drink.art.poured) { const at = Math.round((1 + 5 * c.drink.art.score) * mul); tip += at; addGFloat(g.slot, 40, `+${at} art tip`, '#fbf4e6', 13); }
@@ -429,7 +431,7 @@ function tutWhy(h) { const base = (h.to || h.from).split(':')[0], k = h.from.spl
 // ---------------- Tutorial ----------------
 function startTutorial() {
   closeSheet(); resetWorld();
-  Object.assign(G, { running: true, practice: false, tutorial: true, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], focusId: null, ended: false, res: null, floats: [] });
+  Object.assign(G, { running: true, practice: false, tutorial: true, replay: null, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], focusId: null, ended: false, res: null, floats: [] });
   renderAll();
   const s = specFor(DRINK.latte, 20, false); s.art = 'heart';
   G.tutSpec = s; G.tutSpawnAt = 0.4;
@@ -450,7 +452,7 @@ function startShift() {
   SFX.init(); startAudio(); closeSheet();
   if (!S.tutDone) { startTutorial(); return; }
   resetWorld();
-  Object.assign(G, { running: true, practice: false, tutorial: false, t: 0, dur: 200 + Math.min(S.lvl, 20) * 6, spawnIn: 1, guests: [], focusId: null, ended: false, floats: [], combo: 0, lastServe: -99,
+  Object.assign(G, { running: true, practice: false, tutorial: false, replay: null, t: 0, dur: 200 + Math.min(S.lvl, 20) * 6, spawnIn: 1, guests: [], focusId: null, ended: false, floats: [], combo: 0, lastServe: -99,
     res: { served: 0, walkouts: 0, stars: [], coins: 0, tips: 0, points: 0, xp: 0, rush: 0, quests: 0, combos: 0, lvl0: S.lvl, perfShots: 0, perfMilks: 0, drinks: {}, arts: [], t0: Date.now() } });
   renderAll(); toast('Café is open!', 'good');
   try { farmShiftStart(); } catch (e) {}
@@ -458,12 +460,13 @@ function startShift() {
 }
 function startPractice(id) {
   SFX.init(); startAudio(); closeSheet(); resetWorld();
-  Object.assign(G, { running: true, practice: true, tutorial: false, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], focusId: null, ended: false, res: null, floats: [] });
+  Object.assign(G, { running: true, practice: true, tutorial: false, replay: null, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], focusId: null, ended: false, res: null, floats: [] });
   renderAll();
   spawnGuest(specFor(DRINK[id], S.lvl, false), { name: 'Practice' });
 }
 function endPractice() { G.practice = false; G.running = false; G.guests = []; resetWorld(); renderAll(); }
 function endShift() {
+  if (G.replay) { rpEnd(); return; }
   G.running = false; G.ended = true; resetWorld();
   const R = G.res, avg = R.stars.length ? R.stars.reduce((a, b) => a + b, 0) / R.stars.length : 0;
   const clean = R.walkouts === 0 && R.served > 0 && !R.early;
@@ -508,12 +511,12 @@ function tick(dt) {
     if (G.tutorial && G.tutSpec && G.t >= G.tutSpawnAt) { const g = spawnGuest(G.tutSpec, { name: 'Mia' }); G.tutSpec = null; G.focusId = g.id; }
     for (const g of G.guests) if (g.state === 'walking' && G.t - g.bornAt >= 0.9) g.state = 'waiting';
     if (!G.practice && !G.tutorial) {
-      try { starTick(); } catch (e) {}
+      if (!G.replay) { try { starTick(); } catch (e) {} }
       G.spawnIn -= dt;
       const here = G.guests.filter(g => g.state !== 'leaving').length;
       if (G.spawnIn <= 0 && G.t < G.dur) {
         if (here < capacity()) spawnGuest();
-        const base = clamp(26 - S.lvl * 0.8 - (S.rep - 3) * 2, 10, 28);
+        const base = G.replay ? clamp(26 - G.replay.lv * 0.8 - 2, 10, 28) : clamp(26 - S.lvl * 0.8 - (S.rep - 3) * 2, 10, 28);
         G.spawnIn = base * (mode() === 'easy' ? 1.25 : 1) * (isRush() ? 0.6 : 1) / (tier('sign') ? 1.2 : 1) * (G.busy ? 0.8 : 1) * rnd(0.8, 1.2);
       }
       for (const g of G.guests) { if (g.state !== 'waiting') continue; g.patience -= dt; if (g.patience <= 0) walkout(g); }
