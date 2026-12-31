@@ -1,9 +1,10 @@
 // ---------------- Actions ----------------
 function placeCup(c, key) {
   const [k, v] = key.split(':');
-  c.loc = k === 'water' ? { k: 'water' } : { k, i: +v };
+  c.loc = k === 'water' || k === 'blend' ? { k } : { k, i: +v };
   SFX.play(CUPS[c.drink.cup].glass ? 'glass' : 'cup'); W.sel = c;
   if (k === 'water' && autoMachines()) startWater(c);
+  if (k === 'blend' && autoMachines()) startBlend(c);
   if (k === 'tray' && autoMachines()) { const p = pfAt({ k: 'group', i: +v }); if (p && p.st === 'tamped' && !p.job) startBrew(+v); }
 }
 const autoMachines = () => mode() === 'easy' || G.tutorial;
@@ -45,6 +46,7 @@ function dropOn(it, key) {
     if (tk === 'rest') { p.loc = { k: 'rest', i: +tv }; SFX.play('click'); return; }
     if (tk === 'knock') { p.milk = null; SFX.play('pour'); toast('Milk poured out'); return; }
   }
+  if (coldDrop(k, v, tk, tv)) return;
   if (k === 'milk') {
     if (tk === 'pit') { const p = pitById(tv); p.milk = { type: v, ml: 300, foam: 0, temp: 5, steamed: false, cold: true }; SFX.play('pour'); return; }
     if (tk === 'cup') { coldMilk(cupById(tv), v); return; }
@@ -66,6 +68,7 @@ function addPump(c, k) {
 }
 function tapIt(it) {
   const [k, v] = it.split(':');
+  if (coldTapIt(k, v)) return;
   if (k === 'guest') { const g = G.guests.find(g => g.id === +v); if (g && g.state === 'waiting') { G.focusId = g.id; SFX.play('tap'); showRecipe(g); } return; }
   if (k === 'grinder') { const p = pfAt({ k: 'grinder' }); if (!p) { toast('Drag an empty portafilter under the grinder first'); return; } if (p.st === 'empty' && !p.job) startGrind(p); return; }
   if (k === 'tamper' || (k === 'pf' && pfById(v) && pfById(v).loc.k === 'tamp')) { const p = pfAt({ k: 'tamp' }); if (!p) { toast('Put the dosed portafilter on the tamping mat first'); return; } if (p.st === 'dosed' && !p.job) startTamp(p); return; }
@@ -206,8 +209,10 @@ function tickJobs(dt) {
     const j = c.job; if (!j) continue; j.t += dt;
     if (j.k === 'water') j.layer.ml = clamp(j.t / j.dur, 0, 1) * j.ml;
     if (j.t < j.dur) continue;
-    if (j.h) j.h.stop(); c.job = null; c.drink.water = j.ml; changed = true;
+    if (j.h) j.h.stop(); c.job = null; changed = true;
+    if (j.k === 'water') c.drink.water = j.ml; else coldCupDone(c, j);
   }
+  if (coldTick(dt)) changed = true;
   return changed;
 }
 function pumpsOk(s, d) { const ks = new Set([...Object.keys(s.pumps), ...Object.keys(d.pumps)]); for (const k of ks) if ((s.pumps[k] || 0) !== (d.pumps[k] || 0)) return false; return true; }
@@ -370,7 +375,8 @@ function shotSteps(g, c) {
   }
   return { wait: true, text: 'Every portafilter is busy…' };
 }
-function planFor(g) {
+const planFor = g => stationFix(planHere(g));   // a step on the other bar becomes "switch bars" (cold.js)
+function planHere(g) {
   const s = g.spec, c = cupFor(g);
   if (!c) { const i = freeSlot(); return i >= 0 ? { text: `Drag ${/^[aeiou]/i.test(CUPS[s.cup].name) ? 'an' : 'a'} ${CUPS[s.cup].name.toLowerCase()} (${CUPS[s.cup].size}) onto your counter for ${g.name}`, from: 'stack:' + s.cup, to: 'slot:' + i } : { wait: true, text: 'Your counter is full. Serve or throw out a cup.' }; }
   const d = c.drink;
@@ -378,6 +384,8 @@ function planFor(g) {
   if (s.iceCream && !d.iceCream) return { text: 'Add a scoop of gelato', from: 'icecream', to: 'cup:' + c.id };
   for (const [k, n] of Object.entries(s.pumps)) if ((d.pumps[k] || 0) < n) return { text: `Syrup goes in before the shot: ${SYRUPS[k].name.toLowerCase()} ${(d.pumps[k] || 0)} of ${n} pumps`, from: 'syr:' + k, to: 'cup:' + c.id };
   if (s.water && s.waterFirst && !d.water) return waterSteps(c, ' first, so the crema stays on top');
+  if (s.coldWater && !d.coldWater) return { text: `Pour ${s.coldWater} ml cold water from the fridge over the ice`, from: 'cwater', to: 'cup:' + c.id };
+  if (s.coldBrew && !d.coldBrew) return { text: `Pour ${s.coldBrew} ml cold brew from the fridge over the ice`, from: 'cbrew', to: 'cup:' + c.id };
   if (s.cold && s.milk && !d.milk) return { text: `Pour cold ${MILKS[s.milkType].name.toLowerCase()} over the ice`, from: 'milk:' + s.milkType, to: 'cup:' + c.id };
   if (s.shotLast && s.milk && !d.milk) return milkSteps(g, c, ' (milk first for this one)');
   if (s.shot && !d.shot) {
@@ -387,6 +395,7 @@ function planFor(g) {
   }
   if (s.water && !s.waterFirst && !d.water) return waterSteps(c, '');
   if (s.milk && !s.cold && !d.milk) return milkSteps(g, c);
+  { const cs = coldSteps(g, c); if (cs) return cs; }
   if (s.whip && !d.whip) return { text: 'Top it with whipped cream', from: 'whip', to: 'cup:' + c.id };
   for (const k of s.toppings) if (!d.toppings.includes(k)) return { text: `Finish with ${TOPPINGS[k].name.toLowerCase()}`, from: 'top:' + k, to: 'cup:' + c.id };
   return { text: `${g.name}'s ${s.name.toLowerCase()} is ready. Drag it up to ${g.name}!`, from: 'cup:' + c.id, to: 'guest:' + g.id, urgent: true };
@@ -408,7 +417,7 @@ let hintKey = '';
 function applyHint() {
   const go = $('goBtn'); if (go) { go.hidden = G.running; go.textContent = S.tutDone ? 'Open the café' : 'Start the tutorial'; }
   const m = mode(), h = nextHint();
-  if (G.t < recipeUntil && G.running) { if (h) h.show = m === 'easy' || G.tutorial; curHint = m === 'pro' && !G.tutorial ? null : h; return; }
+  if (G.t < recipeUntil && G.running) { if (h) h.show = m === 'easy' || G.tutorial; curHint = m === 'pro' && !G.tutorial ? null : h; stationBtn(); return; }
   if (h) h.show = m === 'easy' || G.tutorial;
   curHint = m === 'pro' && !G.tutorial && G.running ? null : h;
   const text = curHint ? (G.tutorial && curHint.from ? tutWhy(curHint) : curHint.text) : '';
@@ -419,6 +428,7 @@ function applyHint() {
   }
   if (text !== hintKey) { hintKey = text; $('hintText').textContent = text; }
   $('hint').className = curHint && curHint.urgent ? 'urgent' : G.tutorial ? 'tut' : '';
+  stationBtn();
 }
 const TUT_WHY = {
   stack: 'Every drink starts with the right cup.', grind: 'Baristas grind fresh for every shot.', grinder: '18 g of coffee goes into the portafilter.',
@@ -563,7 +573,9 @@ function cupSummary(c) {
   if (d.water && d.waterBeforeShot) p.push(`${d.water} ml water`);
   if (d.shot) p.push(`shot ${d.shot.yield.toFixed(0)} g`);
   if (d.water && !d.waterBeforeShot) p.push(`${d.water} ml water`);
+  if (d.coldWater) p.push(`${d.coldWater} ml cold water`); if (d.coldBrew) p.push(`${d.coldBrew} ml cold brew`);
   if (d.milk) p.push(`${MILKS[d.milk.type].name.toLowerCase()}${d.milk.cold ? ' (cold)' : ` ${Math.round(d.milk.temp)} °C`}`);
+  if (d.stirred) p.push('stirred'); if (d.blended) p.push('blended'); if (d.coldFoam) p.push('cold foam');
   if (d.art) p.push(LATTE_ART[d.art.pattern].name.toLowerCase());
   if (d.whip) p.push('whip'); for (const k of d.toppings) p.push(TOPPINGS[k].name.toLowerCase());
   return p.join(' · ') || 'empty';

@@ -56,6 +56,7 @@ function resetWorld() {
   W.pfs = groupXs().map((x, i) => ({ id: 'p' + i, loc: { k: 'group', i }, st: 'empty', job: null, prep: null }));
   W.cups = []; W.sel = null; picked = null; W.grpShot = []; W.mist = false; W.mess = 0;
   W.pits = Array.from({ length: pitcherCount() }, (_, i) => ({ id: 'm' + i, loc: { k: 'rest', i }, milk: null, job: null }));
+  W.station = 'hot'; W.fj = { milk: null, job: null };   // the cold bar (cold.js): which bar you see, and the milk frother's jug
 }
 const cupById = id => W.cups.find(c => c.id === id);
 const pfById = id => W.pfs.find(p => p.id === id);
@@ -66,7 +67,7 @@ const pitAt = (k, i) => W.pits.find(p => p.loc.k === k && p.loc.i === i);
 const orderOf = c => c && G.guests.find(g => g.id === c.forId && g.state === 'waiting');
 const cupFor = g => W.cups.find(c => c.forId === g.id);
 function allJobs() { const a = []; for (const o of [...W.pfs, ...W.cups, ...W.pits]) if (o.job) a.push(o); return a; }
-function stopAllJobs() { for (const o of [...W.pfs, ...W.cups, ...W.pits]) { if (o.job && o.job.h) o.job.h.stop(); o.job = null; } }
+function stopAllJobs() { for (const o of [...W.pfs, ...W.cups, ...W.pits, ...(W.fj ? [W.fj] : [])]) { if (o.job && o.job.h) o.job.h.stop(); o.job = null; } }
 function pfPos(p) {
   const L = p.loc;
   if (L.k === 'group') return [groupXs()[L.i], GROUP_Y + 10];
@@ -79,9 +80,10 @@ function cupPos(c) {
   if (L.k === 'slot') return [slotXs()[L.i], SLOT_Y];
   if (L.k === 'tray') return [groupXs()[L.i], TRAY_Y];
   if (L.k === 'water') return [waterX(), TRAY_Y];
+  if (L.k === 'blend') return [BLEND[0], BLEND[1] - 36];
   return [0, 0];
 }
-const cupW = c => c.loc.k === 'slot' ? [66, 66, 66, 66, 66, 58, 52][slotN()] : groupCount() === 3 ? 36 : 42;
+const cupW = c => c.loc.k === 'blend' ? 46 : c.loc.k === 'slot' ? [66, 66, 66, 66, 66, 58, 52][slotN()] : groupCount() === 3 ? 36 : 42;
 function pitPos(p) { return p.loc.k === 'wand' ? [wandXs()[p.loc.i], 224] : [restX(p.loc.i), REST_Y]; }
 const pitScale = p => p.loc.k === 'wand' ? (wandCount() === 2 ? 0.64 : 0.92) : 1.1;
 const pfScale = p => p.loc.k === 'group' && groupCount() === 3 ? 1.1 : 1.3;
@@ -89,7 +91,7 @@ const pfScale = p => p.loc.k === 'group' && groupCount() === 3 ? 1.1 : 1.3;
 // ---------------- Drawing helpers ----------------
 const cupCache = new Map();
 function cupStr(d) {
-  const key = JSON.stringify([d.cup, d.layers.map(l => [l.color, Math.round(l.ml / 4)]), d.milk && [d.milk.foam | 0, d.milk.cold], d.toppings, d.whip, d.ice, d.art && d.art.pattern]);
+  const key = JSON.stringify([d.cup, d.layers.map(l => [l.color, Math.round(l.ml / 4)]), d.milk && [d.milk.foam | 0, d.milk.cold], d.toppings, d.whip, d.ice, d.art && d.art.pattern, d.blended]);
   let s = cupCache.get(key);
   if (!s) { s = cupSVG(d.cup, d); cupCache.set(key, s); if (cupCache.size > 300) cupCache.delete(cupCache.keys().next().value); }
   return s;
@@ -120,7 +122,7 @@ function pitcherSVG(p, x, y, sc = 1, tilt = 0) {
     ${m ? `<text y="-16" text-anchor="middle" font-size="8" font-weight="800" fill="#3a2116" opacity=".8">${MILKS[m.type].name.split(' ')[0].replace('Half', 'H&amp;H')}</text>` : ''}</g>`;
 }
 function ring(x, y, p, col, r = 9) { const c = 2 * Math.PI * r; return `<g transform="translate(${x},${y})"><circle r="${r + 3}" fill="#fbf4e6"/><circle r="${r}" fill="none" stroke="rgba(0,0,0,.15)" stroke-width="3.5"/><circle r="${r}" fill="none" stroke="${col}" stroke-width="3.5" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90)"/></g>`; }
-const SHORT = { latte: 'Latte', conpanna: 'Con panna', caramelmac: 'Caramel mac', piccolo: 'Piccolo', spanish: 'Spanish latte', breve: 'Breve', mocha: 'Mocha', whitemocha: 'White mocha', icedlatte: 'Iced latte', longblack: 'Long black', flatwhite: 'Flat white' };
+const SHORT = { latte: 'Latte', conpanna: 'Con panna', caramelmac: 'Caramel mac', piccolo: 'Piccolo', spanish: 'Spanish latte', breve: 'Breve', mocha: 'Mocha', whitemocha: 'White mocha', icedlatte: 'Iced latte', icedcap: 'Iced cappuccino', cfcoldbrew: 'Foam cold brew', icedspanish: 'Iced Spanish', longblack: 'Long black', flatwhite: 'Flat white' };
 const shortName = s => SHORT[s.id] || s.name;
 
 // ---------------- Static scene ----------------
@@ -134,6 +136,7 @@ function bgSVG() {
     <rect x="-400" y="-200" width="1200" height="1000" fill="#5c3520"/>
     <rect width="${VW}" height="232" fill="url(#tiles)"/>
 `;
+  if (station() === 'cold') s += coldBg(); else {
   // grinder
   s += `<g data-it="grinder"><rect x="4" y="4" width="96" height="206" fill="transparent"/>${pmGrinder()}</g>`;
   // wall between grinder and machine: neon sign, art (decor 2+)
@@ -156,6 +159,7 @@ function bgSVG() {
     <rect x="${TAMP[0] - 24}" y="${TAMP[1] + 2}" width="48" height="10" rx="4" fill="url(#pmOnyx)"/>`;
   s += `<g data-it="knock"><rect x="4" y="216" width="90" height="40" fill="transparent"/><rect x="14" y="230" width="72" height="22" rx="5" fill="#1f1f22"/><rect x="20" y="234" width="60" height="5" fill="#555"/><text class="lbl2" x="50" y="249" text-anchor="middle" fill="#ddd">Knock box</text></g>`;
   s += `<text class="lbl2" x="${TAMP[0]}" y="250" text-anchor="middle">Tamp</text><text class="lbl2" x="${waterX()}" y="250" text-anchor="middle">Water</text><text class="lbl2" x="${wandXs().length > 1 ? 374 : wandXs()[0]}" y="250" text-anchor="middle">Steam</text>`;
+  }
   // front counter
   s += `<rect y="254" width="${VW}" height="${WH - 254}" fill="url(#wood)"/><rect y="254" width="${VW}" height="2" fill="#3a2116"/>
     <rect y="338" width="${VW}" height="128" fill="rgba(0,0,0,.14)"/><rect y="470" width="${VW}" height="2" fill="rgba(255,255,255,.08)"/>${pmCounterBand()}`;
@@ -191,7 +195,7 @@ function liveGuests() {
     s += `<g data-g="${g.id}" transform="translate(${x.toFixed(1)},0)">${hi ? `<rect class="${over === g.id ? 'gover' : 'gtarget'}" x="${-bw / 2 - 2}" y="1" width="${bw + 4}" height="${GH - 3}" rx="10"/>` : ''}
       ${g.star && typeof starFace === 'function' ? starFace(g, GH) : `<g transform="translate(0,${GH + 2}) scale(0.55)">${person(g.look, { sit: true, mood })}</g>`}`;
     if (g.state === 'waiting') s += `<g transform="translate(0,14)"><rect x="${-bw / 2}" y="-11" width="${bw}" height="24" rx="8" fill="#fff" stroke="${g.id === G.focusId ? '#2aa392' : '#3a2116'}" stroke-width="${g.id === G.focusId ? 2.5 : 1.3}"/>
-        <text x="0" y="3" text-anchor="middle" font-size="${bw < 70 ? 10 : 11}" font-weight="800" fill="#3a2116">${shortName(g.spec)}</text>
+        <text x="0" y="3" text-anchor="middle" font-size="${bw < 70 ? 10 : 11}" font-weight="800" fill="#3a2116"${shortName(g.spec).length * (bw < 70 ? 5.7 : 6.3) > bw - 8 ? ` textLength="${bw - 8}" lengthAdjust="spacingAndGlyphs"` : ''}>${shortName(g.spec)}</text>
         <rect x="${-bw / 2 + 5}" y="9" width="${bw - 10}" height="3" rx="1.5" fill="#e6dccb"/><rect x="${-bw / 2 + 5}" y="9" width="${((bw - 10) * f).toFixed(1)}" height="3" rx="1.5" fill="${col}"/>
         ${g.spec.mods.length ? `<circle cx="${bw / 2 - 2}" cy="-9" r="6" fill="#f2b632"/><text x="${bw / 2 - 2}" y="-5.5" text-anchor="middle" font-size="9" font-weight="800" fill="#3a2116">+</text>` : ''}</g>`;
     s += '</g>';
@@ -236,6 +240,8 @@ function liveScene() {
   const h0 = curHint && curHint.show ? curHint : null;
   const dragging = drag && drag.moved ? drag.it : null, holding = dragging || (picked && picked.it), hide = id => dragging === id;
   let s = '';
+  const hot = station() === 'hot';
+  if (hot) {
   // scale on the drip tray (barista scale, smart scale)
   if (smartScreens()) groupXs().forEach((x, i) => { s += pmGroupScreen(x, i); });
   else if (tier('scale')) groupXs().forEach((x, i) => {
@@ -286,15 +292,17 @@ function liveScene() {
   });
   wandXs().forEach((x, i) => { s += `<g data-it="wand:${i}"><rect x="${x - (wandCount() === 2 ? 14 : 22)}" y="100" width="${wandCount() === 2 ? 28 : 44}" height="130" fill="transparent"/></g>`; });
   s += `<g data-it="water"><rect x="${waterX() - 16}" y="126" width="32" height="100" fill="transparent"/><rect x="${waterX() - 13}" y="${BREW_Y - 13}" width="26" height="26" fill="transparent"/><circle cx="${waterX()}" cy="${BREW_Y}" r="10" fill="#9cc6d8" stroke="#555" stroke-width="2"/></g>`;
+  } else s += coldScene(holding, hide, h0);
   // cups
   for (const c of W.cups) {
-    if (hide('cup:' + c.id)) continue;
+    if (hide('cup:' + c.id) || !cupVisible(c) || c.loc.k === 'blend') continue;
     const [x, y] = cupPos(c), w = cupW(c), o = orderOf(c);
     const hw = c.loc.k === 'slot' ? Math.max(w, 46) + 8 : w + 8, ht = c.loc.k === 'slot' ? 16 : 8;
     s += `<g data-it="cup:${c.id}"><rect x="${x - hw / 2}" y="${y - w - ht}" width="${hw}" height="${w + ht + 14}" fill="transparent"/>${c === W.sel || (picked && picked.it === 'cup:' + c.id) ? `<ellipse class="pickring" cx="${x}" cy="${y}" rx="${w / 2 + 8}" ry="8"/>` : ''}${drawCup(c.drink, x, y, w)}`;
     if (o && c.loc.k === 'slot') s += `<rect x="${x - 34}" y="${y + 6}" width="68" height="17" rx="8" fill="${o.look.shirt}"/><text x="${x}" y="${y + 18.5}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fff">${o.name}</text>`;
     if (o && c.loc.k === 'slot' && missingParts(o.spec, c.drink).length === 0 && pumpsOk(o.spec, c.drink) && topsOk(o.spec, c.drink)) s += `<g class="spark"><path d="M${x + 26} ${y - 60} l3 -7 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3z" fill="#fff"/></g>`;
     if (c.job) s += ring(x + w / 2 + 6, y - w, clamp(c.job.t / c.job.dur, 0, 1), '#2aa392', 7);
+    if (c.job && c.job.k === 'stir') s += stirArt(x, y, w, c.job);
     if (c.job && c.job.k === 'water') s += `<path class="stream" d="M${waterX()} 152 V${y - 26}" stroke="#9cc6d8" stroke-width="3" stroke-dasharray="6 3"/>`;
     const num = W.cups.indexOf(c) + 1;
     s += `<circle cx="${x - w / 2 - 2}" cy="${y - w - 4}" r="10" fill="#3a2116" stroke="#fff" stroke-width="2"/><text x="${x - w / 2 - 2}" y="${y - w + 0.5}" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">${num}</text>`;
@@ -304,9 +312,9 @@ function liveScene() {
   }
   // pitchers
   for (const p of W.pits) {
-    if (hide('pit:' + p.id)) continue;
+    if (hide('pit:' + p.id) || (!hot && p.loc.k === 'wand' && !(p.job && p.job.k === 'pour'))) continue;
     if (p.job && p.job.k === 'pour') {
-      const c = cupById(p.job.cup); if (c) { const [cx, cy] = cupPos(c), w = cupW(c); s += `${pitcherSVG(p, cx + w * 0.45, cy - w * 0.9, 1, -60)}<path class="stream" d="M${cx + 6} ${cy - w * 1.25} q-4 10 -4 ${w * 0.4}" stroke="${MILKS[p.milk.type].color}" stroke-width="5" fill="none" stroke-dasharray="6 3"/>`; continue; }
+      const c = cupById(p.job.cup); if (c && !cupVisible(c)) continue; if (c) { const [cx, cy] = cupPos(c), w = cupW(c); s += `${pitcherSVG(p, cx + w * 0.45, cy - w * 0.9, 1, -60)}<path class="stream" d="M${cx + 6} ${cy - w * 1.25} q-4 10 -4 ${w * 0.4}" stroke="${MILKS[p.milk.type].color}" stroke-width="5" fill="none" stroke-dasharray="6 3"/>`; continue; }
     }
     const [x, y] = pitPos(p), sc = pitScale(p);
     s += `<g data-it="pit:${p.id}"><rect x="${x - (p.loc.k === 'wand' ? (wandCount() === 2 ? 14 : 22) : 24)}" y="${y - 64}" width="${p.loc.k === 'wand' ? (wandCount() === 2 ? 28 : 44) : 48}" height="70" fill="transparent"/>${picked && picked.it === 'pit:' + p.id ? `<ellipse class="pickring" cx="${x}" cy="${y}" rx="30" ry="9"/>` : ''}${pitcherSVG(p, x, y, sc)}</g>`;
@@ -326,7 +334,8 @@ function liveScene() {
     }
   }
   // what you're holding from a tray: shown on its tray button, nothing covers the bar
-  if (picked && drawerOf(picked.it)) { const d = DRAWERS.find(x => x.k === drawerOf(picked.it));
+  if (picked && picked.it === 'ice' && !hot) s += `<rect class="pickring" x="${ICEBIN[0] - 36}" y="${ICEBIN[1] - 62}" width="72" height="70" rx="12"/>`;
+  else if (picked && drawerOf(picked.it)) { const d = DRAWERS.find(x => x.k === drawerOf(picked.it));
     s += `<rect class="pickring" x="${d.x - 37}" y="476" width="74" height="82" rx="13"/><g transform="translate(0,-4)">${trayArt(picked.it, d.x, 500, 0.75)}</g>`; }
   // drop targets while holding something
   if (holding) for (const t of dropTargets(holding)) s += `<circle class="target${drag && drag.over === t.key ? ' over' : ''}" cx="${t.x}" cy="${t.y}" r="${Math.min(34, t.r * 0.55)}"/>`;
@@ -366,12 +375,20 @@ function keyPos(key) {
     case 'group': return [groupXs()[i], GROUP_Y + 8];
     case 'brew': return [groupXs()[i], BREW_Y];
     case 'wand': return [wandXs()[i], 190];
-    case 'syr': case 'top': case 'milk': case 'ice': case 'icecream': case 'whip': {
+    case 'blend': return [BLEND[0], BLEND[1] - 70];
+    case 'blender': return [BLEND[0], BLEND[1] - 18];
+    case 'cbrew': return [CB_X, BOTTLE_Y - 36];
+    case 'cwater': return [CW_X, BOTTLE_Y - 36];
+    case 'spoon': return [SPOON[0], SPOON[1] - 60];
+    case 'fj': return [FJ[0], FJ[1] - 30];
+    case 'frother': return [FROTHER[0], FROTHER[1] - 40];
+    case 'ice': if (station() === 'cold') return [ICEBIN[0], ICEBIN[1] - 30];   // falls through to the Extras drawer on the hot bar
+    case 'syr': case 'top': case 'milk': case 'icecream': case 'whip': {
       const dk = drawerOf(key);
       if (drawer === dk) { const c = drawerCells(dk).find(c => c.it === key); if (c) return [c.x, c.y - 26]; }
       const d = DRAWERS.find(x => x.k === dk); return [d.x, 510]; }
     case 'drawer': { const d = DRAWERS.find(x => x.k === v); return d ? [d.x, 510] : null; }
-    case 'knock': case 'knock2': return [KNOCK[0], KNOCK[1]];
+    case 'knock': case 'knock2': return station() === 'cold' ? [SINK[0], SINK[1] - 6] : [KNOCK[0], KNOCK[1]];
     case 'rest': return [restX(i), REST_Y - 26];
     case 'machine': return [262, 64];
     case 'spray': return [SPRAY[0], SPRAY[1] - 26];
@@ -385,7 +402,7 @@ function keyPos(key) {
 // ---------------- Pointer: drag, or tap to pick and tap to place ----------------
 let drag = null, picked = null, pan = null;
 function svgPoint(e) { const svg = $('room'), m = svg.getScreenCTM(); if (!m) return [0, 0]; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return [p.x, p.y]; }
-const DRAGGABLE = /^(pf|cup|pit|stack|milk|syr|top|ice|icecream|whip|dist|wdt|spray|screen)(:|$)/;
+const DRAGGABLE = /^(pf|cup|pit|stack|milk|syr|top|ice|icecream|whip|dist|wdt|spray|screen|cbrew|cwater|spoon|fj|frother)(:|$)/;
 function onDown(e) {
   SFX.init(); startAudio();
   if (drag || pan) return;
@@ -456,6 +473,7 @@ function tapAt(it, x, y) {
     if (t && picked.it !== it) { const pit = picked.it; if (!/^(syr|top)/.test(pit)) picked = null; dropOn(pit, t.key); return; }
     if (picked.it === it) { picked = null; SFX.play('tap'); return; }
   }
+  if (coldTap(it)) return;
   if (prepTool(it)) { const to = prepSpot(it); if (to) { dropOn(it, to); return; } picked = { it }; SFX.play('tap'); toast(PREP_WHY[it]); return; }
   if (/^(pf|cup|pit)(:|$)/.test(it) && canPick(it) && !quickTap(it)) { picked = { it }; W.sel = it.startsWith('cup:') ? cupById(it.split(':')[1]) : W.sel; SFX.play('tap'); if (it.startsWith('cup:')) { const o = orderOf(W.sel); if (o) showRecipe(o); } return; }
   if (drawerOf(it) && !it.startsWith('milk:')) {   // take it out of the tray; the tray closes so every cup is in view
@@ -477,6 +495,8 @@ function canPick(it) {
   if (k === 'pf') { const p = pfById(v); return p && !p.job; }
   if (k === 'cup') { const c = cupById(v); return c && !c.job && !W.pits.some(p => p.job && p.job.cup === c.id) && !W.pfs.some(p => p.job && p.job.k === 'brew' && p.job.cup === c.id); }
   if (k === 'pit') { const p = pitById(v); return p && !p.job; }
+  if (k === 'fj') return !!(W.fj && W.fj.milk && !W.fj.job);
+  if (k === 'spoon') return !W.cups.some(c => c.job && c.job.k === 'stir');
   return true;
 }
 function dragArt(it) {
@@ -484,6 +504,7 @@ function dragArt(it) {
   if (it === 'wdt') return pmWdt(0, 20, 0, 1.4);
   if (it === 'spray') return pmSpray(0, 30, 1.3, -20);
   if (it === 'screen') return pmScreenFace(0, 0, 16);
+  { const a = coldDragArt(it); if (a) return a; }
   const [k, v] = it.split(':');
   if (k === 'pf') return pfSVG(pfById(v), 0, 0, 1.6);
   if (k === 'cup') { const c = cupById(v); return drawCup(c.drink, 0, 30, 70); }
@@ -501,7 +522,8 @@ function freeSlot() { for (let i = 0; i < slotN(); i++) if (!cupAt('slot', i)) r
 function dropTargets(it) {
   const [k, v] = it.split(':'), T = [];
   const add = (key, r) => { const p = keyPos(key); if (p) T.push({ key, x: p[0], y: p[1], r }); };
-  const cupSpots = () => { slotXs().forEach((x, i) => { if (!cupAt('slot', i)) add('slot:' + i, 62); }); groupXs().forEach((x, i) => { if (!cupAt('tray', i)) add('tray:' + i, groupCount() === 3 ? 30 : 38); }); if (!cupAt('water')) add('water', 30); };
+  const hot = station() === 'hot', vis = () => W.cups.filter(cupVisible);
+  const cupSpots = () => { slotXs().forEach((x, i) => { if (!cupAt('slot', i)) add('slot:' + i, 62); }); if (hot) { groupXs().forEach((x, i) => { if (!cupAt('tray', i)) add('tray:' + i, groupCount() === 3 ? 30 : 38); }); if (!cupAt('water')) add('water', 30); } else if (coldHas('blend') && !cupAt('blend')) add('blend', 70); };
   if (k === 'stack') cupSpots();
   if (k === 'cup') { cupSpots(); add('knock', 54); }
   if (k === 'pf') { const p = pfById(v);
@@ -510,13 +532,14 @@ function dropTargets(it) {
     groupXs().forEach((x, i) => { if (!pfAt({ k: 'group', i })) add('group:' + i, groupCount() === 3 ? 32 : 44); });
     if (p.st !== 'empty') add('knock', 60); }
   if (k === 'pit') { const p = pitById(v);
-    if (p.milk && !p.milk.steamed) wandXs().forEach((x, i) => { if (!pitAt('wand', i)) add('wand:' + i, 60); });
-    if (p.milk) W.cups.forEach(c => add('cup:' + c.id, 50));
+    if (p.milk && !p.milk.steamed && hot) wandXs().forEach((x, i) => { if (!pitAt('wand', i)) add('wand:' + i, 60); });
+    if (p.milk) vis().forEach(c => add('cup:' + c.id, 50));
     for (let i = 0; i < pitcherCount(); i++) if (!pitAt('rest', i)) add('rest:' + i, 46);
     if (p.milk) add('knock', 54); }
-  if (k === 'milk') { W.pits.filter(p => !p.milk && !p.job).forEach(p => add('pit:' + p.id, 52)); W.cups.forEach(c => add('cup:' + c.id, 48)); }
-  if (['syr', 'top', 'ice', 'icecream', 'whip'].includes(k)) W.cups.forEach(c => add('cup:' + c.id, 54));
-  if (prepTool(k)) { const to = prepSpot(k); if (to) add(to, to === 'grinder' ? 90 : 70); }
+  if (k === 'milk') { W.pits.filter(p => !p.milk && !p.job && (hot || p.loc.k !== 'wand')).forEach(p => add('pit:' + p.id, 52)); vis().forEach(c => add('cup:' + c.id, 48)); if (!hot && coldHas('froth') && !W.fj.milk && !W.fj.job) add('fj', 56); }
+  if (['syr', 'top', 'ice', 'icecream', 'whip'].includes(k)) vis().forEach(c => add('cup:' + c.id, 54));
+  coldTargets(k, add, vis);
+  if (hot && prepTool(k)) { const to = prepSpot(k); if (to) add(to, to === 'grinder' ? 90 : 70); }
   return T;
 }
 // Nearest legal spot to the item (or to the finger), with generous reach.

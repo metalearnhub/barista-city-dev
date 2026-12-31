@@ -9,7 +9,8 @@ function specFor(d, lv, mods) {
   const s = { id: d.id, name: d.name, cup: d.cup, shot: d.shot || null, water: d.water || 0, waterFirst: !!d.waterFirst,
     milk: d.milk || 0, foam: d.foam || 'none', milkType: d.milkType || 'whole', cold: !!d.cold, temp: [55, 65],
     pumps: Object.assign({}, d.pumps || {}), toppings: [...(d.toppings || [])], whip: !!d.whip, ice: !!d.ice,
-    iceCream: !!d.iceCream, shotLast: !!d.shotLast, artOk: !!d.art, art: null, mods: [], price: d.price };
+    iceCream: !!d.iceCream, shotLast: !!d.shotLast, artOk: !!d.art, art: null, mods: [], price: d.price,
+    coldWater: d.coldWater || 0, coldBrew: d.coldBrew || 0, stir: !!d.stir, coldFoam: !!d.coldFoam, foamMilk: d.foamMilk || null, blend: !!d.blend };
   if (!mods) return s;
   if (s.milk && !d.milkType && lv >= 2 && Math.random() < 0.35) {
     s.milkType = pick(['oat', 'oat', 'almond', 'soy', 'skim']); s.mods.push(MILKS[s.milkType].name);
@@ -17,7 +18,7 @@ function specFor(d, lv, mods) {
   if (s.milk && !s.cold && lv >= 3 && Math.random() < 0.1) {
     if (Math.random() < 0.5) { s.temp = [66, 72]; s.mods.push('Extra hot'); } else { s.temp = [45, 52]; s.mods.push('Kids temp'); }
   }
-  if (['latte', 'cappuccino', 'flatwhite', 'breve', 'americano', 'icedlatte'].includes(s.id) && Math.random() < 0.32) {
+  if (['latte', 'cappuccino', 'flatwhite', 'breve', 'americano', 'icedlatte', 'coldbrew', 'icedamericano'].includes(s.id) && Math.random() < 0.32) {
     const syr = Object.entries(SYRUPS).filter(([k, v]) => v.kind === 'syrup' && v.lvl <= lv).map(([k]) => k);
     const k = pick(syr), n = { demi: 1, glass: 1, cap: 1, tulip: 2, latte: 3, iced: 3 }[s.cup];
     s.pumps[k] = n; s.mods.push(`${SYRUPS[k].name} ×${n}`);
@@ -40,10 +41,15 @@ function specLine(s) {
   if (s.ice) p.push('ice');
   for (const [k, n] of Object.entries(s.pumps)) p.push(`${SYRUPS[k].name} ×${n}`);
   if (s.water && s.waterFirst) p.push(`${s.water} ml hot water first`);
+  if (s.coldWater) p.push(`${s.coldWater} ml cold water`);
+  if (s.coldBrew) p.push(`${s.coldBrew} ml cold brew`);
   if (s.shot && !s.shotLast) p.push(SHOTS[s.shot].name.toLowerCase() + ' ' + SHOTS[s.shot].yield.join('–') + ' g');
   if (s.water && !s.waterFirst) p.push(`${s.water} ml hot water`);
   if (s.milk) p.push(`${s.milk} ml ${MILKS[s.milkType].name.toLowerCase()}${s.cold ? ' (cold)' : ', ' + FOAMS[s.foam].name.toLowerCase() + ' ' + FOAMS[s.foam].range.join('–') + '%, ' + s.temp.join('–') + ' °C'}`);
   if (s.shot && s.shotLast) p.push('shots poured on top last');
+  if (s.stir) p.push('stir with the bar spoon');
+  if (s.blend) p.push('blend until smooth');
+  if (s.coldFoam) p.push(`cold foam on top (${MILKS[s.foamMilk || s.milkType].name.toLowerCase()})`);
   if (s.whip) p.push('whipped cream');
   for (const k of s.toppings) p.push(TOPPINGS[k].name.toLowerCase());
   if (s.art) p.push(LATTE_ART[s.art].name.toLowerCase() + ' latte art');
@@ -73,7 +79,7 @@ function cupSVG(cupId, d, opt = {}) {
   for (const l of L) { const lh = l.ml / c.ml * H; if (lh <= 0) continue; y -= lh; layers += `<rect x="0" y="${y}" width="64" height="${lh + 0.6}" fill="${l.color}"/>`;
     if (l.k === 'shot' && lh > 1.5) layers += `<rect x="0" y="${y}" width="64" height="${Math.min(2.5, lh * 0.3)}" fill="#c98a4b" opacity=".85"/>`; }
   if (d && d.milk && !d.milk.cold && d.milk.foam > 0) { const fh = d.milk.ml * d.milk.foam / 100 / c.ml * H; y -= fh; layers += `<rect x="0" y="${y}" width="64" height="${fh + 0.6}" fill="#f8f0e2"/>`; }
-  if (d && d.ice) for (let i = 0; i < 4; i++) layers += `<rect x="${24 + (i % 2) * 9}" y="${bot - 12 - i * 8}" width="8" height="7" rx="1.5" fill="rgba(255,255,255,.35)" stroke="rgba(255,255,255,.6)" stroke-width=".6"/>`;
+  if (d && d.ice && !d.blended) for (let i = 0; i < 4; i++) layers += `<rect x="${24 + (i % 2) * 9}" y="${bot - 12 - i * 8}" width="8" height="7" rx="1.5" fill="rgba(255,255,255,.35)" stroke="rgba(255,255,255,.6)" stroke-width=".6"/>`;
   const surf = Math.max(top - 2, y);
   let extra = '';
   if (d && d.whip) extra += `<path d="M${32 - w + 3} ${surf} q4 -8 8 -3 q4 -9 9 -2 q5 -8 9 0 q4 -6 6 3 z" fill="#fffaf0" stroke="#e9dcc4" stroke-width=".6"/>`;
@@ -100,6 +106,12 @@ function idealDrink(s) {
   if (s.shot) d.layers.push({ k: 'shot', ml: shotMl, color: s.shotLast ? '#6b3d20' : '#3b2014' });
   if (s.water && !s.waterFirst) d.layers.push({ k: 'water', ml: s.water, color: '#5a3522' });
   if (!s.shotLast) milk();
+  if (s.coldWater) { const i = d.layers.findIndex(l => l.k === 'shot'); d.layers.splice(i < 0 ? d.layers.length : i, 0, { k: 'cwater', ml: s.coldWater, color: '#bcd9e4' }); d.coldWater = s.coldWater; }
+  if (s.coldBrew) d.coldBrew = s.coldBrew;
+  if (s.coldBrew) d.layers.push({ k: 'cbrew', ml: s.coldBrew, color: '#3a2215' });
+  if (s.stir) coldMix(d, false);
+  if (s.blend) coldMix(d, true);
+  if (s.coldFoam) d.layers.push({ k: 'cfoam', ml: 50, color: '#fdfaf3' });
   d.whip = s.whip; d.toppings = [...s.toppings];
   return d;
 }

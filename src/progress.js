@@ -6,6 +6,11 @@ function missingParts(s, d) {
   if (s.water && !d.water) m.push('hot water');
   if (s.ice && !d.ice) m.push('ice');
   if (s.iceCream && !d.iceCream) m.push('a scoop of ice cream');
+  if (s.coldWater && !d.coldWater) m.push('cold water');
+  if (s.coldBrew && !d.coldBrew) m.push('cold brew');
+  if (s.stir && !d.stirred) m.push('a stir with the bar spoon');
+  if (s.blend && !d.blended) m.push('a spin in the blender');
+  if (s.coldFoam && !d.coldFoam) m.push('cold foam');
   if (s.whip && !d.whip) m.push('whipped cream');
   return m;
 }
@@ -59,9 +64,10 @@ function evaluate(g, drink) {
   if (tk.size) { let sc = 1; const notes = [];
     for (const k of tk) { const need = s.toppings.includes(k), got = d.toppings.includes(k); if (need && !got) { sc -= 0.5; notes.push(`add ${TOPPINGS[k].name.toLowerCase()}`); } if (!need && got) { sc -= 0.3; notes.push(`no ${TOPPINGS[k].name.toLowerCase()}`); } }
     add('Toppings', sc, 1, notes.join('; ') || [...tk].map(k => TOPPINGS[k].name).join(', ')); }
+  coldScore(s, d, add);
   if (s.shotLast && d.shot && d.milk) add('Layers', d.shotAfterMilk ? 1 : 0.5, 1, d.shotAfterMilk ? 'Shots on top. Beautiful layers.' : 'Milk first, then the shots on top');
   if (s.art) { const a = d.art; add('Latte art', a ? (a.pattern === s.art ? a.score : a.score * 0.5) : 0, 2, a ? `${LATTE_ART[a.pattern].name} ${Math.round(a.score * 100)}%${a.pattern !== s.art ? `, they wanted a ${LATTE_ART[s.art].name.toLowerCase()}` : ''}` : `They wanted a ${LATTE_ART[s.art].name.toLowerCase()}`); }
-  if (!s.shot && !s.milk) add('Drink', 1, 1, '');
+  if (!s.shot && !s.milk && !s.coldBrew) add('Drink', 1, 1, '');
   let q = items.reduce((a, i) => a + i.s * i.w, 0) / items.reduce((a, i) => a + i.w, 0);
   if (!s.art && d.art) q += d.art.score * 0.04;
   q -= GUEST_TYPES[g.type].strict;

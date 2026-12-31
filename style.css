@@ -155,6 +155,14 @@ canvas#artCv{width:100%;max-width:300px;aspect-ratio:1;touch-action:none;display
 #hintText b{color:#fff}
 #goBtn{width:auto;flex:none;min-height:42px;font-size:16px;padding:6px 14px}
 #goBtn:not([hidden]){animation:glowPulse 1s ease-in-out infinite alternate}
+/* Cold bar switch (Dev build 135): a big button at the end of the hint bar, Hot bar <-> Cold bar */
+#stationBtn{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:66px;min-height:46px;padding:4px 8px;border-radius:12px;border:2px solid #9fd8f0;background:#d9f1fa;color:#1d4e5f;font:800 12px var(--font);line-height:1;cursor:pointer}
+#stationBtn[hidden]{display:none}
+#stationBtn .stIco svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+#stationBtn.hot{background:#f6dcc0;border-color:#e0a46a;color:#6b3a1c}
+#stationBtn.glow{animation:glowPulse 1s ease-in-out infinite alternate}
+#stationBtn .stDot{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:#f2b632;color:#3a2116;font:800 12px/20px var(--font);font-style:normal;border:2px solid #fff;box-sizing:border-box}
+#stationBtn .stDot[hidden]{display:none}
 #hint.urgent{background:var(--gold);color:#3a2116;animation:urgent .45s ease-in-out infinite alternate}
 #hint.urgent #hintIco{background:#3a2116}#hint.urgent #hintIco svg{stroke:var(--gold)}
 #hint.tut{background:#2a2350;color:#fff}#hint.tut #hintIco{background:#b9a6ff}

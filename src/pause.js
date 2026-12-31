@@ -1,3 +1,4 @@
+Object.assign(window.__bc, { COLD_LV, coldOn, coldHas, station, setStation, stationFix, keyStation, cupVisible, coldMix, readyOn, startBlend, startStir, startFroth, planFor, coldSteps, idealDrink, buildSteps, cupSummary, missingParts, renderMachine, machineAct, doHint });   // the cold bar (cold.js)
 Object.assign(window.__bc, { drinkCat, openRecipes, REC_CATS });   // recipe book groups (sheets.js)
 
 // ---------------- Pause, and keep the shift when the app is closed ----------------

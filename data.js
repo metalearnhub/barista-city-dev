@@ -98,7 +98,24 @@ const DRINKS = [
   { id: 'spanish', name: 'Spanish latte', lvl: 10, cup: 'tulip', shot: 'double', milk: 150, foam: 'med', pumps: { condensed: 2 }, art: true, price: 5,
     info: 'Sweetened with condensed milk. Popular across Southeast Asia.' },
   { id: 'affogato', name: 'Affogato', lvl: 11, cup: 'cap', shot: 'double', iceCream: true, price: 5,
-    info: 'A scoop of vanilla ice cream "drowned" in a hot double shot.' }
+    info: 'A scoop of vanilla ice cream "drowned" in a hot double shot.' },
+  // The cold bar (Dev build 135): cold water and cold brew from the fridge, the bar spoon, the milk frother and the blender.
+  { id: 'icedamericano', name: 'Iced americano', lvl: 7, cup: 'iced', shot: 'double', coldWater: 200, cold: true, ice: true, price: 4,
+    info: 'Ice and cold water from the cold bar fridge, then the shot on top. Bold and refreshing.' },
+  { id: 'coldbrew', name: 'Cold brew', lvl: 8, cup: 'iced', coldBrew: 240, cold: true, ice: true, price: 4.5,
+    info: 'Coffee steeped in cold water for hours, poured over ice. Smooth, sweet and low in bitterness. No espresso.' },
+  { id: 'icedmocha', name: 'Iced mocha', lvl: 8, cup: 'iced', shot: 'double', milk: 180, cold: true, ice: true, pumps: { choc: 3 }, stir: true, whip: true, price: 5.5,
+    info: 'Chocolate sauce, cold milk and a shot over ice. Stir it with the bar spoon so the chocolate does not sink.' },
+  { id: 'icedcap', name: 'Iced cappuccino', lvl: 9, cup: 'iced', shot: 'double', milk: 140, cold: true, ice: true, coldFoam: true, price: 5,
+    info: 'Cold milk and a shot over ice, crowned with cold foam whipped in the milk frother.' },
+  { id: 'icedspanish', name: 'Iced Spanish latte', lvl: 10, cup: 'iced', shot: 'double', milk: 180, cold: true, ice: true, pumps: { condensed: 2 }, stir: true, price: 5.5,
+    info: 'Condensed milk, cold milk and a shot over ice, stirred smooth. A café favourite in the Philippines.' },
+  { id: 'cfcoldbrew', name: 'Cold foam cold brew', lvl: 11, cup: 'iced', coldBrew: 200, cold: true, ice: true, pumps: { vanilla: 2 }, stir: true, coldFoam: true, foamMilk: 'skim', price: 5.5,
+    info: 'Vanilla cold brew over ice, stirred, then a cap of cold foam. Skim milk froths stiffest when cold.' },
+  { id: 'caramelfrappe', name: 'Caramel frappé', lvl: 12, cup: 'iced', shot: 'double', milk: 150, cold: true, ice: true, pumps: { caramel: 3 }, blend: true, whip: true, toppings: ['drizzle'], price: 6,
+    info: 'Ice, caramel, cold milk and a shot, spun in the blender until smooth. Whipped cream and caramel drizzle on top.' },
+  { id: 'mochafrappe', name: 'Mocha frappé', lvl: 13, cup: 'iced', shot: 'double', milk: 150, cold: true, ice: true, pumps: { choc: 3 }, blend: true, whip: true, toppings: ['shavings'], price: 6,
+    info: 'Chocolate, cold milk, a shot and ice blended smooth, topped with whipped cream and chocolate shavings.' }
 ];
 const DRINK = Object.fromEntries(DRINKS.map(d => [d.id, d]));
 

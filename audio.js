@@ -70,6 +70,7 @@ const SFX = (() => {
     whip: () => shot('steam', { gain: 0.35, rate: 1.8 }),
     shake: () => shot('glass2', { gain: 0.5, rate: 1.5 }),
     scoop: () => shot('cup2', { gain: 0.5, rate: 0.8 }),
+    stir: () => { for (let i = 0; i < 4; i++) shot('glass1', { gain: 0.32, rate: 1.7 + i * 0.05, at: i * 0.27 }); },
     ice: () => { shot('glass1', { gain: 0.5, rate: 1.3 }); shot('glass2', { gain: 0.4, rate: 1.5, at: 0.08 }); },
     step: () => shot('tap', { gain: 0.15, rate: 0.6 }),
     mission: () => shot('mission', { gain: 0.75 }),
@@ -85,12 +86,12 @@ const SFX = (() => {
   function play(name) { played++; if (!ctx) return; try { (MAP[name] || MAP.tap)(); } catch (e) {} }
 
   // Machine sounds that run for as long as the machine does.
-  const LOOPS = { grind: ['grind', 0.75], brew: ['pump', 0.55], steam: ['steam', 0.7], water: ['water', 0.6], pour: ['pour', 0.6], milk: ['pour', 0.5] };
+  const LOOPS = { grind: ['grind', 0.75], brew: ['pump', 0.55], steam: ['steam', 0.7], water: ['water', 0.6], pour: ['pour', 0.6], milk: ['pour', 0.5], blend: ['grind', 0.6, 1.3], froth: ['grind', 0.32, 1.9] };   // cold bar: the blender and the frother use the grinder recording, sped up
   function loop(name) {
     const dead = { set() {}, stop() {} };
     if (!ctx) return dead;
-    const [file, base] = LOOPS[name] || LOOPS.water;
-    const a = shot(file, { gain: 0, loop: true });
+    const [file, base, rate = 1] = LOOPS[name] || LOOPS.water;
+    const a = shot(file, { gain: 0, loop: true, rate });
     if (!a) return dead;
     a.g.gain.setTargetAtTime(base, now(), 0.04);
     const extra = name === 'brew' ? shot('water', { gain: 0, loop: true }) : null;

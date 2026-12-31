@@ -47,7 +47,8 @@ let jobs = [];             // running machine work
 let choice = null;         // open choice panel {g, key}
 let resultTimer = null;
 const newDrink = () => ({ cup: null, layers: [], shot: null, water: 0, waterBeforeShot: false, milk: null, pumps: {},
-  toppings: [], whip: false, ice: false, iceCream: false, art: null, shotAfterMilk: false });
+  toppings: [], whip: false, ice: false, iceCream: false, art: null, shotAfterMilk: false,
+  coldWater: 0, coldBrew: 0, stirred: false, blended: false, coldFoam: null });
 const active = () => G.guests.find(g => g.id === G.activeId && g.state !== 'leaving') || null;
 const capacity = () => 3 + tier('counter');
 const groupCount = () => [1, 2, 2, 3][tier('machine')];

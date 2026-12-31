@@ -11,6 +11,11 @@ const STEP = {
   brew:     { name: 'Pull shot',      icon: 'brew',   res: 'group' },
   steam:    { name: 'Steam milk',     icon: 'milk',   res: 'wand' },
   coldmilk: { name: 'Cold milk',      icon: 'milk',   res: null },
+  coldwater:{ name: 'Cold water',     icon: 'water',  res: null },
+  coldbrew: { name: 'Cold brew',      icon: 'pour',   res: null },
+  stir:     { name: 'Stir',           icon: 'syrup',  res: null },
+  blend:    { name: 'Blend',          icon: 'grind',  res: 'blender' },
+  froth:    { name: 'Cold foam',      icon: 'milk',   res: 'frother' },
   pour:     { name: 'Pour milk',      icon: 'pour',   res: null },
   whip:     { name: 'Whipped cream',  icon: 'top',    res: null },
   top:      { name: 'Topping',        icon: 'top',    res: null }
@@ -21,11 +26,16 @@ function buildSteps(s) {
   if (s.iceCream) k.push('icecream');
   if (Object.keys(s.pumps).length) k.push('syrup');
   if (s.water && s.waterFirst) k.push('water');
+  if (s.coldWater) k.push('coldwater');
+  if (s.coldBrew) k.push('coldbrew');
   if (s.cold && s.milk) k.push('coldmilk');
   if (s.shotLast && s.milk) k.push('steam', 'pour');
   if (s.shot) k.push('grind', 'tamp', 'brew');
   if (s.water && !s.waterFirst) k.push('water');
   if (s.milk && !s.cold && !s.shotLast) k.push('steam', 'pour');
+  if (s.stir) k.push('stir');
+  if (s.blend) k.push('blend');
+  if (s.coldFoam) k.push('froth');
   if (s.whip) k.push('whip');
   if (s.toppings.length) k.push('top');
   return k;
@@ -61,6 +71,11 @@ function stepDetail(g, key) {
     case 'steam': return `${s.milk} ml ${MILKS[s.milkType].name.toLowerCase()}, ${FOAMS[s.foam].name.toLowerCase()}, ${Math.round((s.temp[0] + s.temp[1]) / 2)} °C`;
     case 'coldmilk': return `${s.milk} ml ${MILKS[s.milkType].name.toLowerCase()}, no steaming`;
     case 'pour': return s.artOk ? (s.art ? `${LATTE_ART[s.art].name} latte art` : 'with latte art') : s.shotLast ? 'Shots go on top after' : 'Into the cup';
+    case 'coldwater': return `${s.coldWater} ml from the cold bar fridge`;
+    case 'coldbrew': return `${s.coldBrew} ml from the cold bar fridge`;
+    case 'stir': return 'Bar spoon, after the shot and milk are in';
+    case 'blend': return 'Pour into the blender and blend until smooth';
+    case 'froth': return `Froth ${MILKS[s.foamMilk || s.milkType].name.toLowerCase()} in the milk frother, spoon it on top`;
     case 'whip': return 'On top';
     case 'top': return s.toppings.map(k => TOPPINGS[k].name).join(', ');
   }
