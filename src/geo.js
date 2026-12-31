@@ -191,24 +191,28 @@ function liveGuests() {
   for (const g of G.guests) {
     const x = g.state === 'walking' ? -40 + Math.min(1, (G.t - g.bornAt) / 0.9) * (gx[g.slot] + 40) : g.state === 'leaving' ? gx[g.slot] + Math.min(1, (G.t - g.leftAt) / 0.9) * 460 : gx[g.slot];
     const f = clamp(g.patience / g.maxP, 0, 1), mood = g.state === 'leaving' ? g.mood : f > 0.5 ? 2 : f > 0.25 ? 1 : 0, col = f > 0.5 ? '#2aa392' : f > 0.25 ? '#f2b632' : '#e2564a';
-    const hi = over === g.id || hint === g.id || (picked && picked.it.startsWith('cup:') && g.state === 'waiting');
-    s += `<g data-g="${g.id}" transform="translate(${x.toFixed(1)},0)">${hi ? `<rect class="${over === g.id ? 'gover' : 'gtarget'}" x="${-bw / 2 - 2}" y="1" width="${bw + 4}" height="${GH - 3}" rx="10"/>` : ''}
+    const lzOver = lzDrag && lzDrag.moved && lzDrag.over && lzDrag.over.g === g;
+    const hi = over === g.id || lzOver || hint === g.id || ((picked && picked.it.startsWith('cup:') || lzPick) && g.state === 'waiting');
+    s += `<g data-g="${g.id}" transform="translate(${x.toFixed(1)},0)">${hi ? `<rect class="${over === g.id || lzOver ? 'gover' : 'gtarget'}" x="${-bw / 2 - 2}" y="1" width="${bw + 4}" height="${GH - 3}" rx="10"/>` : ''}
       ${g.star && typeof starFace === 'function' ? starFace(g, GH) : `<g transform="translate(0,${GH + 2}) scale(0.55)">${person(g.look, { sit: true, mood })}</g>`}`;
     if (g.state === 'waiting') s += `<g transform="translate(0,14)"><rect x="${-bw / 2}" y="-11" width="${bw}" height="24" rx="8" fill="#fff" stroke="${g.id === G.focusId ? '#2aa392' : '#3a2116'}" stroke-width="${g.id === G.focusId ? 2.5 : 1.3}"/>
         <text x="0" y="3" text-anchor="middle" font-size="${bw < 70 ? 10 : 11}" font-weight="800" fill="#3a2116"${shortName(g.spec).length * (bw < 70 ? 5.7 : 6.3) > bw - 8 ? ` textLength="${bw - 8}" lengthAdjust="spacingAndGlyphs"` : ''}>${shortName(g.spec)}</text>
         <rect x="${-bw / 2 + 5}" y="9" width="${bw - 10}" height="3" rx="1.5" fill="#e6dccb"/><rect x="${-bw / 2 + 5}" y="9" width="${((bw - 10) * f).toFixed(1)}" height="3" rx="1.5" fill="${col}"/>
         ${g.spec.mods.length ? `<circle cx="${bw / 2 - 2}" cy="-9" r="6" fill="#f2b632"/><text x="${bw / 2 - 2}" y="-5.5" text-anchor="middle" font-size="9" font-weight="800" fill="#3a2116">+</text>` : ''}</g>`;
+    if (g.state === 'waiting') s += lzBadge(g, bw);
     s += '</g>';
   }
   G.gfloats = (G.gfloats || []).filter(o => G.t - o.t0 < 1.4);
   for (const o of G.gfloats) { const t = G.t - o.t0; s += `<text x="${guestXs()[o.slot]}" y="${Math.min(GH - 6, o.y * 0.6) - t * 14}" text-anchor="middle" font-family="Baloo 2, sans-serif" font-weight="800" font-size="${o.size}" fill="${o.color}" stroke="#3a2116" stroke-width="3" paint-order="stroke" opacity="${clamp(1.4 - t, 0, 1)}">${o.text}</text>`; }
-  el.innerHTML = s;
+  const top = lzTop(), H = GH + top;
+  if (el._h !== H) { el.setAttribute('viewBox', `0 0 400 ${H}`); el.classList.toggle('lzOn', !!top); el._h = H; }
+  el.innerHTML = top ? lzSVG() + `<g transform="translate(0,${top})">${s}</g>` : s;
 }
 function addGFloat(slot, y, text, color = '#f2b632', size = 16) { (G.gfloats = G.gfloats || []).push({ slot, y, text, color, size, t0: G.t }); }
 function guestAtClient(cx, cy) {
   const el = $('gstrip'); if (!el) return null;
-  const r = el.getBoundingClientRect(); if (cy < r.top || cy > r.bottom + 6 || cx < r.left || cx > r.right) return null;
-  const x = (cx - r.left) / r.width * 400, gx = guestXs();
+  const p = lzPt(cx, cy); if (!p || p.y < lzTop() - 4) return null;
+  const x = p.x, gx = guestXs();
   let best = null, bd = 60;
   for (const g of G.guests) if (g.state === 'waiting') { const d = Math.abs(gx[g.slot] - x); if (d < bd) { bd = d; best = g; } }
   return best;
@@ -231,6 +235,7 @@ function renderScene() {
   svg.addEventListener('pointerup', onUp);
   svg.addEventListener('pointercancel', onCancel);
   $('gstrip').addEventListener('pointerdown', onGuestTap);
+  svg.addEventListener('pointerdown', () => { if (lzPick) { lzPick = null; liveGuests(); } }, true);   // a tap on the bar drops a held waiting-area item
   tickCam.set = false; tickCam(0);
   liveScene(); liveGuests();
 }
@@ -458,6 +463,7 @@ function onCancel() { drag = null; pan = null; const l = $('dragL'); if (l) l.in
 function onGuestTap(e) {
   SFX.init(); startAudio();
   if (!G.running) return;
+  if (lzDown(e)) return;   // the waiting area (lounge.js)
   const g = guestAtClient(e.clientX, e.clientY); if (!g) return;
   if (picked && picked.it.startsWith('cup:')) { const c = cupById(picked.it.split(':')[1]); picked = null; serveCup(c, g); liveScene(); return; }
   if (W.sel && W.cups.includes(W.sel) && orderOf(W.sel) === g && missingParts(g.spec, W.sel.drink).length === 0) { serveCup(W.sel, g); return; }

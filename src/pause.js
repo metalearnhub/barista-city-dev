@@ -1,5 +1,6 @@
 Object.assign(window.__bc, { COLD_LV, coldOn, coldHas, station, setStation, stationFix, keyStation, cupVisible, coldMix, readyOn, startBlend, startStir, startFroth, planFor, coldSteps, idealDrink, buildSteps, cupSummary, missingParts, renderMachine, machineAct, doHint });   // the cold bar (cold.js)
 Object.assign(window.__bc, { drinkCat, openRecipes, REC_CATS });   // recipe book groups (sheets.js)
+Object.assign(window.__bc, { LZ, lzOn, lzLive, lzSeats, lzItems, loungeAdd, loungeTick, lzUse, lzWaiting, lzTargetAt, lzItemAt, lzDown, lzPt, stripH, lzSendHome, GA_LOOK, gaPic, removeGuest, startPractice, guestXs });   // the waiting area (lounge.js)
 
 // ---------------- Pause, and keep the shift when the app is closed ----------------
 const SHIFT_KEY = 'barista-city-shift-v1';
@@ -88,7 +89,7 @@ function showPaused(auto, confirmEnd) {
 // End a real shift before closing time: keep what was earned, send waiting guests home, show the summary.
 function endShiftEarly() {
   if (!G.running || G.practice || G.tutorial || G.ended) return;
-  const left = G.guests.filter(x => x.state !== 'leaving').length;
+  const left = G.guests.filter(x => x.state !== 'leaving').length + lzSendHome();
   if (G.res) { G.res.early = true; G.res.left = left; }
   for (const g of G.guests) if (g.state !== 'leaving') removeGuest(g, 'home');
   G.paused = false; hidePaused(); SFX.resume();

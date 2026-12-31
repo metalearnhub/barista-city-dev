@@ -252,6 +252,19 @@ const GA = (() => {
     if (t >= 3) s += `<ellipse cx="120" cy="164" rx="80" ry="5" fill="#000" opacity=".25"/><path d="M48 118q0-18 18-18h108q18 0 18 18v12H48z" fill="url(#gaVelvet)"/><rect x="40" y="112" width="20" height="42" rx="10" fill="url(#gaVelvet)"/><rect x="180" y="112" width="20" height="42" rx="10" fill="url(#gaVelvet)"/><rect x="56" y="128" width="128" height="22" rx="6" fill="#1f7a6b"/>` + [82, 120, 158].map(x => `<circle cx="${x}" cy="112" r="2" fill="#0f4a41"/>`).join('') + `<rect x="54" y="150" width="6" height="12" fill="url(#gaGold)"/><rect x="180" y="150" width="6" height="12" fill="url(#gaGold)"/><path d="M200 84v76M196 84h8" stroke="url(#gaGold)" stroke-width="3"/><path d="M188 66h24l-6 18h-12z" fill="#f2d08a"/><ellipse cx="200" cy="84" rx="22" ry="8" fill="rgba(255,214,140,.35)"/>`;
     return svg(s);
   }
+  function lounge(t) {
+    if (t === 0) return ghost('No waiting area yet');
+    const seats = t + 1, bw = 64 + seats * 24, bx = t >= 2 ? 14 : 40;
+    let s = `<rect x="6" y="6" width="228" height="160" rx="6" fill="#efe3cf"/><rect x="6" y="138" width="228" height="28" fill="url(#gaWalnut)"/>`;
+    s += `<rect x="${bx}" y="104" width="${bw}" height="22" rx="8" fill="#a8543a"/><rect x="${bx}" y="92" width="${bw}" height="16" rx="7" fill="#c96a4a"/><rect x="${bx}" y="126" width="${bw}" height="8" fill="#6e3c26"/><rect x="${bx + 4}" y="134" width="6" height="12" fill="#6e3c26"/><rect x="${bx + bw - 10}" y="134" width="6" height="12" fill="#6e3c26"/>`;
+    for (let i = 0; i < seats; i++) s += `<rect x="${bx + 6 + i * (bw - 12) / seats}" y="80" width="${(bw - 12) / seats - 4}" height="16" rx="6" fill="#d98364"/>`;
+    // magazine rack
+    const mx = bx + bw + 8; s += `<rect x="${mx}" y="96" width="34" height="42" rx="2" fill="url(#gaWalnut)"/>` + [['#e2564a', -10], ['#2aa392', 0], ['#5b6fd6', 10]].map(([c, r], i) => `<g transform="rotate(${r} ${mx + 17} 110)"><rect x="${mx + 6 + i * 4}" y="${78 + i * 2}" width="16" height="22" rx="1.5" fill="${c}"/><rect x="${mx + 8 + i * 4}" y="${80 + i * 2}" width="12" height="3.5" fill="#fff"/></g>`).join('') + `<text x="${mx + 17}" y="126" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="8" fill="#ffe08a">CREMA</text>`;
+    if (t >= 2) s += `<ellipse cx="188" cy="150" rx="30" ry="5" fill="#000" opacity=".2"/><rect x="186" y="122" width="4" height="26" fill="#6e3c26"/><ellipse cx="188" cy="120" rx="30" ry="8" fill="url(#gaWalnut)"/><g transform="translate(176,108) skewX(-20)"><rect width="26" height="12" fill="#f6dcb4" stroke="#8a5a36"/>` + [0, 1, 2, 3, 4].map(i => `<rect x="${i * 5.2}" y="${i % 2 ? 6 : 0}" width="5.2" height="6" fill="#c9653f"/>`).join('') + `</g><rect x="206" y="104" width="9" height="9" rx="2" fill="#fff" stroke="#3a2116"/><circle cx="210.5" cy="108.5" r="1.3" fill="#3a2116"/>`;
+    if (t >= 3) s += `<rect x="18" y="16" width="120" height="58" rx="4" fill="#2b2140"/><rect x="23" y="21" width="110" height="48" rx="3" fill="none" stroke="#ff6fb5" stroke-width="2" stroke-dasharray="4 3"/><path d="M58 50 C44 38 52 28 58 35 C64 28 72 38 58 50z" fill="#ff6fb5"/><text x="102" y="42" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="11" fill="#ffd76a">#Barista</text><text x="102" y="56" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="11" fill="#ffd76a">City</text><line x1="160" y1="88" x2="160" y2="40" stroke="#555" stroke-width="3"/><circle cx="160" cy="30" r="14" fill="none" stroke="#fff6d8" stroke-width="5"/><circle cx="160" cy="30" r="5" fill="#3a3a44"/><path d="M150 90h20" stroke="#555" stroke-width="3"/>`;
+    else s += `<rect x="150" y="22" width="56" height="44" rx="2" fill="url(#gaGold)"/><rect x="155" y="27" width="46" height="34" fill="#f6dcb4"/><circle cx="168" cy="40" r="7" fill="#e8885a"/><path d="M155 61q12-16 22-8t24-10v18z" fill="#2aa392"/>`;
+    return svg(s);
+  }
   function tipjar(t) {
     if (t === 0) return ghost('No tip jar yet');
     return svg(shadow(120, 34) + `<path d="M92 50h56v8q8 6 8 20v62q0 18-18 18h-36q-18 0-18-18V78q0-14 8-20z" fill="url(#gaGlass)" stroke="#b9c2c9" stroke-width="2.5"/>` +
@@ -274,7 +287,7 @@ const GA = (() => {
       `<text x="166" y="94" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="34" fill="none" stroke="#ff6fb5" stroke-width="2.4">OPEN</text><text x="120" y="138" text-anchor="middle" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="14" fill="#ffd56b">BARISTA CITY</text>`);
   }
 
-  return { machine, grinder, dist, tamper, portafilter, scale, pitcher, thermo, counter, decor, tipjar, pastry, sign, spray, wdt, screen };
+  return { machine, grinder, dist, tamper, portafilter, scale, pitcher, thermo, counter, decor, lounge, tipjar, pastry, sign, spray, wdt, screen };
 })();
 
 // brand model and short boost tags for each tier (also used by the Upgrade collection page)
@@ -292,6 +305,7 @@ const GA_LOOK = {
   thermo: [['Your hand', ['A few degrees off']], ['Termo Clip', ['±2 °C', 'Milk keeps longer']], ['Brevora AutoSteam', ['Perfect temp', 'Milk keeps 2×']]],
   counter: [['Marble bar · 3', ['3 guests']], ['Marble bar · 4', ['+1 guest']], ['Marble bar · 5', ['+2 guests']], ['Marble bar · 6', ['+3 guests']]],
   decor: [['Bare walls', ['No bonus']], ['Hanging plants', ['Guests wait +10%']], ['Art wall', ['Guests wait +20%']], ['Velvet lounge', ['Guests wait +30%']]],
+  lounge: [['No waiting area', ['Full counter: guests walk past']], ['Reading nook', ['2 seats', 'Magazines: +30% patience']], ['Game corner', ['3 seats', 'Board game: 20 s no waiting']], ['Selfie lounge', ['4 seats', 'Selfie wall: +15%, +1 fame']]],
   tipjar: [['No tip jar', ['No tips']], ['Grazie jar', ['+20% tips']]],
   pastry: [['No pastries', ['No bonus']], ['Forno case', ['+2 coins a guest']]],
   sign: [['Chalk board', ['No bonus']], ['Neon sign', ['+20% guests']]]

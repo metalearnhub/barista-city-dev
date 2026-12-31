@@ -80,7 +80,7 @@ function rpStart(n) {
   const lv = rpLv(n), defs = rpGoals(n);
   const theme = defs.filter(d => d.k === 'drink').map(d => d.a[0]).filter(id => DRINK[id] && DRINK[id].lvl <= lv);
   const artG = defs.find(d => d.k === 'art'), artK = artG && LATTE_ART[artG.a[0]] && LATTE_ART[artG.a[0]].lvl <= lv ? artG.a[0] : null;
-  Object.assign(G, { running: true, practice: false, tutorial: false, t: 0, dur: 150 + Math.min(n, 13) * 5, spawnIn: 1, guests: [], focusId: null, ended: false, floats: [], combo: 0, lastServe: -99,
+  Object.assign(G, { running: true, practice: false, tutorial: false, t: 0, dur: 150 + Math.min(n, 13) * 5, spawnIn: 1, guests: [], lounge: [], lz: {}, focusId: null, ended: false, floats: [], combo: 0, lastServe: -99,
     star: null, starRoll: null, busy: false, replay: { n, lv, theme, art: artK, seen: {} },
     res: { served: 0, walkouts: 0, stars: [], coins: 0, tips: 0, points: 0, xp: 0, rush: 0, quests: 0, combos: 0, lvl0: S.lvl, perfShots: 0, perfMilks: 0, drinks: {}, arts: [], t0: Date.now(),
       five: 0, streak: 0, bestStreak: 0, art: {}, pay: 0, last: [], gems: [] } });

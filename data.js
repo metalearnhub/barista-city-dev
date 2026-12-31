@@ -198,6 +198,13 @@ const GEAR = [
     { name: 'Plants + art wall', cost: 320, text: 'Guests wait 20% longer.' },
     { name: 'Plants, art and a velvet sofa', cost: 750, text: 'Guests wait 30% longer.' }
   ]},
+  // Waiting area (Dev build 136, Gameplay update): seats for guests when the counter is full, and things to hand to waiting guests (src/lounge.js)
+  { id: 'lounge', group: 'Café', name: 'Waiting area', tiers: [
+    { name: 'No waiting area', cost: 0, text: 'When every counter spot is taken, new guests walk past.' },
+    { name: 'Reading nook', cost: 200, text: '2 seats for guests when the counter is full. They move up when a spot opens. Drag a magazine onto any waiting guest: +30% patience.' },
+    { name: 'Game corner', cost: 450, text: '3 seats, plus a board game: drag it onto a waiting guest and they stop losing patience for 20 seconds.' },
+    { name: 'Selfie lounge', cost: 900, text: '4 seats, plus a selfie wall: drag it onto a waiting guest for +15% patience and +1 fame from their post.' }
+  ]},
   { id: 'tipjar', group: 'Café', name: 'Tip jar', tiers: [
     { name: 'No tip jar', cost: 0, text: '' },
     { name: 'Glass tip jar', cost: 60, text: '+20% tips.' }

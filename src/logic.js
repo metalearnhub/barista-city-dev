@@ -226,12 +226,13 @@ function spawnGuest(spec, opts = {}) {
   for (const [k, t] of types) { r -= t.w; if (r <= 0) { type = k; break; } }
   spec = spec || (G.replay ? rpSpec() : genSpec(lv));
   const used = G.guests.filter(g => g.state !== 'leaving').map(g => g.slot); let slot = 0; while (used.includes(slot)) slot++;
+  if (opts.type) type = opts.type;
   const steps = buildSteps(spec).length;
   const maxP = (70 + steps * 16 + (spec.art ? 10 : 0)) * GUEST_TYPES[type].patience * (1 + 0.1 * tier('decor')) * (mode() === 'easy' ? 1.5 : 1);
-  const g = { id: G.nextId++, name: opts.name || pick(NAMES), type: opts.type || type, spec, patience: maxP, maxP, slot, state: 'walking', bornAt: G.t, rush: isRush(), drink: newDrink(),
-    look: { skin: pick(SKINS), hair: pick(HAIRS), style: Math.floor(Math.random() * 6), shirt: pick(SHIRTS), acc: Math.floor(Math.random() * 6), hat: pick(SHIRTS) } };
+  const g = { id: G.nextId++, name: opts.name || pick(NAMES), type: opts.type || type, spec, patience: maxP * (opts.pf || 1), maxP, slot, state: 'walking', bornAt: G.t, rush: isRush(), drink: newDrink(),
+    look: opts.look || { skin: pick(SKINS), hair: pick(HAIRS), style: Math.floor(Math.random() * 6), shirt: pick(SHIRTS), acc: Math.floor(Math.random() * 6), hat: pick(SHIRTS) } };
   if (G.practice || G.tutorial) g.type = 'regular';
-  G.guests.push(g); SFX.play('door');
+  G.guests.push(g); if (!opts.quiet) SFX.play('door');
   return g;
 }
 function removeGuest(g, how) {
@@ -441,7 +442,7 @@ function tutWhy(h) { const base = (h.to || h.from).split(':')[0], k = h.from.spl
 // ---------------- Tutorial ----------------
 function startTutorial() {
   closeSheet(); resetWorld();
-  Object.assign(G, { running: true, practice: false, tutorial: true, replay: null, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], focusId: null, ended: false, res: null, floats: [] });
+  Object.assign(G, { running: true, practice: false, tutorial: true, replay: null, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], lounge: [], lz: {}, focusId: null, ended: false, res: null, floats: [] });
   renderAll();
   const s = specFor(DRINK.latte, 20, false); s.art = 'heart';
   G.tutSpec = s; G.tutSpawnAt = 0.4;
@@ -462,7 +463,7 @@ function startShift() {
   SFX.init(); startAudio(); closeSheet();
   if (!S.tutDone) { startTutorial(); return; }
   resetWorld();
-  Object.assign(G, { running: true, practice: false, tutorial: false, replay: null, t: 0, dur: 200 + Math.min(S.lvl, 20) * 6, spawnIn: 1, guests: [], focusId: null, ended: false, floats: [], combo: 0, lastServe: -99,
+  Object.assign(G, { running: true, practice: false, tutorial: false, replay: null, t: 0, dur: 200 + Math.min(S.lvl, 20) * 6, spawnIn: 1, guests: [], lounge: [], lz: {}, focusId: null, ended: false, floats: [], combo: 0, lastServe: -99,
     res: { served: 0, walkouts: 0, stars: [], coins: 0, tips: 0, points: 0, xp: 0, rush: 0, quests: 0, combos: 0, lvl0: S.lvl, perfShots: 0, perfMilks: 0, drinks: {}, arts: [], t0: Date.now() } });
   renderAll(); toast('Café is open!', 'good');
   try { farmShiftStart(); } catch (e) {}
@@ -470,7 +471,7 @@ function startShift() {
 }
 function startPractice(id) {
   SFX.init(); startAudio(); closeSheet(); resetWorld();
-  Object.assign(G, { running: true, practice: true, tutorial: false, replay: null, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], focusId: null, ended: false, res: null, floats: [] });
+  Object.assign(G, { running: true, practice: true, tutorial: false, replay: null, t: 0, dur: 1e9, spawnIn: 1e9, guests: [], lounge: [], lz: {}, focusId: null, ended: false, res: null, floats: [] });
   renderAll();
   spawnGuest(specFor(DRINK[id], S.lvl, false), { name: 'Practice' });
 }
@@ -525,12 +526,13 @@ function tick(dt) {
       G.spawnIn -= dt;
       const here = G.guests.filter(g => g.state !== 'leaving').length;
       if (G.spawnIn <= 0 && G.t < G.dur) {
-        if (here < capacity()) spawnGuest();
+        if (here < capacity() && !lzWaiting()) spawnGuest(); else if (!G.replay) loungeAdd();   // a full counter: the waiting area (lounge.js)
         const base = G.replay ? clamp(26 - G.replay.lv * 0.8 - 2, 10, 28) : clamp(26 - S.lvl * 0.8 - (S.rep - 3) * 2, 10, 28);
         G.spawnIn = base * (mode() === 'easy' ? 1.25 : 1) * (isRush() ? 0.6 : 1) / (tier('sign') ? 1.2 : 1) * (G.busy ? 0.8 : 1) * rnd(0.8, 1.2);
       }
-      for (const g of G.guests) { if (g.state !== 'waiting') continue; g.patience -= dt; if (g.patience <= 0) walkout(g); }
-      if (G.t >= G.dur && !G.guests.some(g => g.state !== 'leaving') && !G.ended) endShift();
+      if (!G.replay) loungeTick(dt);
+      for (const g of G.guests) { if (g.state !== 'waiting' || g.frozenUntil > G.t) continue; g.patience -= dt; if (g.patience <= 0) walkout(g); }
+      if (G.t >= G.dur && !G.guests.some(g => g.state !== 'leaving') && !lzWaiting() && !G.ended) endShift();
     }
   }
   G.guests = G.guests.filter(g => !(g.state === 'leaving' && (!G.running || G.t - g.leftAt > 1)));
